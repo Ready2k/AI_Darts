@@ -906,6 +906,14 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
 
   const stat = (p) => ({ darts: p.darts, pts: (p.avg * p.darts) / 3 })
 
+  // Mode-aware Panel values. ATC's p.score is a raw sequence index, so the
+  // headline shows the player's current target instead, with progress on the
+  // sub-line (the 3-dart avg is meaningless there). Everything else keeps the
+  // score/avg default.
+  const isATC = (game.mode ?? 'X01') === 'Around the Clock'
+  const panelScore = (p) => (isATC ? (p.state?.target ?? p.score) : p.score)
+  const panelSub = (p) => (isATC ? `${p.state?.idx ?? 0}/21 hit` : undefined)
+
   // Board segments the active player should aim for (Cricket / ATC / Shanghai).
   const boardTargets = (() => {
     if (game.over || activeIdx < 0) return []
@@ -1054,6 +1062,10 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
           {!isX01 && (
             <div className="cin-hint self-center" style={{ borderColor: `${activeColor}99`, color: activeColor }}>
               {game.mode_label || game.mode}
+              {/* Count Up's mode_label is static — append live round progress.
+                  (Shanghai's label already carries "target N/M".) */}
+              {game.mode === 'Count Up' && game.rounds
+                ? ` · ROUND ${Math.min(game.round ?? 1, game.rounds)}/${game.rounds}` : ''}
             </div>
           )}
 
@@ -1071,23 +1083,30 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
           <div className="flex gap-3 items-stretch px-5 pb-5 pt-3 z-30">
             {players.length === 2 ? (
               <>
-                <Panel pl={cinPlayers[0]} idx={0} score={players[0].score} stat={stat(players[0])}
+                <Panel pl={cinPlayers[0]} idx={0} score={panelScore(players[0])} sub={panelSub(players[0])}
+                  legs={players[0].legs} legsToWin={game.legs_to_win} stat={stat(players[0])}
                   active={activeIdx === 0} visitDarts={activeIdx === 0 ? visitDarts : []} winnerIdx={winnerIdx} />
                 <div className="hidden lg:flex flex-col items-center justify-center px-4 text-center shrink-0">
                   <div className="text-2xl font-black text-white/85 tabular-nums">
-                    {isX01 ? game.start_score : (game.target ?? game.round ?? '·')}
+                    {isX01 ? game.start_score
+                      : game.mode === 'Count Up' && game.rounds
+                        ? `${Math.min(game.round ?? 1, game.rounds)}/${game.rounds}`
+                        : (game.target ?? game.round ?? '·')}
                   </div>
                   <div className="text-[9px] tracking-[0.3em] text-white/40 font-bold uppercase max-w-[7rem]">
                     {isX01 ? (game.double_out ? 'Double out' : 'Straight out')
+                           : game.mode === 'Count Up' ? 'Round'
                            : (game.mode ?? '')}
                   </div>
                 </div>
-                <Panel pl={cinPlayers[1]} idx={1} score={players[1].score} stat={stat(players[1])}
+                <Panel pl={cinPlayers[1]} idx={1} score={panelScore(players[1])} sub={panelSub(players[1])}
+                  legs={players[1].legs} legsToWin={game.legs_to_win} stat={stat(players[1])}
                   active={activeIdx === 1} visitDarts={activeIdx === 1 ? visitDarts : []} winnerIdx={winnerIdx} />
               </>
             ) : (
               cinPlayers.map((cp, i) => (
-                <Panel key={i} pl={cp} idx={i} mirror={false} score={players[i].score} stat={stat(players[i])}
+                <Panel key={i} pl={cp} idx={i} mirror={false} score={panelScore(players[i])} sub={panelSub(players[i])}
+                  legs={players[i].legs} legsToWin={game.legs_to_win} stat={stat(players[i])}
                   active={activeIdx === i} visitDarts={activeIdx === i ? visitDarts : []} winnerIdx={winnerIdx} />
               ))
             )}

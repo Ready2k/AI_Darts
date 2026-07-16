@@ -173,7 +173,10 @@ export function H2HCard({ a, b, h2h, theme, onContinue }) {
 }
 
 // ── Lower-third scoreboard ──────────────────────────────────────────────────
-export function Panel({ pl, idx, score, stat, active, visitDarts, winnerIdx, mirror }) {
+// `sub` overrides the default "avg N" sub-line for modes where a 3-dart average
+// is meaningless (e.g. ATC progress). `legs`/`legsToWin` render best-of leg
+// pips under the score in multi-leg matches; single-leg games show nothing.
+export function Panel({ pl, idx, score, sub, legs = 0, legsToWin = 1, stat, active, visitDarts, winnerIdx, mirror }) {
   const right = mirror ?? (idx === 1)
   const avg = stat.darts ? ((3 * stat.pts) / stat.darts).toFixed(1) : '—'
   const won = winnerIdx === idx
@@ -189,7 +192,7 @@ export function Panel({ pl, idx, score, stat, active, visitDarts, winnerIdx, mir
         <div className="font-extrabold tracking-wide uppercase text-sm truncate">
           {pl.name} {won && <Trophy className="inline w-4 h-4 text-amber-400 -mt-1" />}
         </div>
-        <div className="text-[10px] text-white/45 tracking-[0.2em] uppercase">“{pl.nick}” · avg {avg}</div>
+        <div className="text-[10px] text-white/45 tracking-[0.2em] uppercase">“{pl.nick}” · {sub ?? `avg ${avg}`}</div>
         <div className={`flex gap-1.5 mt-1.5 ${right ? 'justify-end' : ''}`}>
           {[0, 1, 2].map((i) => {
             const d = active ? visitDarts[i] : null
@@ -210,9 +213,23 @@ export function Panel({ pl, idx, score, stat, active, visitDarts, winnerIdx, mir
           })}
         </div>
       </div>
-      <div className="ml-auto text-5xl font-black tabular-nums shrink-0"
-        style={{ color: active || won ? pl.color : 'rgba(255,255,255,0.5)', ...(right ? { marginLeft: 0, marginRight: 'auto' } : {}) }}>
-        {score}
+      <div className="ml-auto flex flex-col items-center gap-1 shrink-0"
+        style={right ? { marginLeft: 0, marginRight: 'auto' } : {}}>
+        <div className="text-5xl font-black tabular-nums"
+          style={{ color: active || won ? pl.color : 'rgba(255,255,255,0.5)' }}>
+          {score}
+        </div>
+        {legsToWin > 1 && (
+          <div className="flex gap-1" title={`${legs} of ${legsToWin} legs`}>
+            {Array.from({ length: legsToWin }).map((_, k) => (
+              <span key={k} className="w-2 h-2 rounded-full"
+                style={{
+                  background: k < legs ? pl.color : 'transparent',
+                  border: `1.5px solid ${k < legs ? pl.color : 'rgba(255,255,255,0.25)'}`,
+                }} />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )

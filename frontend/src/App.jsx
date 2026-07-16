@@ -473,6 +473,7 @@ function GameControls({ onRefresh, onNewGame }) {
   const [confirmEnd, setConfirmEnd] = useState(false)
   const [confirmExit, setConfirmExit] = useState(false)
   const [exiting, setExiting] = useState(false)
+  const [showDev, setShowDev] = useState(false)
 
   const undo = async () => {
     await fetch(`${API_URL}/game/undo`, { method: 'POST' }).catch(() => {})
@@ -500,17 +501,25 @@ function GameControls({ onRefresh, onNewGame }) {
           <RefreshCw className="w-4 h-4" /> New game
         </button>
       </div>
-      <div className="flex gap-2">
-        <button onClick={async () => { await fetch(`${API_URL}/debug/simulate_hit`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ label: "T20" }) }); onRefresh?.(); }}
-          className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-400/30 text-fuchsia-200 text-sm font-semibold transition-colors">
-          <Target className="w-4 h-4" /> Simulate T20
-        </button>
-        <button onClick={async () => { await fetch(`${API_URL}/debug/enter_review`, { method: 'POST' }); onRefresh?.(); }}
-          className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200 text-sm font-semibold transition-colors"
-          title="Force review mode (test missing-dart prompt)">
-          <Bug className="w-4 h-4" /> Test review
-        </button>
-      </div>
+      {/* Debug helpers, tucked behind a disclosure so match controls stay clean. */}
+      <button onClick={() => setShowDev(!showDev)}
+        className="w-full flex items-center justify-between px-2 py-1 text-[11px] uppercase tracking-widest text-white/30 hover:text-white/50 transition-colors">
+        <span className="flex items-center gap-1.5"><Bug className="w-3 h-3" /> Developer tools</span>
+        <span className={`transition-transform ${showDev ? 'rotate-180' : ''}`}>▾</span>
+      </button>
+      {showDev && (
+        <div className="flex gap-2">
+          <button onClick={async () => { await fetch(`${API_URL}/debug/simulate_hit`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ label: "T20" }) }); onRefresh?.(); }}
+            className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-400/30 text-fuchsia-200 text-sm font-semibold transition-colors">
+            <Target className="w-4 h-4" /> Simulate T20
+          </button>
+          <button onClick={async () => { await fetch(`${API_URL}/debug/enter_review`, { method: 'POST' }); onRefresh?.(); }}
+            className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200 text-sm font-semibold transition-colors"
+            title="Force review mode (test missing-dart prompt)">
+            <Bug className="w-4 h-4" /> Test review
+          </button>
+        </div>
+      )}
 
       {!confirmEnd ? (
         <button onClick={() => setConfirmEnd(true)} className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-red-500/15 border border-white/10 hover:border-red-400/30 text-white/50 hover:text-red-300 text-sm font-semibold transition-colors">
@@ -958,22 +967,24 @@ function boardStatus(config) {
 function useConfig() {
   const [config, setConfig] = useState({
     source: 'autodarts', autodarts_url: 'ws://localhost:3180/api/events',
-    autodarts_connected: false,
+    autodarts_connected: false, offline: false,
   })
 
-  const refresh = useCallback(() => {
-    fetch(`${API_URL}/config`).then(r => r.json()).then(setConfig).catch(() => {})
+  // The poll doubles as a backend liveness probe: a failed fetch flips
+  // `offline` so the sidebar can show "backend offline" instead of going quiet.
+  const poll = useCallback(() => {
+    fetch(`${API_URL}/config`).then(r => r.json())
+      .then(d => setConfig(c => ({ ...c, ...d, offline: false })))
+      .catch(() => setConfig(c => ({ ...c, offline: true })))
   }, [])
 
   useEffect(() => {
-    refresh()
+    poll()
     // Poll connection + board-manager activity. Fast enough to feel live
     // (throw / take-out states change quickly).
-    const t = setInterval(() => {
-      fetch(`${API_URL}/config`).then(r => r.json()).then(setConfig).catch(() => {})
-    }, 1500)
+    const t = setInterval(poll, 1500)
     return () => clearInterval(t)
-  }, [refresh])
+  }, [poll])
 
   const save = useCallback(async (data) => {
     const r = await fetch(`${API_URL}/config`, {
@@ -1268,7 +1279,19 @@ function App() {
   const [activeTab, setActiveTab] = useState('Dashboard')
   const [game] = useGame()
   const [config, saveConfig] = useConfig()
-  const [avatarMap, setAvatarMap] = useState({})
+  // Player-name → avatar-id map. Persisted so a mid-match reload (or a second
+  // device) keeps the caricatures; merged on each new game so past players
+  // keep their look.
+  const [avatarMap, setAvatarMap] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('avatarMap')) || {} } catch { return {} }
+  })
+  const saveAvatarMap = useCallback((pMap) => {
+    setAvatarMap((prev) => {
+      const next = { ...prev, ...pMap }
+      try { localStorage.setItem('avatarMap', JSON.stringify(next)) } catch { /* storage blocked */ }
+      return next
+    })
+  }, [])
   const [showDemo, setShowDemo] = useState(false)
   const [demoScript, setDemoScript] = useState(null)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -1461,18 +1484,20 @@ function App() {
         {!sidebarCollapsed ? (
           <div className="p-4 m-4 rounded-xl bg-gradient-to-br from-white/5 to-white/0 border border-white/10 overflow-hidden">
             <div className="flex items-center space-x-3 mb-2">
-              <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-              <span className="text-xs font-semibold text-white/80 uppercase tracking-wider whitespace-nowrap">
-                {hasGame(uiGame) ? (uiGame.over ? 'Game over' : 'Game live') : 'Idle'}
+              <div className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${config.offline ? 'bg-red-500' : 'bg-emerald-400'}`} />
+              <span className={`text-xs font-semibold uppercase tracking-wider whitespace-nowrap ${config.offline ? 'text-red-300' : 'text-white/80'}`}>
+                {config.offline ? 'Backend offline' : hasGame(uiGame) ? (uiGame.over ? 'Game over' : 'Game live') : 'Idle'}
               </span>
             </div>
             <p className="text-[10px] text-white/40 whitespace-nowrap">
-              {hasGame(uiGame) ? `${uiGame.start_score} · ${uiGame.double_out ? 'double out' : 'straight out'}` : 'No game running'}
+              {config.offline ? 'Server unreachable on :8000'
+                : hasGame(uiGame) ? (uiGame.mode_label || `${uiGame.start_score} · ${uiGame.double_out ? 'double out' : 'straight out'}`) : 'No game running'}
             </p>
           </div>
         ) : (
           <div className="p-4 mb-4 flex justify-center shrink-0">
-             <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+             <div className={`w-2 h-2 rounded-full animate-pulse ${config.offline ? 'bg-red-500' : 'bg-emerald-400'}`}
+               title={config.offline ? 'Backend offline' : undefined} />
           </div>
         )}
       </aside>
@@ -1509,8 +1534,42 @@ function App() {
         <div className="flex-1 glass-panel rounded-2xl shadow-2xl border border-white/5 p-8 overflow-auto">
           {activeTab === 'Dashboard' && (
             <div className="h-full flex flex-col items-center justify-center gap-8">
-              <Placeholder icon={Target} title="Welcome to DARTS.AI"
-                text="3-camera computer-vision dart scoring with full X01 game logic, checkout suggestions and live stats." />
+              {hasGame(uiGame) ? (
+                <div className="w-full max-w-md rounded-2xl bg-white/5 border border-white/10 p-6 space-y-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className={`text-xs uppercase tracking-widest font-semibold ${uiGame.over ? 'text-emerald-300' : 'text-cyan-300'}`}>
+                      {uiGame.over ? 'Match finished' : 'Match in progress'}
+                    </span>
+                    <span className="text-xs text-white/40 truncate">{uiGame.mode_label || uiGame.mode}</span>
+                  </div>
+                  <div className="space-y-2">
+                    {uiGame.players.map((p, i) => {
+                      const icon = getAvatar(avatarMap[p.name])
+                      const throwing = i === uiGame.current && !uiGame.over
+                      return (
+                        <div key={i} className={`flex items-center justify-between rounded-xl px-3 py-2 border ${
+                          throwing ? 'bg-cyan-500/10 border-cyan-400/30' : 'bg-white/5 border-white/5'}`}>
+                          <span className="flex items-center gap-2.5 text-sm font-medium min-w-0">
+                            <span className="w-7 h-7 rounded-full overflow-hidden border border-white/20 shrink-0" style={{ background: icon.bg }}>
+                              <Caricature variant={icon.variant} framing="bust" className="w-full h-full" />
+                            </span>
+                            <span className="truncate">{p.name}</span>
+                            {uiGame.winner === p.name && <Trophy className="w-4 h-4 text-amber-400 shrink-0" />}
+                          </span>
+                          <span className={`text-xl font-bold tabular-nums ${throwing ? 'text-cyan-300' : 'text-white/60'}`}>{p.score}</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                  <button onClick={() => setActiveTab('Live Track')}
+                    className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 font-semibold text-sm transition-colors">
+                    <Play className="w-4 h-4" /> {uiGame.over ? 'View result' : 'Return to game'}
+                  </button>
+                </div>
+              ) : (
+                <Placeholder icon={Target} title="Welcome to DARTS.AI"
+                  text="3-camera computer-vision dart scoring with full X01 game logic, checkout suggestions and live stats." />
+              )}
               <div className="flex gap-3 flex-wrap justify-center">
                 <button onClick={() => setActiveTab('Settings')}
                   className="px-5 py-3 rounded-xl bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 font-semibold text-sm">New game</button>
@@ -1677,16 +1736,20 @@ function App() {
 
           {activeTab === 'Settings' && (
             <div className="w-full">
-              <div className="max-w-xl mx-auto px-8 pt-2 flex items-center justify-between gap-4 pb-6 border-b border-white/10">
+              {/* Game setup first — it's the most-used flow (the Dashboard
+                  "New game" button lands here); system config lives below. */}
+              <div className="border-b border-white/10">
+                <GameSetup config={config} onStarted={(pMap, opts) => { saveAvatarMap(pMap); setAutoStartDetect(true); if (opts?.forceCinematic) setCinematic(true); refresh(); setActiveTab('Live Track') }} />
+              </div>
+              <div className="max-w-xl mx-auto px-8 pt-6 flex items-center justify-between gap-4 pb-6 border-b border-white/10">
                 <div>
                   <div className="text-sm font-semibold text-white/80">Cinematic mode</div>
                   <div className="text-xs text-white/40">Broadcast-style live view (2-player games)</div>
                 </div>
                 <CinematicToggle on={cinematicMode} onChange={setCinematic} />
               </div>
-              <DetectionConfig config={config} onSave={saveConfig} />
               <VoicePicker />
-              <GameSetup config={config} onStarted={(pMap, opts) => { setAvatarMap(pMap); setAutoStartDetect(true); if (opts?.forceCinematic) setCinematic(true); refresh(); setActiveTab('Live Track') }} />
+              <DetectionConfig config={config} onSave={saveConfig} />
             </div>
           )}
         </div>
