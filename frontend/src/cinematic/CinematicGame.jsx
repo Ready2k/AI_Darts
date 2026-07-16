@@ -4,7 +4,7 @@
 // state from App. It reuses the broadcast presentational parts (walk-on cards,
 // flanking caricatures, lower-third score panels) and the cin-* stylesheet.
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { X, Volume2, VolumeX, Star, Move, Pause, Play } from 'lucide-react'
+import { X, Volume2, VolumeX, Star, Move, Pause, Play, Maximize2, Minimize2 } from 'lucide-react'
 import BroadcastBoard from './BroadcastBoard'
 import { CSS, WalkOnCard, RulesCard, H2HCard, SideChar, Panel, CricketScoreboard, KillerScoreboard, Confetti, WinScene } from './broadcastParts'
 import { themeFor, venueFor } from './modeThemes'
@@ -170,28 +170,36 @@ function getAdjacentNumbers(num) {
   return [prev, next]
 }
 
+// Backend hit labels are human strings: "Triple 20", "Double 16", "5",
+// "Bullseye" (D-bull), "Bull" (outer), "Miss".
+function parseHitLabel(label) {
+  if (!label) return null
+  if (label === 'Bullseye') return { mult: 2, num: 25 }
+  if (label === 'Bull') return { mult: 1, num: 25 }
+  if (label === 'Miss') return { mult: 0, num: 0 }
+  const m = label.match(/^(Double|Triple)?\s*(\d+)$/)
+  if (!m) return null
+  return { mult: m[1] === 'Double' ? 2 : m[1] === 'Triple' ? 3 : 1, num: parseInt(m[2], 10) }
+}
+
 function analyzeCheckoutAttempt(disp, startScore) {
   let score = startScore
   let doubleShots = 0
   let closeDoubleShots = 0
 
   for (const d of disp) {
-    const isDoubleScore = (score <= 40 && score % 2 === 0) || score === 50
+    const isDoubleScore = (score >= 2 && score <= 40 && score % 2 === 0) || score === 50
     if (isDoubleScore) {
       doubleShots++
       const targetNum = score === 50 ? 25 : score / 2
-      const hitLabel = d.label || ''
-      const match = hitLabel.match(/^([SDB])(\d+)$/)
-      if (match) {
-        const type = match[1]
-        const num = parseInt(match[2], 10)
-        if (num === targetNum) {
+      const hit = parseHitLabel(d.label)
+      if (hit) {
+        // Close = the target's own bed (single/treble of the same number, or
+        // the outer bull under D-bull), or wired into an adjacent double.
+        if (hit.num === targetNum) {
           closeDoubleShots++
-        } else {
-          const adjacent = getAdjacentNumbers(targetNum)
-          if (type === 'D' && adjacent.includes(num)) {
-            closeDoubleShots++
-          }
+        } else if (hit.mult === 2 && getAdjacentNumbers(targetNum).includes(hit.num)) {
+          closeDoubleShots++
         }
       }
     }
@@ -314,6 +322,7 @@ function activeProgress(game, i) {
 
 export default function CinematicGame({ game, avatarMap = {}, animState, boardDarts, cameraSrc, onExit, onAssignNumbers, onPause }) {
   const [muted, setMuted] = useState(!sound.enabled)
+  const [isFullscreen, setIsFullscreen] = useState(false)
   const [phase, setPhase] = useState('match') // 'walkon' | 'match'
   const [walkonIdx, setWalkonIdx] = useState(0)
   const [bigCall, setBigCall] = useState(null)
@@ -425,13 +434,17 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
         if (pl.catchphrase) sound.say(pl.catchphrase, { rate: 0.98, pitch: 1.0, priority: true })
       }
       sound.stop()
-      const STEP = 3000
+      // Card dwell tracks the announcement length: a player with a catchphrase
+      // gets a longer beat, so the spoken intros don't drift behind the cards
+      // across a 3-6 player field.
+      let walkAt = 0
       intro.forEach((pl, i) => {
         walkTimers.current.push(setTimeout(() => {
           setPhase('walkon'); setWalkonIdx(i); announce(pl)
-        }, i === 0 ? 0 : i * STEP))
+        }, walkAt))
+        walkAt += pl.catchphrase ? 4400 : 3200
       })
-      const afterWalkons = intro.length * STEP
+      const afterWalkons = walkAt
       const showRules = () => {
         setPhase('rules')
         sound.cheer(false)
@@ -559,24 +572,24 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
     // Always proceed when game.over so the game-shot call & roar fire.
     if (!visitOver && !game.over) return
 
+    const total = disp.reduce((s, d) => s + (d.points || 0), 0)
+    const msg = game.message || ''
+
     // Checkout miss: the player was on a finish before this visit completed but
-    // the visit ended without winning. Fire the disappointed caller.
-    if (wasOnCheckout && !game.over) {
-      const isBust = game.message && game.message.includes('BUST')
-      const startScore = (currentPlayer?.score ?? 0) + (isBust ? 0 : total)
+    // the visit ended without winning (a leg/set win is a made checkout, not a
+    // miss). The turn has already advanced, so the thrower is one seat back; on
+    // a bust their score was reverted, otherwise add the visit back on.
+    if (wasOnCheckout && !game.over && !/wins the (leg|set)/i.test(msg)) {
+      const n = players.length
+      const thrower = n ? players[(((game.current ?? 0) - 1) % n + n) % n] : null
+      const isBust = msg.includes('BUST')
+      const startScore = (thrower?.score ?? 0) + (isBust ? 0 : total)
       const { attempted, close } = analyzeCheckoutAttempt(disp, startScore)
-      
       if (attempted) {
-        if (close) {
-          sound.say(pickLine('checkoutMissClose'), { rate: 0.97, pitch: 0.82 })
-        } else {
-          sound.say(pickLine('checkoutMiss'), { rate: 0.97, pitch: 0.82 })
-        }
+        sound.say(pickLine(close ? 'checkoutMissClose' : 'checkoutMiss'), { rate: 0.97, pitch: 0.82 })
       }
     }
 
-    const total = disp.reduce((s, d) => s + (d.points || 0), 0)
-    const msg = game.message || ''
     const mode = game.mode ?? 'X01'
     const x01 = mode === 'X01'
     const th = themeFor(mode)
@@ -830,6 +843,34 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
     prevLeaderRef.current = leader
   }, [game, phase])
 
+  // ── Full-screen focus mode ────────────────────────────────────────────────
+  // Puts the cinematic stage itself into browser fullscreen (Fullscreen API,
+  // with the webkit-prefixed fallback for Safari) so the dashboard chrome and
+  // browser UI disappear and the match has the whole display. Esc exits
+  // natively; the fullscreenchange listener keeps the toggle icon honest.
+  useEffect(() => {
+    const onFsChange = () =>
+      setIsFullscreen(!!(document.fullscreenElement || document.webkitFullscreenElement))
+    document.addEventListener('fullscreenchange', onFsChange)
+    document.addEventListener('webkitfullscreenchange', onFsChange)
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange)
+      document.removeEventListener('webkitfullscreenchange', onFsChange)
+    }
+  }, [])
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen
+      exit?.call(document)
+    } else {
+      const el = stageRef.current
+      if (!el) return
+      const request = el.requestFullscreen || el.webkitRequestFullscreen
+      request?.call(el)
+    }
+  }
+
   const paused = !!game?.paused
   const togglePause = () => onPause?.(!paused)
 
@@ -900,7 +941,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
 
   return (
     <div ref={stageRef}
-      className={`relative w-full h-full overflow-hidden rounded-2xl text-white ${crowdReact ? 'cin-crowd-react' : ''}`}
+      className={`relative w-full h-full overflow-hidden ${isFullscreen ? 'bg-black' : 'rounded-2xl'} text-white ${crowdReact ? 'cin-crowd-react' : ''}`}
       style={venue.vars}>
       <style>{CSS}</style>
       <div className="cin-bg" />
@@ -934,6 +975,10 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
               {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
             </button>
           )}
+          <button onClick={toggleFullscreen} className="cin-chipbtn"
+            title={isFullscreen ? 'Exit full screen' : 'Full screen — just the darts'}>
+            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          </button>
           <button onClick={toggleMute} className="cin-chipbtn" title="Toggle sound">
             {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>

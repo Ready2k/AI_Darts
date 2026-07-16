@@ -79,7 +79,7 @@ function playGlassClink(t) {
     osc2.start(t)
     osc1.stop(t + 0.25)
     osc2.stop(t + 0.25)
-  } catch (err) {
+  } catch {
     // no-op
   }
 }
@@ -280,7 +280,7 @@ export const crowd = {
     const t = c.currentTime
 
     // Define layers based on the roar type to create a rich, dense crowd sound
-    let layers = []
+    let layers
     if (type === '180') {
       layers = [
         { delay: 0.0, rate: 1.0, gain: 0.35 },
