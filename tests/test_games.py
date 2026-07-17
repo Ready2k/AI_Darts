@@ -179,6 +179,218 @@ def test_undo_alt():
     print("undo_alt OK")
 
 
+MISS = H("Miss", 0, "MISS", 0, 1)
+
+
+def test_halve_it():
+    g = games.create_game("Halve It", ["A", "B"])
+    assert g.mode == "Halve It" and g.task[1] == "20"
+    # Round 1 (20s): A hits, B blanks and is halved (0 stays 0).
+    for h in (treble(20), single(20), single(1)):   # A: 80 (S1 is a miss, but the visit had hits)
+        g.record_hit(h)
+    assert g.players[0].score == 80
+    for h in (single(5), single(5), single(5)):     # B: all miss → halved (0 → 0)
+        g.record_hit(h)
+    assert g.players[1].score == 0
+    assert "HALVED" in g.message
+    # Round 2 (16s)
+    assert g.task[1] == "16"
+    for h in (single(16), single(16), single(16)):  # A: +48 → 128
+        g.record_hit(h)
+    for h in (double(16), MISS, MISS):              # B: +32
+        g.record_hit(h)
+    assert g.players[0].score == 128 and g.players[1].score == 32
+    # Round 3 (any double): A hits one double, B blanks → halved 32→16.
+    assert g.task[1] == "DBL"
+    for h in (double(10), single(10), single(10)):  # A: +20 → 148
+        g.record_hit(h)
+    for h in (single(10), single(10), single(10)):  # B: halved → 16
+        g.record_hit(h)
+    assert g.players[0].score == 148 and g.players[1].score == 16
+    # Blitz the remaining rounds (17, 18, TRB, 19, BULL): A hits, B blanks.
+    hits = {"17": single(17), "18": single(18), "TRB": treble(5),
+            "19": single(19), "BULL": OUTER_BULL}
+    while not g.over:
+        h = hits[g.task[1]] if g.current == 0 else MISS
+        g.record_hit(h)
+    assert g.winner.name == "A"
+    print("halve_it OK")
+
+
+def test_gotcha():
+    g = games.create_game("Gotcha", ["A", "B"], start_score=50)
+    assert g.target_score == 50
+    # A climbs to 40.
+    for h in (single(20), single(20), MISS):
+        g.record_hit(h)
+    assert g.players[0].score == 40
+    # B lands exactly on A's 40 → A knocked back to zero.
+    g.record_hit(double(20))
+    assert g.players[0].score == 0
+    assert "GOTCHA" in g.message
+    g.record_hit(single(9))   # B on 49
+    g.record_hit(MISS)
+    assert g.players[1].score == 49
+    # A busts: 20+20 fine, then 20 overshoots 50 → visit wiped, turn ends.
+    g.record_hit(single(20))
+    g.record_hit(single(20))
+    ev = g.record_hit(single(20))
+    assert g.players[0].score == 0 and ev["turn_over"]
+    # B wins with the exact single 1.
+    g.record_hit(single(1))
+    assert g.over and g.winner.name == "B"
+    print("gotcha OK")
+
+
+def test_gotcha_checkout_hint():
+    g = games.create_game("Gotcha", ["A"], start_score=101)
+    assert g.checkout_hint()   # 101 is finishable straight-out in 3
+    g.players[0].score = 61    # needs 40 — hint must exist and sum to 40
+    path = g.checkout_hint()
+    assert path
+    assert g.to_dict()["checkout"] == path
+    g.players[0].score = 100   # needs 1 — a single 1 finishes it
+    assert g.checkout_hint() == ["1"]
+    print("gotcha_checkout OK")
+
+
+def test_baseball():
+    g = games.create_game("Baseball", ["A", "B"], rounds=2)
+    # Inning 1: only segment 1 scores.
+    for h in (single(1), double(1), treble(1)):     # A: 6 runs
+        g.record_hit(h)
+    for h in (single(1), MISS, single(2)):          # B: 1 run (S2 is inning 1 → nothing)
+        g.record_hit(h)
+    assert g.players[0].score == 6 and g.players[1].score == 1
+    # Inning 2
+    for h in (single(2), MISS, MISS):               # A: +1 → 7
+        g.record_hit(h)
+    for h in (MISS, MISS, MISS):
+        g.record_hit(h)
+    assert g.over and g.winner.name == "A"
+    assert g.players[0].state["innings"] == [6, 1]
+    print("baseball OK")
+
+
+def test_baseball_extra_innings():
+    g = games.create_game("Baseball", ["A", "B"], rounds=1)
+    for h in (single(1), MISS, MISS):               # A: 1
+        g.record_hit(h)
+    for h in (single(1), MISS, MISS):               # B: 1 → tie → extra innings
+        g.record_hit(h)
+    assert not g.over and g.rounds == 2
+    for h in (single(2), MISS, MISS):               # A: 2
+        g.record_hit(h)
+    for h in (MISS, MISS, MISS):
+        g.record_hit(h)
+    assert g.over and g.winner.name == "A"
+    print("baseball_extra OK")
+
+
+def test_bobs27():
+    g = games.create_game("Bob's 27", ["A", "B"])
+    assert g.players[0].score == 27 and g.target_num == 1
+    # Round 1: A hits D1 (+2 → 29); B blanks (-2 → 25).
+    for h in (double(1), MISS, MISS):
+        g.record_hit(h)
+    assert g.players[0].score == 29
+    for h in (MISS, MISS, MISS):
+        g.record_hit(h)
+    assert g.players[1].score == 25
+    # B keeps blanking: 25-4=21, -6=15, -8=7, then -10 → out in round 5.
+    # A hits every round's double; drive until B is out.
+    while not g.players[1].state["out"]:
+        if g.current == 0:
+            t = g.target_num
+            g.record_hit(INNER_BULL if t == 25 else double(t))
+            g.record_hit(MISS)
+            g.record_hit(MISS)
+        else:
+            for _ in range(3):
+                g.record_hit(MISS)
+    assert g.round_no == 6 and g.players[1].score == 0
+    assert not g.over
+    # A (sole survivor) plays out the remaining rounds and wins.
+    while not g.over:
+        t = g.target_num
+        g.record_hit(INNER_BULL if t == 25 else double(t))
+        g.record_hit(MISS)
+        g.record_hit(MISS)
+    assert g.winner.name == "A"
+    # 27 + sum of all doubles (2*1..2*20 = 420) + 50 = 497
+    assert g.players[0].score == 27 + 420 + 50
+    print("bobs27 OK")
+
+
+def test_scram():
+    g = games.create_game("Scram", ["A", "B"])
+    assert g.players[0].state["role"] == "blocker"
+    assert g.players[1].state["role"] == "scorer"
+    # A (blocker) kills 20, 19, 18.
+    for h in (single(20), single(19), single(18)):
+        g.record_hit(h)
+    assert sorted(g.killed) == [18, 19, 20]
+    # B (scorer): T20 is dead (0), T17 scores 51, S16 scores 16.
+    for h in (treble(20), treble(17), single(16)):
+        g.record_hit(h)
+    assert g.players[1].score == 67
+    # A kills 17, 16, 15.
+    for h in (single(17), single(16), single(15)):
+        g.record_hit(h)
+    # B: only bull open — outer bull scores 25 → 92.
+    for h in (OUTER_BULL, single(5), single(9)):
+        g.record_hit(h)
+    assert g.players[1].score == 92
+    # A kills the bull → half over mid-visit, roles swap.
+    ev = g.record_hit(OUTER_BULL)
+    assert ev["turn_over"] and g.half == 2 and len(g.killed) == 0
+    assert g.players[0].state["role"] == "scorer"
+    assert g.players[1].state["role"] == "blocker"
+    # Half 2: B blocks slowly, A out-scores B's 92.
+    for h in (single(15), MISS, MISS):              # B kills 15
+        g.record_hit(h)
+    for h in (treble(20), treble(20), single(20)):  # A: 140 > 92
+        g.record_hit(h)
+    for h in (single(20), single(19), single(18)):  # B kills 20, 19, 18
+        g.record_hit(h)
+    for h in (MISS, MISS, MISS):                    # A adds nothing
+        g.record_hit(h)
+    for h in (single(17), single(16), OUTER_BULL):  # B kills the rest → over
+        g.record_hit(h)
+    assert g.over and g.winner.name == "A"
+    assert g.players[0].score == 140
+    print("scram OK")
+
+
+def test_scram_undo_restores_killed():
+    g = games.create_game("Scram", ["A", "B"])
+    g.record_hit(single(20))
+    assert 20 in g.killed
+    g.undo()
+    assert 20 not in g.killed and g.half == 1
+    print("scram_undo OK")
+
+
+def test_new_modes_ai():
+    import ai
+    g = games.create_game("Halve It", ["A"])
+    assert ai.decide_target_label(g) == "T20"
+    g = games.create_game("Gotcha", ["A"], start_score=50)
+    g.players[0].score = 18
+    assert ai.decide_target_label(g) == "D16"      # needs 32
+    g.players[0].score = 30
+    assert ai.decide_target_label(g) == "20"       # needs 20 → exact single
+    g = games.create_game("Baseball", ["A"])
+    assert ai.decide_target_label(g) == "T1"
+    g = games.create_game("Bob's 27", ["A"])
+    assert ai.decide_target_label(g) == "D1"
+    g = games.create_game("Scram", ["A", "B"])
+    assert ai.decide_target_label(g) == "20"       # blocker kills 20 first
+    g.record_hit(MISS); g.record_hit(MISS); g.record_hit(MISS)
+    assert ai.decide_target_label(g) == "T20"      # scorer trebles the top open
+    print("new_modes_ai OK")
+
+
 def test_to_dict_shape():
     g = games.create_game("Cricket", ["A", "B"])
     d = g.to_dict()
@@ -201,6 +413,15 @@ if __name__ == "__main__":
     test_killer_self_harm()
     test_killer_ai()
     test_master_in()
+    test_halve_it()
+    test_gotcha()
+    test_gotcha_checkout_hint()
+    test_baseball()
+    test_baseball_extra_innings()
+    test_bobs27()
+    test_scram()
+    test_scram_undo_restores_killed()
+    test_new_modes_ai()
     test_undo_alt()
     test_to_dict_shape()
     print("\nAll games tests passed.")

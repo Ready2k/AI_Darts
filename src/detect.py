@@ -61,6 +61,7 @@ def new_game(**overrides):
             rounds=GAME_CONFIG.get("rounds"),
             lives=GAME_CONFIG.get("lives"),
             killer_in=GAME_CONFIG.get("killer_in"),
+            start_score=GAME_CONFIG.get("start_score"),   # Gotcha's race target
             legs_to_win=GAME_CONFIG["legs_to_win"],
             sets_to_win=GAME_CONFIG["sets_to_win"],
         )

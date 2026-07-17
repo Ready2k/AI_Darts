@@ -60,6 +60,51 @@ export const MODE_THEMES = {
     confetti: ['#f97316', '#fdba74', '#f8fafc', '#ef4444'],
     winScene: { replay: true, headline: 'LAST ONE STANDING', sub: 'THE SOLE SURVIVOR', crown: 'SURVIVOR' },
   },
+  'Halve It': {
+    accent: '#f43f5e',
+    emblem: '🪓',
+    label: 'Halve It',
+    cls: 'th-halveit',
+    win: { text: 'UNHALVED', sub: 'SURVIVED THE CHOP' },
+    confetti: ['#f43f5e', '#fda4af', '#f8fafc', '#fbbf24'],
+    winScene: { replay: true, headline: 'SURVIVED THE CHOP', sub: 'HIGHEST AFTER THE HALVINGS', crown: 'SURVIVOR' },
+  },
+  'Gotcha': {
+    accent: '#4ade80',
+    emblem: '🎣',
+    label: 'Gotcha',
+    cls: 'th-gotcha',
+    win: { text: 'GOTCHA!', sub: 'BANG ON THE NUMBER' },
+    confetti: ['#4ade80', '#bbf7d0', '#f8fafc', '#22d3ee'],
+    winScene: { replay: true, headline: 'GOTCHA!', sub: 'HIT IT ON THE NOSE', crown: 'CHAMPION' },
+  },
+  'Baseball': {
+    accent: '#60a5fa',
+    emblem: '⚾',
+    label: 'Baseball',
+    cls: 'th-baseball',
+    win: { text: 'HOME RUN', sub: 'WINS THE BALL GAME' },
+    confetti: ['#60a5fa', '#bfdbfe', '#f8fafc', '#f43f5e'],
+    winScene: { replay: true, headline: 'WINS THE BALL GAME', sub: 'MOST RUNS AFTER NINE', crown: 'MVP' },
+  },
+  "Bob's 27": {
+    accent: '#facc15',
+    emblem: '🎲',
+    label: "Bob's 27",
+    cls: 'th-bobs27',
+    win: { text: 'GAUNTLET RUN', sub: 'DOUBLES MASTER' },
+    confetti: ['#facc15', '#fef08a', '#f8fafc', '#f97316'],
+    winScene: { replay: true, headline: 'GAUNTLET RUN', sub: 'SURVIVED THE DOUBLES', crown: 'DOUBLES MASTER' },
+  },
+  'Scram': {
+    accent: '#2dd4bf',
+    emblem: '🛡️',
+    label: 'Scram',
+    cls: 'th-scram',
+    win: { text: 'SCRAMMED', sub: 'BIGGEST HALF WINS' },
+    confetti: ['#2dd4bf', '#99f6e4', '#f8fafc', '#a78bfa'],
+    winScene: { replay: true, headline: 'SCRAMMED', sub: 'THE BIGGER HALF', crown: 'CHAMPION' },
+  },
 }
 
 // Resolve a mode's win-scene descriptor, with an X01 fallback.
@@ -130,6 +175,11 @@ const MODE_VENUE = {
   'Shanghai': 'vegasNeon',
   'Count Up': 'smokyPub',
   'Killer': 'smokyPub',
+  'Halve It': 'smokyPub',
+  'Gotcha': 'vegasNeon',
+  'Baseball': 'bluesArena',
+  "Bob's 27": 'smokyPub',
+  'Scram': 'allyPally',
 }
 
 // Resolve a venue: explicit key wins, else the mode default, else Ally Pally.
@@ -147,6 +197,12 @@ export const THEME_CSS = `
 .th-shanghai .th-emblem { animation: th-sway 2.4s ease-in-out infinite; transform-origin:50% 0; }
 .th-countup .th-emblem { animation: th-rise 1.8s ease-in-out infinite; }
 .th-killer  .th-emblem { animation: th-shake 2.2s ease-in-out infinite; }
+.th-halveit .th-emblem { animation: th-chop 1.8s ease-in-out infinite; transform-origin:80% 80%; }
+.th-gotcha  .th-emblem { animation: th-sway 2.2s ease-in-out infinite; transform-origin:50% 0; }
+.th-baseball .th-emblem { animation: th-hop 1.3s ease-in-out infinite; }
+.th-bobs27  .th-emblem { animation: th-pulse 1.6s ease-in-out infinite; }
+.th-scram   .th-emblem { animation: th-shake 2.6s ease-in-out infinite; }
+@keyframes th-chop { 0%,55%,100%{ transform:rotate(0);} 70%{ transform:rotate(-38deg);} 82%{ transform:rotate(6deg);} }
 @keyframes th-pulse { 0%,100%{ transform:scale(1);} 50%{ transform:scale(1.14);} }
 @keyframes th-hop   { 0%,100%{ transform:translateY(0) rotate(-4deg);} 50%{ transform:translateY(-12px) rotate(4deg);} }
 @keyframes th-spin  { to { transform:rotate(360deg);} }

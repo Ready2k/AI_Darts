@@ -6,7 +6,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { X, Volume2, VolumeX, Star, Move, Pause, Play, Maximize2, Minimize2 } from 'lucide-react'
 import BroadcastBoard from './BroadcastBoard'
-import { CSS, WalkOnCard, RulesCard, H2HCard, SideChar, Panel, CricketScoreboard, KillerScoreboard, Confetti, WinScene } from './broadcastParts'
+import { CSS, WalkOnCard, RulesCard, H2HCard, SideChar, Panel, CricketScoreboard, KillerScoreboard, BaseballScoreboard, HalveItTaskStrip, Confetti, WinScene } from './broadcastParts'
 import { themeFor, venueFor } from './modeThemes'
 import CrowdRow from '../art/CrowdRow'
 import KillerSpin from './KillerSpin'
@@ -96,6 +96,65 @@ function rulesFor(game) {
         ],
         say: `<speak>Count Up. <break time="200ms"/> Score as many points as you can over <prosody rate="fast">${rounds ?? 8} rounds.</prosody> <prosody rate="slow">Highest total wins.</prosody></speak>`,
       }
+    case 'Halve It':
+      return {
+        title: 'Halve It',
+        tagline: 'Hit it or lose half',
+        lines: [
+          'Each round has a target: 20s, 16s, any double, 17s, 18s, any treble, 19s, then the bull.',
+          'Darts that hit the target score their face value.',
+          'Miss the target with ALL THREE darts and your score is HALVED.',
+          'Highest total after the bull round wins.',
+        ],
+        say: '<speak>Halve It. <break time="200ms"/> Every round has a target. Hit it and score. <break time="250ms"/> Miss with all three darts, and <emphasis level="strong">half your score is gone.</emphasis> <prosody rate="slow">Highest total at the end wins.</prosody></speak>',
+      }
+    case 'Gotcha':
+      return {
+        title: 'Gotcha',
+        tagline: `Race to exactly ${game?.target_score ?? 301}`,
+        lines: [
+          `Score UP from zero — first to EXACTLY ${game?.target_score ?? 301} wins.`,
+          'Go past it and the visit is a bust — all three darts wiped.',
+          "Land exactly on an opponent's score and they're knocked back to ZERO. Gotcha!",
+        ],
+        say: `<speak>Gotcha. <break time="200ms"/> Race to exactly <prosody pitch="+1st">${game?.target_score ?? 301}.</prosody> Overshoot and you bust. <break time="250ms"/> And if you land on an opponent's score — <emphasis level="strong">they go back to zero!</emphasis></speak>`,
+      }
+    case 'Baseball':
+      return {
+        title: 'Baseball',
+        tagline: `${rounds ?? 9} innings`,
+        lines: [
+          `${rounds ?? 9} innings — in inning N, only the number N scores.`,
+          'A single is 1 run, a double 2, a treble 3.',
+          'Most runs after the final inning wins.',
+          'Tied? Extra innings until someone cracks.',
+        ],
+        say: `<speak>Baseball. <break time="200ms"/> Nine innings. In each inning, only that number scores — <prosody rate="fast">single one run, double two, treble three.</prosody> <prosody rate="slow">Most runs wins the ball game.</prosody></speak>`,
+      }
+    case "Bob's 27":
+      return {
+        title: "Bob's 27",
+        tagline: 'The doubles gauntlet',
+        lines: [
+          'Everyone starts on 27 points.',
+          'Round 1 is double 1, round 2 double 2 … all the way to the double bull.',
+          "Every hit ADDS the double's value. Miss with all three darts and it's SUBTRACTED.",
+          "Drop below 1 and you're bust out. Highest survivor wins.",
+        ],
+        say: '<speak>Bob\'s twenty seven. <break time="200ms"/> Start on 27. Double one, then double two, all the way round to the bull. <break time="250ms"/> Hit the double and it\'s added. Miss it, and it\'s <emphasis level="strong">taken away.</emphasis> <prosody rate="slow">Drop below one, and you\'re out.</prosody></speak>',
+      }
+    case 'Scram':
+      return {
+        title: 'Scram',
+        tagline: 'Block, score, swap',
+        lines: [
+          'Two halves, two jobs. The BLOCKER kills numbers — one hit each on 20 to 15 and the bull.',
+          'The SCORER piles up points on anything still alive (doubles and trebles count).',
+          'When the whole board is dead, the half ends and the roles SWAP.',
+          'Biggest scoring half wins.',
+        ],
+        say: '<speak>Scram. <break time="200ms"/> One of you blocks — killing numbers one hit at a time. The other <prosody rate="fast">scores on everything still open.</prosody> <break time="250ms"/> Board dead? <emphasis level="strong">Swap jobs.</emphasis> <prosody rate="slow">Biggest half wins.</prosody></speak>',
+      }
     default: {
       const ci = game?.check_in === 'master' ? 'Master in'
         : game?.check_in === 'double' ? 'Double in' : 'Straight in'
@@ -143,8 +202,17 @@ function winStats(game, p) {
       ]
     case 'Shanghai':
     case 'Count Up':
+    case 'Halve It':
+    case 'Gotcha':
+    case "Bob's 27":
+    case 'Scram':
       return [
         ['SCORE', dash(p.score)],
+        ['DARTS', dash(p.darts)],
+      ]
+    case 'Baseball':
+      return [
+        ['RUNS', dash(p.score)],
         ['DARTS', dash(p.darts)],
       ]
     default: // X01
@@ -304,6 +372,20 @@ function turnIntro(game, i) {
     case 'Cricket':
     case 'Count Up':
       return `${name} to throw`
+    case 'Halve It':
+      return `${name} — ${game.target ?? 'the target'}, or lose half`
+    case 'Gotcha': {
+      const need = (game.target_score ?? 0) - (p.score ?? 0)
+      return need > 0 ? `${name} needs ${need}` : `${name} to throw`
+    }
+    case 'Baseball':
+      return `${name}, inning ${game.target ?? game.round}`
+    case "Bob's 27":
+      return st.out ? null : `${name} needs ${game.target ?? 'the double'}`
+    case 'Scram':
+      return st.role === 'blocker'
+        ? `${name}, kill the board`
+        : `${name}, fill your boots`
     default: // X01
       return `${name} needs ${p.score}`
   }
@@ -315,8 +397,13 @@ function turnIntro(game, i) {
 function activeProgress(game, i) {
   const p = game?.players?.[i]
   if (!p) return null
-  if ((game.mode ?? 'X01') === 'Around the Clock') return p.state?.idx ?? 0
-  if ((game.mode ?? 'X01') === 'Shanghai') return p.score ?? 0
+  const mode = game.mode ?? 'X01'
+  if (mode === 'Around the Clock') return p.state?.idx ?? 0
+  if (mode === 'Shanghai') return p.score ?? 0
+  // Target games where a score rise means "you hit what you needed".
+  if (mode === 'Halve It' || mode === 'Baseball' || mode === "Bob's 27") return p.score ?? 0
+  // Scram blocker: progress = numbers killed (game-level).
+  if (mode === 'Scram' && p.state?.role === 'blocker') return game.killed?.length ?? 0
   return null
 }
 
@@ -340,6 +427,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
   const bigCallTimer = useRef(null)
   const prevKillerRef = useRef(null)
   const prevCricketRef = useRef(null)
+  const prevGotchaRef = useRef(null)
   const prevTurnRef = useRef(null)
   const turnIntroTimer = useRef(null)   // defers the next-player call so the visit total speaks first
   const prevProgressRef = useRef(null)
@@ -579,7 +667,10 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
     // the visit ended without winning (a leg/set win is a made checkout, not a
     // miss). The turn has already advanced, so the thrower is one seat back; on
     // a bust their score was reverted, otherwise add the visit back on.
-    if (wasOnCheckout && !game.over && !/wins the (leg|set)/i.test(msg)) {
+    // X01 only — Gotcha also exposes a checkout, but its finishes are straight
+    // out so the double-bed analysis below doesn't apply.
+    if ((game.mode ?? 'X01') === 'X01' &&
+        wasOnCheckout && !game.over && !/wins the (leg|set)/i.test(msg)) {
       const n = players.length
       const thrower = n ? players[(((game.current ?? 0) - 1) % n + n) % n] : null
       const isBust = msg.includes('BUST')
@@ -624,6 +715,45 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
     else if (/wins the set/i.test(msg)) call = { text: 'GAME SHOT', sub: 'AND THE SET' }
     else if (/wins the leg/i.test(msg)) call = { text: 'GAME SHOT', sub: 'THE LEG' }
     else if (/SHANGHAI/i.test(msg)) call = { text: 'SHANGHAI', sub: 'INSTANT WIN' }
+    // Halve It: the chop landed — big red call with the surviving total.
+    else if (mode === 'Halve It' && /HALVED to (\d+)/.test(msg)) {
+      const m = msg.match(/^(.+?) misses .* — HALVED to (\d+)/)
+      call = { text: 'HALVED!', sub: m ? `${m[1]} · DOWN TO ${m[2]}` : 'DOWN THE DRAIN', elim: true }
+      line = m
+        ? pickLine('halved', { name: m[1], score: m[2] })
+        : '<speak><prosody pitch="-2st" rate="slow">Halved!</prosody></speak>'
+    }
+    // Gotcha: a player got caught and reset to zero.
+    else if (mode === 'Gotcha' && /GOTCHA! .* catches/.test(msg)) {
+      const m = msg.match(/catches (.+?) —/)
+      call = { text: 'GOTCHA!', sub: m ? `${m[1].toUpperCase()} BACK TO ZERO` : 'BACK TO ZERO', elim: true }
+      line = m
+        ? pickLine('gotchaCatch', { victim: m[1] })
+        : '<speak><prosody pitch="+2st">Gotcha!</prosody></speak>'
+    }
+    // Gotcha: an overshoot wiped the visit.
+    else if (mode === 'Gotcha' && /BUST!/.test(msg)) {
+      call = { text: 'BUST', sub: 'VISIT WIPED' }
+      line = '<speak><prosody pitch="-2st" rate="slow">Too many!</prosody></speak>'
+    }
+    // Bob's 27: a player's gauntlet ends.
+    else if (mode === "Bob's 27" && /BUSTS OUT/.test(msg)) {
+      const m = msg.match(/^(.+?) BUSTS OUT/)
+      call = { text: 'BUST OUT', sub: m ? m[1].toUpperCase() : 'GONE', elim: true }
+      line = m
+        ? `<speak><prosody pitch="-2st" rate="slow">And that's the end of the road</prosody> for ${m[1]}.</speak>`
+        : null
+    }
+    // Scram: the board is dead and the roles flip.
+    else if (mode === 'Scram' && /ROLES SWAP/.test(msg)) {
+      call = { text: 'HALF TIME', sub: 'ROLES SWAP' }
+      line = '<speak><prosody pitch="+1st">Board\'s dead!</prosody> <break time="250ms"/> <prosody rate="slow">Swap ends — blocker becomes scorer.</prosody></speak>'
+    }
+    // Baseball: tied after the last scheduled inning.
+    else if (mode === 'Baseball' && /EXTRA INNINGS/.test(msg)) {
+      call = { text: 'EXTRA INNINGS', sub: 'ALL TIED UP' }
+      line = '<speak><prosody pitch="+1st">All square!</prosody> <prosody rate="slow">We\'re going to extra innings.</prosody></speak>'
+    }
     // Killer: announce an elimination (not a win) with the knocked-out player.
     else if (mode === 'Killer' && /KNOCKS OUT|is OUT/i.test(msg)) {
       const victim = (msg.match(/KNOCKS OUT (.+?) \(/) || msg.match(/(\w[\w ]*) hit their OWN/) || [])[1]
@@ -777,6 +907,18 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
     prevCricketRef.current = cur
   }, [game])
 
+  // ── Gotcha catch sound: a score zeroed mid-visit. The big-call chain only
+  // fires on visit end, so catches on a 1st/2nd dart get their sting here. ──
+  useEffect(() => {
+    if (!game || game.mode !== 'Gotcha') { prevGotchaRef.current = null; return }
+    const cur = (game.players || []).map((p) => p.score ?? 0)
+    const prev = prevGotchaRef.current
+    if (prev && prev.length === cur.length && cur.some((s, i) => s === 0 && prev[i] > 0)) {
+      sound.ouch()
+    }
+    prevGotchaRef.current = cur
+  }, [game])
+
   // ── Per-turn intro + target-hit success. On turn handover, announce what the
   // active player needs ("{player} needs 1"); within a turn, play a success cue
   // the instant their progress advances (e.g. ATC idx ↑, Shanghai score ↑). ───
@@ -907,12 +1049,23 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
   const stat = (p) => ({ darts: p.darts, pts: (p.avg * p.darts) / 3 })
 
   // Mode-aware Panel values. ATC's p.score is a raw sequence index, so the
-  // headline shows the player's current target instead, with progress on the
-  // sub-line (the 3-dart avg is meaningless there). Everything else keeps the
-  // score/avg default.
+  // headline shows the player's current target instead; other modes swap the
+  // (meaningless) avg sub-line for the fact that matters — remaining Gotcha
+  // points, the Bob's 27 double, the Scram role, the Baseball inning.
   const isATC = (game.mode ?? 'X01') === 'Around the Clock'
   const panelScore = (p) => (isATC ? (p.state?.target ?? p.score) : p.score)
-  const panelSub = (p) => (isATC ? `${p.state?.idx ?? 0}/21 hit` : undefined)
+  const panelSub = (p) => {
+    switch (game.mode ?? 'X01') {
+      case 'Around the Clock': return `${p.state?.idx ?? 0}/21 hit`
+      case 'Gotcha': {
+        const need = (game.target_score ?? 0) - (p.score ?? 0)
+        return need > 0 ? `${need} to go` : undefined
+      }
+      case "Bob's 27": return p.state?.out ? 'bust out' : `needs ${game.target}`
+      case 'Scram': return p.state?.role === 'blocker' ? 'blocker · kill the board' : 'scorer · points on open'
+      default: return undefined
+    }
+  }
 
   // Board segments the active player should aim for (Cricket / ATC / Shanghai).
   const boardTargets = (() => {
@@ -937,6 +1090,18 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
         .filter((p, i) => i !== activeIdx && !p.state?.out)
         .map((p) => p.state?.number)
         .filter(Boolean)
+    }
+    // Halve It / Bob's 27 expose the round target's segment (25 = bull; null
+    // for the "any double/treble" Halve It rounds, where no one segment helps).
+    if ((game.mode === 'Halve It' || game.mode === "Bob's 27") && game.target_seg) {
+      return [game.target_seg]
+    }
+    if (game.mode === 'Baseball' && game.target) {
+      return [game.target]
+    }
+    // Scram: everything still alive is a target for both roles.
+    if (game.mode === 'Scram' && Array.isArray(game.killed)) {
+      return [20, 19, 18, 17, 16, 15, 25].filter((t) => !game.killed.includes(t))
     }
     return []
   })()
@@ -1056,7 +1221,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
 
           {game.checkout && activeIdx >= 0 && (
             <div className="cin-hint self-center" style={{ borderColor: `${activeColor}99`, color: activeColor }}>
-              CHECKOUT · {game.checkout}
+              CHECKOUT · {Array.isArray(game.checkout) ? game.checkout.join(' ') : game.checkout}
             </div>
           )}
           {!isX01 && (
@@ -1069,9 +1234,18 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
             </div>
           )}
 
+          {game.mode === 'Halve It' && (
+            <HalveItTaskStrip game={game} accent={theme.accent} />
+          )}
+
           {game.mode === 'Cricket' ? (
             <div className="px-5 pb-2 pt-1">
               <CricketScoreboard game={game} players={cinPlayers}
+                activeIdx={activeIdx} winnerIdx={winnerIdx} />
+            </div>
+          ) : game.mode === 'Baseball' ? (
+            <div className="px-5 pb-2 pt-1">
+              <BaseballScoreboard game={game} players={cinPlayers}
                 activeIdx={activeIdx} winnerIdx={winnerIdx} />
             </div>
           ) : game.mode === 'Killer' ? (
@@ -1091,11 +1265,15 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
                     {isX01 ? game.start_score
                       : game.mode === 'Count Up' && game.rounds
                         ? `${Math.min(game.round ?? 1, game.rounds)}/${game.rounds}`
+                      : game.mode === 'Gotcha' ? game.target_score
+                      : game.mode === 'Scram' ? `${game.half ?? 1}/2`
                         : (game.target ?? game.round ?? '·')}
                   </div>
                   <div className="text-[9px] tracking-[0.3em] text-white/40 font-bold uppercase max-w-[7rem]">
                     {isX01 ? (game.double_out ? 'Double out' : 'Straight out')
                            : game.mode === 'Count Up' ? 'Round'
+                           : game.mode === 'Gotcha' ? 'Race to'
+                           : game.mode === 'Scram' ? 'Half'
                            : (game.mode ?? '')}
                   </div>
                 </div>

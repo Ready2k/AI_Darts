@@ -380,6 +380,84 @@ export function KillerScoreboard({ game, players, activeIdx, winnerIdx }) {
   )
 }
 
+// ── Baseball line-score ─────────────────────────────────────────────────────
+// The classic ballpark line score: one column per inning with each player's
+// runs, the current inning lit, and the R total on the end. Extra innings
+// simply extend the columns (game.rounds grows on a tie).
+export function BaseballScoreboard({ game, players, activeIdx, winnerIdx }) {
+  const gp = game.players || []
+  const n = game.rounds ?? 9
+  const cur = Math.min(game.round ?? 1, n)
+  const innings = Array.from({ length: n }, (_, i) => i + 1)
+  return (
+    <div className="mx-auto mb-4 w-full max-w-3xl rounded-2xl border border-white/10 bg-black/45 backdrop-blur-md px-4 py-3 z-30 overflow-x-auto">
+      <table className="w-full text-center">
+        <thead>
+          <tr>
+            <th className="text-left text-[10px] tracking-[0.2em] text-white/40 font-bold uppercase pr-2">Inning</th>
+            {innings.map((i) => (
+              <th key={i} className={`text-xs font-black tabular-nums px-1.5 ${i === cur && !game.over ? 'text-white' : 'text-white/35'}`}>
+                {i}
+              </th>
+            ))}
+            <th className="text-xs font-black text-amber-300 pl-2">R</th>
+          </tr>
+        </thead>
+        <tbody>
+          {players.map((pl, pi) => {
+            const runs = gp[pi]?.state?.innings || []
+            const hot = pi === activeIdx || pi === winnerIdx
+            return (
+              <tr key={pi}>
+                <td className="text-left pr-2">
+                  <span className="font-extrabold uppercase tracking-wide text-xs truncate max-w-[7rem] inline-block align-middle"
+                    style={{ color: hot ? pl.color : 'rgba(255,255,255,0.6)' }}>
+                    {pl.name} {pi === winnerIdx && <Trophy className="inline w-3.5 h-3.5 text-amber-400 -mt-0.5" />}
+                  </span>
+                </td>
+                {innings.map((i) => (
+                  <td key={i} className={`tabular-nums text-sm px-1.5 py-0.5 ${i === cur && !game.over ? 'text-white font-bold' : 'text-white/55'}`}>
+                    {runs[i - 1] ?? (i < cur ? 0 : '·')}
+                  </td>
+                ))}
+                <td className="tabular-nums text-lg font-black pl-2" style={{ color: hot ? pl.color : 'rgba(255,255,255,0.7)' }}>
+                  {gp[pi]?.score ?? 0}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+// ── Halve It task strip ─────────────────────────────────────────────────────
+// The round sequence at a glance: done tasks struck through, the live task lit
+// in the mode accent, upcoming tasks dimmed. Rides above the score panels.
+export function HalveItTaskStrip({ game, accent }) {
+  const tasks = game.tasks || []
+  if (!tasks.length) return null
+  const cur = Math.min(game.round ?? 1, tasks.length) - 1
+  return (
+    <div className="mx-auto mb-2 flex items-center gap-1.5 rounded-full border border-white/10 bg-black/45 backdrop-blur-md px-3 py-1.5 z-30">
+      {tasks.map((t, i) => {
+        const done = i < cur || game.over
+        const active = i === cur && !game.over
+        return (
+          <span key={i} className="px-2.5 py-1 rounded-full text-[11px] font-black tracking-wider tabular-nums"
+            style={active
+              ? { background: `${accent}26`, color: accent, border: `1px solid ${accent}88`, boxShadow: `0 0 12px ${accent}44` }
+              : { color: done ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.55)', border: '1px solid transparent',
+                  textDecoration: done ? 'line-through' : 'none' }}>
+            {t}
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
 // ── Winner card (trophy + caricature + stat grid) ───────────────────────────
 // Shared between the scripted demo finale and the live game-over moment. `stats`
 // is an array of [label, value] pairs (already formatted by the caller, so the

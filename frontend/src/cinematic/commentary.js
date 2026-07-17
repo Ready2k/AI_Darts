@@ -46,6 +46,22 @@ const LINES = {
     '<speak>Opportunity missed.</speak>',
     '<speak>Left the door open there.</speak>',
   ],
+  // Halve It: a player blanked the round and lost half their score. Fires a
+  // lot (every blank round), so plenty of variety.
+  halved: [
+    '<speak><prosody pitch="-2st" rate="slow">Halved!</prosody> <break time="200ms"/> {name} drops to {score}.</speak>',
+    '<speak><prosody pitch="-1st">Ohh, the chop comes down!</prosody> {name} — <prosody rate="slow">{score}.</prosody></speak>',
+    '<speak>Cut in half! <break time="150ms"/> <prosody pitch="-1st">{name} back to {score}.</prosody></speak>',
+    '<speak><prosody rate="slow" pitch="-2st">That\'s brutal.</prosody> {name} loses half — {score}.</speak>',
+    '<speak>Nothing on the board — <emphasis level="strong">halved!</emphasis> {name} on {score}.</speak>',
+  ],
+  // Gotcha: a player was caught and knocked back to zero.
+  gotchaCatch: [
+    '<speak><prosody pitch="+2st">Gotcha!</prosody> <break time="200ms"/> {victim} — <prosody rate="slow" pitch="-1st">back to zero.</prosody></speak>',
+    '<speak><emphasis level="strong">Caught!</emphasis> {victim} loses the lot!</speak>',
+    '<speak><prosody rate="fast" pitch="+1st">Gotcha!</prosody> All that work — <prosody pitch="-1st">gone.</prosody> Sorry, {victim}.</speak>',
+    '<speak>Right on the number — <emphasis level="strong">{victim} goes back to nothing!</emphasis></speak>',
+  ],
   // The lead changed hands.
   leadChange: [
     '<speak><emphasis level="strong">{leader}</emphasis> hits the front!</speak>',

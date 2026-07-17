@@ -161,6 +161,59 @@ function Scoreboard({ game, avatarMap }) {
   )
 }
 
+// ── Pub chalkboard game menu ────────────────────────────────────────────────
+// The game picker is styled as the chalkboard by the door of the pub: sections
+// of house classics, crowd pleasers and the deep-cut pub legends, with the
+// chosen game ringed in chalk.
+const PUB_MENU = [
+  { section: 'House Classics', grid: true, items: [
+    { id: '301', desc: 'Quick race to zero' },
+    { id: '501', desc: 'The championship classic', pick: true },
+    { id: '701', desc: 'For the long haul' },
+  ]},
+  { section: 'Crowd Pleasers', items: [
+    { id: 'Cricket', desc: 'Close 20–15 & bull, own the board' },
+    { id: 'Killer', desc: 'Take lives — last one standing', tag: '3+ players' },
+    { id: 'Shanghai', desc: 'Single, double, treble — instant glory' },
+    { id: 'Around the Clock', desc: '1 to 20 then bull, first one home' },
+    { id: 'Count Up', desc: 'Pile it high, biggest total takes it' },
+  ]},
+  { section: 'Pub Legends', items: [
+    { id: 'Halve It', desc: 'Miss the target, lose half your score' },
+    { id: 'Gotcha', desc: 'Exact score wins — catch ’em, reset ’em' },
+    { id: 'Baseball', desc: 'Nine innings of runs, extras on a tie' },
+    { id: "Bob's 27", desc: 'The doubles gauntlet — survive or bust' },
+    { id: 'Scram', desc: 'One blocks, one scores, then swap', tag: '2 players' },
+  ]},
+]
+
+const CHALK_CSS = `
+.chalkboard { background:
+    radial-gradient(130% 110% at 28% -10%, #2b3e33 0%, #1a2921 55%, #121d17 100%);
+  border: 8px solid #7a5738; border-radius: 12px;
+  box-shadow: inset 0 0 60px rgba(0,0,0,.55), inset 0 0 6px rgba(255,255,255,.06),
+    0 12px 30px rgba(0,0,0,.45);
+  font-family: 'Chalkboard SE','Comic Sans MS','Segoe Print',cursive; }
+.chalk-head { color:#f6f2e4; text-shadow: 0 0 8px rgba(255,255,255,.28); }
+.chalk-sub { color: rgba(246,242,228,.45); }
+.chalk-section { color:#f3cf6f; border-bottom: 1px dashed rgba(243,207,111,.35); padding-bottom: 3px; }
+.chalk-item { color: rgba(240,236,224,.78); border: 2px solid transparent; border-radius: 12px;
+  transition: background .15s, color .15s; cursor: pointer; }
+.chalk-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+.chalk-name { font-weight: 700; }
+.chalk-desc { color: rgba(240,236,224,.42); font-style: italic; }
+.chalk-item:hover .chalk-desc { color: rgba(240,236,224,.65); }
+.chalk-tag { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: #9edfc8;
+  border: 1px solid rgba(158,223,200,.45); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+.chalk-star { color: #f3cf6f; }
+.chalk-picked, .chalk-picked:hover { color:#fff; background: rgba(255,255,255,.05);
+  border-color: rgba(255,255,255,.85);
+  border-radius: 14px 18px 12px 16px / 22px 14px 20px 12px;  /* wobbly chalk ring */
+  transform: rotate(-.5deg);
+  box-shadow: 0 0 16px rgba(255,255,255,.12); }
+.chalk-picked .chalk-desc { color: rgba(240,236,224,.7); }
+`
+
 // ── Game setup form ─────────────────────────────────────────────────────────
 function GameSetup({ onStarted, config }) {
   const [players, setPlayers] = useState([{ name: 'Player 1', avatar: 'pubguy', is_ai: false, ai_level: 'Beginner' }])
@@ -171,15 +224,16 @@ function GameSetup({ onStarted, config }) {
   const [rounds, setRounds] = useState(8)
   const [lives, setLives] = useState(3)
   const [killerIn, setKillerIn] = useState('marks')  // marks (Standard) | double (Hard)
+  const [gotchaTarget, setGotchaTarget] = useState(301)
   const [legs, setLegs] = useState(3)
   const [debug, setDebug] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const X01_MODES = ['301', '501', '701']
-  const ALT_MODES = ['Cricket', 'Around the Clock', 'Shanghai', 'Count Up', 'Killer']
   const isX01 = X01_MODES.includes(gameMode)
   const usesRounds = gameMode === 'Count Up' || gameMode === 'Shanghai'
   const usesLives = gameMode === 'Killer'
+  const needsTwo = gameMode === 'Scram'
 
   const setPlayerName = (i, v) => setPlayers(players.map((p, j) => (j === i ? { ...p, name: v } : p)))
   // Picking the nemesis persona pins the player as an AI named NEMESIS_NAME so
@@ -209,7 +263,7 @@ function GameSetup({ onStarted, config }) {
         body: JSON.stringify({
           players: playerConfigs,
           mode: isX01 ? 'X01' : gameMode,
-          start_score: startScore,
+          start_score: isX01 ? startScore : (gameMode === 'Gotcha' ? gotchaTarget : null),
           check_in: isX01 ? checkIn : 'straight',
           double_in: isX01 && checkIn !== 'straight',
           double_out: doubleOut,
@@ -231,20 +285,40 @@ function GameSetup({ onStarted, config }) {
   return (
     <div className="max-w-xl w-full mx-auto space-y-6 p-8">
       <div>
+        <style>{CHALK_CSS}</style>
         <label className="text-xs uppercase tracking-widest text-white/40">Game Type</label>
-        <div className="grid grid-cols-3 gap-2 mt-2">
-          {[...X01_MODES, ...ALT_MODES].map(mode => (
-            <button key={mode} onClick={() => {
-              setGameMode(mode);
-              if (X01_MODES.includes(mode)) setStartScore(parseInt(mode, 10));
-            }}
-              className={`py-2.5 rounded-xl text-sm font-semibold border transition-all ${
-                gameMode === mode
-                  ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-300 shadow-[0_0_15px_rgba(0,240,255,0.15)]'
-                  : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10'
-              }`}>
-              {mode}
-            </button>
+        <div className="chalkboard mt-2 px-5 py-4">
+          <div className="text-center mb-3">
+            <div className="chalk-head text-lg tracking-[0.25em] uppercase">★ Tonight&rsquo;s Games ★</div>
+            <div className="chalk-sub text-[11px]">chalk up · throw well · the board is always right</div>
+          </div>
+          {PUB_MENU.map((sec) => (
+            <div key={sec.section} className="mb-3 last:mb-0">
+              <div className="chalk-section text-[11px] uppercase tracking-[0.3em] mb-1.5">{sec.section}</div>
+              {sec.grid ? (
+                <div className="grid grid-cols-3 gap-1.5">
+                  {sec.items.map((item) => (
+                    <button key={item.id}
+                      onClick={() => { setGameMode(item.id); setStartScore(parseInt(item.id, 10)) }}
+                      title={item.desc}
+                      className={`chalk-item px-3 py-1.5 text-center ${gameMode === item.id ? 'chalk-picked' : ''}`}>
+                      <span className="chalk-name text-base">{item.id}{item.pick && <span className="chalk-star"> ★</span>}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-0.5">
+                  {sec.items.map((item) => (
+                    <button key={item.id} onClick={() => setGameMode(item.id)}
+                      className={`chalk-item w-full px-3 py-1.5 flex items-baseline gap-3 ${gameMode === item.id ? 'chalk-picked' : ''}`}>
+                      <span className="chalk-name text-base whitespace-nowrap">{item.id}</span>
+                      <span className="chalk-desc text-[11px] flex-1 text-right min-w-0 truncate">{item.desc}</span>
+                      {item.tag && <span className="chalk-tag shrink-0">{item.tag}</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           ))}
         </div>
         {!['301', '501'].includes(gameMode) && (
@@ -330,6 +404,26 @@ function GameSetup({ onStarted, config }) {
               ? ' Hard: arm by hitting your own DOUBLE.'
               : ' Standard: arm with 3 hits on your number (treble arms at once).'}
             {' '}Then knock out the rest. Best with 3+ players.
+          </div>
+        )}
+        {gameMode === 'Gotcha' && (
+          <div>
+            <label className="text-xs uppercase tracking-widest text-white/40">Race To</label>
+            <div className="flex gap-2 mt-2">
+              {[201, 301, 501].map(t => (
+                <button key={t} onClick={() => setGotchaTarget(t)}
+                  className={`flex-1 py-2 rounded-xl text-sm font-semibold border transition-all ${
+                    gotchaTarget === t ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-300 shadow-[0_0_15px_rgba(0,240,255,0.15)]' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10'
+                  }`}>{t}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        {['Halve It', "Bob's 27", 'Baseball'].includes(gameMode) && (
+          <div className="col-span-2 text-xs text-white/40 bg-white/5 p-2.5 rounded-xl border border-white/5">
+            {gameMode === 'Halve It' && 'Rounds: 20s → 16s → any double → 17s → 18s → any treble → 19s → bull. Blank a round and your score is halved.'}
+            {gameMode === "Bob's 27" && 'Start on 27. D1 → D2 → … → D20 → bull. Hits add the double, a blank round subtracts it — below 1 and you\'re out.'}
+            {gameMode === 'Baseball' && '9 innings; only the inning\'s number scores (single 1 run, double 2, treble 3). Ties go to extra innings.'}
           </div>
         )}
         <div>
@@ -419,7 +513,12 @@ function GameSetup({ onStarted, config }) {
         </div>
       )}
 
-      <button onClick={start} disabled={busy}
+      {needsTwo && players.length !== 2 && (
+        <div className="text-xs text-amber-300/85 bg-amber-500/10 p-3 rounded-xl border border-amber-500/20">
+          Scram is strictly a 2-player game — {players.length < 2 ? 'add' : 'remove'} a player to start.
+        </div>
+      )}
+      <button onClick={start} disabled={busy || (needsTwo && players.length !== 2)}
         className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500/30 to-fuchsia-500/30 hover:from-cyan-500/40 hover:to-fuchsia-500/40 border border-cyan-400/30 font-semibold tracking-wide disabled:opacity-50">
         <Check className="w-5 h-5" /> Start game
       </button>
@@ -727,7 +826,9 @@ function MatchHistory() {
             <div className="flex items-center gap-2 shrink-0">
               <Trophy className="w-4 h-4 text-emerald-300" />
               <span className="font-medium">{m.winner}</span>
-              <span className="text-white/40 text-xs">{m.start_score}·{m.double_out ? 'DO' : 'SO'}</span>
+              <span className="text-white/40 text-xs">
+                {m.mode && m.mode !== 'X01' ? m.mode : `${m.start_score}·${m.double_out ? 'DO' : 'SO'}`}
+              </span>
             </div>
             <div className="text-white/50 text-xs truncate">
               {m.players.map((p) => `${p.name} ${p.sets}-${p.legs} (${p.avg})`).join('  ·  ')}

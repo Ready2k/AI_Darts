@@ -17,6 +17,7 @@ all the turn / visit / undo / review / serialisation plumbing is shared in
 
 import copy
 
+import checkout
 from dartboard import Hit
 
 
@@ -717,6 +718,420 @@ class KillerGame(BaseGame):
         return d
 
 
+# ── Halve It ─────────────────────────────────────────────────────────────────
+
+class HalveItGame(BaseGame):
+    """Classic pub game. Each round has a set target; darts that hit it score
+    their face value. Miss the target with all three darts and your total is
+    HALVED (rounded up). Highest score after the final round wins."""
+
+    mode = "Halve It"
+    # (key, short display label) — key drives the hit test.
+    TASKS = [
+        ("20", "20"),
+        ("16", "16"),
+        ("double", "DBL"),
+        ("17", "17"),
+        ("18", "18"),
+        ("treble", "TRB"),
+        ("19", "19"),
+        ("bull", "BULL"),
+    ]
+
+    def _init_players(self):
+        for p in self.players:
+            p.score = 0
+            p.state = {"task": self.TASKS[0][1]}
+
+    @property
+    def task(self):
+        return self.TASKS[min(self.round_no, len(self.TASKS)) - 1]
+
+    def _task_points(self, hit):
+        """Points this dart scores against the current task (0 = miss)."""
+        key = self.task[0]
+        if key == "double":
+            return hit.points if hit.ring in ("DOUBLE", "INNER_BULL") else 0
+        if key == "treble":
+            return hit.points if hit.ring == "TRIPLE" else 0
+        if key == "bull":
+            return hit.points if hit.ring in ("INNER_BULL", "OUTER_BULL") else 0
+        n = int(key)
+        if hit.segment == n and hit.ring in ("SINGLE", "DOUBLE", "TRIPLE"):
+            return hit.points
+        return 0
+
+    def _apply(self, p, hit):
+        pts = self._task_points(hit)
+        if pts:
+            p.score += pts
+            return pts, f"{hit.label} ({pts}) — total {p.score}"
+        return 0, f"{hit.label} — needs {self.task[1]}"
+
+    def _end_turn(self):
+        # The signature rule: no dart in the visit hit the task → score halves.
+        p = self.player
+        if not self.over and self.turn and \
+                all(self._task_points(h) == 0 for h in self.turn):
+            p.score = (p.score + 1) // 2
+            self.message = f"{p.name} misses {self.task[1]} — HALVED to {p.score}!"
+        super()._end_turn()
+
+    def _begin_visit(self):
+        for p in self.players:
+            p.state["task"] = self.task[1]
+
+    def _on_round_end(self):
+        for p in self.players:
+            p.state["task"] = self.task[1]
+        if self.round_no > len(self.TASKS):
+            self.winner = max(self.players, key=lambda q: q.score)
+            self.message = f"{self.winner.name} survives the halvings with {self.winner.score}!"
+
+    def mode_label(self):
+        return f"Halve It · round {min(self.round_no, len(self.TASKS))}/{len(self.TASKS)}"
+
+    def to_dict(self):
+        d = super().to_dict()
+        key, label = self.task
+        d["rounds"] = len(self.TASKS)
+        d["target"] = label
+        d["target_seg"] = (25 if key == "bull"
+                           else int(key) if key.isdigit() else None)
+        d["tasks"] = [t[1] for t in self.TASKS]
+        return d
+
+
+# ── Gotcha ───────────────────────────────────────────────────────────────────
+
+class GotchaGame(BaseGame):
+    """Race UP to an exact target score. Overshoot and the visit is a bust
+    (this visit's darts are wiped). Land exactly on an opponent's score and
+    they're knocked back to zero — gotcha!"""
+
+    mode = "Gotcha"
+
+    def __init__(self, player_names, target=301, legs_to_win=1, sets_to_win=1):
+        self.target_score = max(50, int(target or 301))
+        self._bust = False
+        super().__init__(player_names, legs_to_win, sets_to_win)
+
+    def _init_players(self):
+        for p in self.players:
+            p.score = 0
+            p.state = {}
+
+    def _begin_visit(self):
+        self._bust = False
+
+    def _visit_should_end(self, p):
+        return self._bust
+
+    def _apply(self, p, hit):
+        self._bust = False
+        new = p.score + hit.points
+        if new > self.target_score:
+            # Bust: wipe the visit. Only this player's own additions need
+            # reverting (catches only ever zero OPPONENTS), and the busting
+            # dart hasn't been applied — so subtract the darts already thrown.
+            p.score -= sum(h.points for h in self.turn)
+            self._bust = True
+            return 0, f"{hit.label} — BUST! Back to {p.score}"
+        p.score = new
+        if new == self.target_score:
+            self.winner = p
+            return hit.points, f"GOTCHA! {p.name} hits {new} exactly — game shot!"
+        victims = [q for q in self.players if q is not p and q.score == new and new > 0]
+        for q in victims:
+            q.score = 0
+        if victims:
+            names = ", ".join(q.name for q in victims)
+            return hit.points, f"GOTCHA! {p.name} catches {names} — back to zero!"
+        return hit.points, f"{hit.label} ({hit.points}) — {p.name} on {new}"
+
+    def mode_label(self):
+        return f"Gotcha · race to {self.target_score}"
+
+    def checkout_hint(self):
+        """Finishing path to land EXACTLY on the target (straight out — any
+        ring counts). Drives the CHECKOUT chip + crowd hush in the UI."""
+        if self.over:
+            return None
+        need = self.target_score - self.player.score
+        if 0 < need <= 170:
+            return checkout.suggest(need, self.darts_left, double_out=False)
+        return None
+
+    def to_dict(self):
+        d = super().to_dict()
+        d["target_score"] = self.target_score
+        d["checkout"] = self.checkout_hint()
+        return d
+
+
+# ── Baseball ─────────────────────────────────────────────────────────────────
+
+class BaseballGame(BaseGame):
+    """9 innings; in inning N only segment N scores — single 1 run, double 2,
+    treble 3. Most runs wins; a tie forces extra innings."""
+
+    mode = "Baseball"
+
+    def __init__(self, player_names, rounds=9, legs_to_win=1, sets_to_win=1):
+        self.rounds = max(1, min(20, rounds or 9))
+        super().__init__(player_names, legs_to_win, sets_to_win)
+
+    def _init_players(self):
+        for p in self.players:
+            p.score = 0
+            p.state = {"innings": []}
+
+    @property
+    def inning(self):
+        return min(self.round_no, 20)
+
+    def _apply(self, p, hit):
+        inn = self.inning
+        innings = p.state["innings"]
+        while len(innings) < min(self.round_no, 20):
+            innings.append(0)
+        if hit.segment == inn and hit.ring in ("SINGLE", "DOUBLE", "TRIPLE"):
+            runs = {"SINGLE": 1, "DOUBLE": 2, "TRIPLE": 3}[hit.ring]
+            p.score += runs
+            innings[-1] += runs
+            plural = "s" if runs != 1 else ""
+            return runs, f"{hit.label} — {runs} run{plural}! {p.name} on {p.score}"
+        return 0, f"{hit.label} — inning {inn}, no runs"
+
+    def _on_round_end(self):
+        if self.round_no <= self.rounds:
+            return
+        best = max(p.score for p in self.players)
+        leaders = [p for p in self.players if p.score == best]
+        if len(leaders) > 1 and self.rounds < 20:
+            self.rounds += 1
+            self.message = f"Tied at {best} — EXTRA INNINGS!"
+            return
+        self.winner = leaders[0]
+        self.message = f"{self.winner.name} wins the ball game — {best} runs!"
+
+    def mode_label(self):
+        return f"Baseball · inning {self.inning}/{self.rounds}"
+
+    def to_dict(self):
+        d = super().to_dict()
+        d["rounds"] = self.rounds
+        d["target"] = self.inning
+        return d
+
+
+# ── Bob's 27 ─────────────────────────────────────────────────────────────────
+
+class Bobs27Game(BaseGame):
+    """The doubles gauntlet. Start on 27; round r targets D(r) (D1→D20, then
+    DBull). Every hit of the round's double ADDS its value; miss with all three
+    darts and it's SUBTRACTED. Drop below 1 and you're bust out. Highest
+    surviving score after the bull wins."""
+
+    mode = "Bob's 27"
+    SEQUENCE = list(range(1, 21)) + [25]
+
+    def _init_players(self):
+        for p in self.players:
+            p.score = 27
+            p.state = {"out": False, "target": "D1"}
+        self._bust_order = []
+
+    @property
+    def target_num(self):
+        return self.SEQUENCE[min(self.round_no, len(self.SEQUENCE)) - 1]
+
+    def _target_label(self):
+        n = self.target_num
+        return "DBull" if n == 25 else f"D{n}"
+
+    def _target_value(self):
+        n = self.target_num
+        return 50 if n == 25 else 2 * n
+
+    def _is_hit(self, hit):
+        n = self.target_num
+        if n == 25:
+            return hit.ring == "INNER_BULL"
+        return hit.ring == "DOUBLE" and hit.segment == n
+
+    def _apply(self, p, hit):
+        if p.state["out"]:
+            return 0, f"{p.name} is out"
+        if self._is_hit(hit):
+            v = self._target_value()
+            p.score += v
+            return v, f"{self._target_label()}! +{v} — {p.name} on {p.score}"
+        return 0, f"{hit.label} — needs {self._target_label()}"
+
+    def _end_turn(self):
+        p = self.player
+        if not self.over and not p.state["out"] and self.turn and \
+                not any(self._is_hit(h) for h in self.turn):
+            v = self._target_value()
+            p.score -= v
+            if p.score < 1:
+                p.score = 0
+                p.state["out"] = True
+                self._bust_order.append(p)
+                self.message = f"{p.name} BUSTS OUT of Bob's 27!"
+                if all(q.state["out"] for q in self.players):
+                    self.winner = self._bust_order[-1]
+                    self.message = f"Everyone busts — {self.winner.name} lasted longest!"
+            else:
+                self.message = (f"{p.name} misses {self._target_label()} — "
+                                f"minus {v}, down to {p.score}")
+        super()._end_turn()
+
+    def _begin_visit(self):
+        for p in self.players:
+            if not p.state["out"]:
+                p.state["target"] = self._target_label()
+
+    def _advance_player(self):
+        # Skip busted players, and keep round tracking correct even when the
+        # leg starter is out (the base wrap check would never fire then).
+        self._last_visit_turn = list(self.turn)
+        self._last_visit_pos = list(self.turn_pos)
+        self._last_visit_conf = list(self.turn_conf)
+        self.turn, self.turn_pos, self.turn_conf = [], [], []
+        n = len(self.players)
+        nxt = self.current
+        for _ in range(n):
+            nxt = (nxt + 1) % n
+            if nxt == self.leg_starter:
+                self.round_no += 1
+                self._on_round_end()
+            if not self.players[nxt].state["out"]:
+                break
+        self.current = nxt
+        self._begin_visit()
+
+    def _on_round_end(self):
+        if self.over:
+            return
+        if self.round_no > len(self.SEQUENCE):
+            alive = [q for q in self.players if not q.state["out"]]
+            self.winner = (max(alive, key=lambda q: q.score) if alive
+                           else self._bust_order[-1])
+            self.message = f"{self.winner.name} survives Bob's 27 with {self.winner.score}!"
+
+    def mode_label(self):
+        return (f"Bob's 27 · {self._target_label()} "
+                f"({min(self.round_no, len(self.SEQUENCE))}/{len(self.SEQUENCE)})")
+
+    def to_dict(self):
+        d = super().to_dict()
+        d["rounds"] = len(self.SEQUENCE)
+        d["target"] = self._target_label()
+        d["target_seg"] = self.target_num
+        return d
+
+
+# ── Scram ────────────────────────────────────────────────────────────────────
+
+class ScramGame(BaseGame):
+    """Two halves, two roles (2 players). The BLOCKER kills numbers — one hit
+    on each of 20-15 + bull; the SCORER piles up points on anything still open.
+    When the board is dead the half ends and the roles swap. Highest scoring
+    half wins."""
+
+    mode = "Scram"
+    TARGETS = [20, 19, 18, 17, 16, 15, 25]
+
+    def __init__(self, player_names, legs_to_win=1, sets_to_win=1):
+        if len(player_names) != 2:
+            raise ValueError("Scram is a 2-player game")
+        self.half = 1
+        self.killed = set()
+        self._half_over = False
+        super().__init__(player_names, legs_to_win, sets_to_win)
+
+    def _init_players(self):
+        for i, p in enumerate(self.players):
+            p.score = 0
+            p.state = {"role": "blocker" if i == 0 else "scorer"}
+
+    @property
+    def blocker_idx(self):
+        return 0 if self.half == 1 else 1
+
+    def _set_roles(self):
+        b = self.blocker_idx
+        self.players[b].state["role"] = "blocker"
+        self.players[1 - b].state["role"] = "scorer"
+
+    def _target_of(self, hit):
+        if hit.ring in ("INNER_BULL", "OUTER_BULL"):
+            return 25
+        if hit.segment in self.TARGETS and hit.ring in ("SINGLE", "DOUBLE", "TRIPLE"):
+            return hit.segment
+        return None
+
+    def _apply(self, p, hit):
+        self._half_over = False
+        t = self._target_of(hit)
+        if t is None:
+            return 0, f"{hit.label} — no target"
+        if t in self.killed:
+            return 0, f"{hit.label} — dead number"
+        label = "Bull" if t == 25 else str(t)
+        if self.players[self.blocker_idx] is p:
+            self.killed.add(t)
+            open_left = [x for x in self.TARGETS if x not in self.killed]
+            if open_left:
+                return 0, f"{p.name} kills {label} — {len(open_left)} to go"
+            return self._finish_half(p, label)
+        p.score += hit.points
+        return hit.points, f"{hit.label} ({hit.points}) — {p.name} on {p.score}"
+
+    def _finish_half(self, p, label):
+        self._half_over = True
+        if self.half == 1:
+            scorer = self.players[1]
+            self.half = 2
+            self.killed = set()
+            self._set_roles()
+            return 0, (f"{p.name} kills {label} — board dead! ROLES SWAP — "
+                       f"{scorer.name} banked {scorer.score}")
+        self.winner = max(self.players, key=lambda q: q.score)
+        return 0, f"Board dead! {self.winner.name} takes Scram with {self.winner.score}"
+
+    def _visit_should_end(self, p):
+        return self._half_over
+
+    # killed/half are game-level, so they ride along with each undo snapshot.
+    def _snapshot(self):
+        snap = super()._snapshot()
+        snap["scram"] = {"half": self.half, "killed": list(self.killed)}
+        return snap
+
+    def undo(self):
+        if not self._undo_stack:
+            return False
+        extra = self._undo_stack[-1].get("scram")
+        ok = super().undo()
+        if ok and extra:
+            self.half = extra["half"]
+            self.killed = set(extra["killed"])
+            self._set_roles()
+        return ok
+
+    def mode_label(self):
+        return f"Scram · half {self.half}/2"
+
+    def to_dict(self):
+        d = super().to_dict()
+        d["half"] = self.half
+        d["killed"] = sorted(self.killed)
+        return d
+
+
 # ── factory ──────────────────────────────────────────────────────────────────
 
 def create_game(mode, players, **opts):
@@ -740,4 +1155,17 @@ def create_game(mode, players, **opts):
         return KillerGame(players, lives=opts.get("lives") or 3,
                           arm_mode=opts.get("killer_in") or "marks",
                           legs_to_win=legs, sets_to_win=sets)
+    if m in ("halve it", "halve-it", "halveit", "halves"):
+        return HalveItGame(players, legs_to_win=legs, sets_to_win=sets)
+    if m == "gotcha":
+        return GotchaGame(players,
+                          target=opts.get("target") or opts.get("start_score") or 301,
+                          legs_to_win=legs, sets_to_win=sets)
+    if m == "baseball":
+        return BaseballGame(players, rounds=opts.get("rounds") or 9,
+                            legs_to_win=legs, sets_to_win=sets)
+    if m in ("bob's 27", "bobs 27", "bobs27", "bobs-27"):
+        return Bobs27Game(players, legs_to_win=legs, sets_to_win=sets)
+    if m == "scram":
+        return ScramGame(players, legs_to_win=legs, sets_to_win=sets)
     return None

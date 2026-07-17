@@ -167,6 +167,50 @@ def decide_target_label(game):
     if mode == "Count Up":
         return "T20"
 
+    # ── Halve It: always throw at the round's task — a halving is far worse
+    # than a modest score. ───────────────────────────────────────────────────
+    if mode == "Halve It":
+        key = game.task[0]
+        if key == "double":
+            return "D16"
+        if key == "treble":
+            return "T20"
+        if key == "bull":
+            return "Bull"
+        return "T" + key
+
+    # ── Gotcha: score fast, then engineer the exact finish. ─────────────────
+    if mode == "Gotcha":
+        need = game.target_score - p.score
+        if need > 60:
+            return "T20"
+        if need <= 20:
+            return str(need)                    # exact single wins it
+        if need <= 40 and need % 2 == 0:
+            return "D" + str(need // 2)
+        if need % 3 == 0:
+            return "T" + str(need // 3)
+        return str(min(20, need - 1))           # leave a finishable number
+
+    # ── Baseball: treble of the inning number = 3 runs. ─────────────────────
+    if mode == "Baseball":
+        return "T" + str(game.inning)
+
+    # ── Bob's 27: nothing but the round's double matters. ───────────────────
+    if mode == "Bob's 27":
+        n = game.target_num
+        return "DBull" if n == 25 else "D" + str(n)
+
+    # ── Scram: blocker kills the biggest open number; scorer trebles it. ────
+    if mode == "Scram":
+        open_t = [t for t in game.TARGETS if t not in game.killed]
+        if not open_t:
+            return "T20"
+        best = open_t[0]                        # TARGETS is ordered high→low
+        if p.state.get("role") == "blocker":
+            return "Bull" if best == 25 else str(best)
+        return "DBull" if best == 25 else "T" + str(best)
+
     # ── X01: open with a double/master before scoring. ──────────────────────
     if game.double_in and not p.opened:
         # Master-in: a treble also opens; T20 is the highest-value opener.
