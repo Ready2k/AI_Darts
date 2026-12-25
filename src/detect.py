@@ -80,6 +80,7 @@ def new_game(**overrides):
                 sets_to_win=GAME_CONFIG["sets_to_win"],
             )
     STATUS["game_gen"] += 1
+    STATUS["paused"] = False   # a pause belongs to the game it was pressed in
     # Start a fresh debug recording for the new match (or stop any running one).
     if GAME_CONFIG.get("debug"):
         names = [p["name"] if isinstance(p, dict) else str(p)
@@ -1128,11 +1129,11 @@ _cameras_free.set()
 # state machine, independent of whether anyone is viewing the MJPEG stream. The
 # stream endpoint just serves the latest annotated frame. This means:
 #   • the background is captured ONCE per worker start — no re-capture (and no
-#     "board not empty" poisoning) when the Live Track tab remounts or you switch
+#     "board not empty" poisoning) when the match screen remounts or you switch
 #     tabs mid-throw, and
-#   • darts keep being detected while you're on the Dashboard / cinematic view.
-# Cameras are an exclusive resource shared with the Align/Cameras tabs, so those
-# call stop_detection() to take the hardware; detection restarts when Live Track
+#   • darts keep being detected while you're on another screen.
+# Cameras are an exclusive resource shared with the align/check streams, so those
+# call stop_detection() to take the hardware; detection restarts when the match screen
 # is opened again.
 DETECT_EVENTS  = []                     # web input events (keydown, etc.)
 _latest_jpeg   = None                   # most recent annotated frame (JPEG bytes)
@@ -1776,7 +1777,7 @@ def _run_detection(event_queue):
     if homographies:
         print(f"Alignment loaded for cameras: {sorted(homographies.keys())} — board view enabled")
     else:
-        print("No alignment.json found — use the Align tab to enable merged board view")
+        print("No alignment.json found — line up the cameras in Settings to enable merged board view")
 
     backgrounds, rois, board_info = capture_background(
         readers, homographies=homographies, stop=_worker_stop)

@@ -50,10 +50,10 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 - Live **throw animations**, target highlighting on the board, dedicated Cricket & Killer lower-thirds.
 - **Audio**: spoken score announcements (browser speech/Kokoro, plus optional
   `say` or `espeak` backend prompts), event sound effects, and X01 "180!" / ton calls.
-- Non-X01 modes launch straight into cinematic mode; a fully scripted demo final is available with no cameras needed.
+- Pick the scoreboard or the broadcast view for any game, and switch mid-match; a fully scripted demo final is available with no cameras needed.
 
 ### 📊 Stats & history
-- Live **3-dart averages** chart, per-match history, and a cross-match **leaderboard** (wins, win-rate, average).
+- **3-dart average** chart, per-match history, and a cross-match **leaderboard** (wins, win-rate, average).
 - Single-elimination **cups** for 2 or more players.
 
 ### 🔌 Pluggable detection source
@@ -125,8 +125,8 @@ To develop without any hardware, replay a scripted game on `:3180`:
 python3 src/mock_autodarts.py
 ```
 
-### Web UI tabs
-**Dashboard** (overview) · **Live Track** (stream + live scoreboard + click-to-correct) · **Align** (auto-detect + drag handles) · **Cameras** (feed check) · **Cups** (tournaments) · **Stats** (averages + history) · **Leaderboard** · **Settings** (game setup + detection source).
+### Web UI screens
+**Play** (pick a game, players and rules) · **Match** (scoreboard or broadcast view, undo, click-to-correct, rematch) · **Cups** (knockouts) · **Stats** (averages, leaderboard, recent matches) · **Settings** (match view, caller, detection source, camera line-up).
 
 ---
 

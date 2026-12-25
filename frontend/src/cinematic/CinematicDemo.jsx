@@ -3,7 +3,7 @@
 // missed-double drama → game shot, confetti, slow-mo replay → winner card.
 // Self-contained: pure SVG/CSS visuals, WebAudio + SpeechSynthesis sound.
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { X, Volume2, VolumeX, FastForward } from 'lucide-react'
+import { Volume2, VolumeX, FastForward } from 'lucide-react'
 import BroadcastBoard from './BroadcastBoard'
 import { mmToPct } from './geometry'
 import { SCRIPTS } from './scripts'
@@ -297,29 +297,26 @@ export default function CinematicDemo({ onExit, script = SCRIPTS[0] }) {
       <div className="cin-spot cin-spot-b" />
       <div className="cin-crowd">
         <div className="cin-crowd-sway w-full h-full">
-          <CrowdRow accent={PLAYERS[activeP]?.color || '#22d3ee'} />
+          <CrowdRow accent={PLAYERS[activeP]?.color || '#f2e6c6'} />
         </div>
       </div>
 
       {/* Top bar */}
       <div className="absolute top-0 inset-x-0 flex items-center justify-between px-6 py-4 z-50">
         <div className="flex items-center gap-3">
-          <span className="cin-live">● LIVE</span>
-          <span className="text-white/60 text-[11px] font-bold tracking-[0.3em] uppercase hidden sm:block">
-            {MATCH.title}
-          </span>
+          <span className="heading">{MATCH.title}</span>
         </div>
         <div className="flex items-center gap-2">
           {(phase === 'title' || phase === 'walkon') && (
-            <button onClick={() => skipRef.current?.()} className="cin-chipbtn">
+            <button onClick={() => skipRef.current?.()} className="btn">
               <FastForward className="w-3.5 h-3.5" /> Skip intro
             </button>
           )}
-          <button onClick={() => { sound.setEnabled(muted); setMuted(!muted) }} className="cin-chipbtn" title="Toggle sound">
+          <button onClick={() => { sound.setEnabled(muted); setMuted(!muted) }} className="btn" aria-label={muted ? 'Turn sound on' : 'Turn sound off'}>
             {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
-          <button onClick={onExit} className="cin-chipbtn" title="Exit demo">
-            <X className="w-4 h-4" />
+          <button onClick={onExit} className="btn">
+            Leave the demo
           </button>
         </div>
       </div>
@@ -327,14 +324,9 @@ export default function CinematicDemo({ onExit, script = SCRIPTS[0] }) {
       {/* Title card */}
       {phase === 'title' && (
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center text-center px-6">
-          <div className="cin-rise text-xs tracking-[0.55em] text-white/50 font-bold mb-5">DARTS.AI PRESENTS</div>
-          <h1 className="cin-title-text">WORLD<br />CHAMPIONSHIP</h1>
-          <div className="cin-rise2 mt-5 text-white/70 tracking-[0.4em] font-bold text-sm">{MATCH.subtitle}</div>
-          <div className="cin-rise3 mt-10 flex items-center gap-5">
-            <span className="text-xl font-black uppercase" style={{ color: PLAYERS[0].color }}>{PLAYERS[0].name}</span>
-            <span className="text-white/40 font-light text-2xl italic">vs</span>
-            <span className="text-xl font-black uppercase" style={{ color: PLAYERS[1].color }}>{PLAYERS[1].name}</span>
-          </div>
+          <h1 className="cin-title-text">World<br />Championship</h1>
+          <p className="cin-rise2 mt-5 text-2xl text-mute">{MATCH.subtitle}</p>
+          <p className="cin-rise3 mt-8 font-score font-bold text-4xl">{PLAYERS[0].name} v {PLAYERS[1].name}</p>
         </div>
       )}
 
@@ -343,16 +335,16 @@ export default function CinematicDemo({ onExit, script = SCRIPTS[0] }) {
 
       {/* Match stage */}
       {inMatch && (
-        <div className="absolute inset-0 z-10 flex flex-col pt-14">
+        <div className="absolute inset-0 z-10 flex flex-col pt-16">
           <div className="flex-1 relative flex items-center justify-center min-h-0 py-2">
             <div className="cin-board-glow" />
-            <div className="cin-zoom h-full max-h-[58vh] aspect-square" style={zoom || {}}>
+            <div className="cin-zoom h-full max-h-[64vh] max-w-full aspect-square" style={zoom || {}}>
               <div ref={shakeRef} className="w-full h-full">
                 <BroadcastBoard darts={boardDarts} pops={pops} />
               </div>
             </div>
-            {replaying && <div className="cin-replay-badge">● REPLAY</div>}
-            {banner && <div className="cin-banner">{banner} 🎯</div>}
+            {replaying && <div className="cin-replay-badge">Replay</div>}
+            {banner && <div className="cin-banner">{banner}</div>}
             {drama && <div className="cin-drama">{drama}</div>}
             <SideChar pl={PLAYERS[0]} pose={poses[0]} side="left" active={activeP === 0}
               defeated={winnerIdx != null && winnerIdx !== 0} />
@@ -361,20 +353,14 @@ export default function CinematicDemo({ onExit, script = SCRIPTS[0] }) {
           </div>
 
           {hint && (
-            <div className="cin-hint self-center" style={{ borderColor: `${PLAYERS[activeP].color}99`, color: PLAYERS[activeP].color }}>
-              CHECKOUT · {hint}
-            </div>
+            <div className="cin-hint self-center">Finish  {hint}</div>
           )}
 
           <div className="flex gap-3 items-stretch px-5 pb-5 pt-3 z-30">
-            <Panel pl={PLAYERS[0]} idx={0} score={scores[0]} stat={stats[0]}
-              active={activeP === 0 && winnerIdx == null} visitDarts={activeP === 0 ? visitDarts : []} winnerIdx={winnerIdx} />
-            <div className="hidden lg:flex flex-col items-center justify-center px-4 text-center shrink-0">
-              <div className="text-2xl font-black text-white/85 tabular-nums">501</div>
-              <div className="text-[9px] tracking-[0.3em] text-white/40 font-bold uppercase">Double out</div>
-            </div>
-            <Panel pl={PLAYERS[1]} idx={1} score={scores[1]} stat={stats[1]}
-              active={activeP === 1 && winnerIdx == null} visitDarts={activeP === 1 ? visitDarts : []} winnerIdx={winnerIdx} />
+            <Panel pl={PLAYERS[0]} score={scores[0]} stat={stats[0]}
+              active={activeP === 0 && winnerIdx == null} visitDarts={activeP === 0 ? visitDarts : []} won={winnerIdx === 0} />
+            <Panel pl={PLAYERS[1]} mirror score={scores[1]} stat={stats[1]}
+              active={activeP === 1 && winnerIdx == null} visitDarts={activeP === 1 ? visitDarts : []} won={winnerIdx === 1} />
           </div>
         </div>
       )}
@@ -392,16 +378,14 @@ export default function CinematicDemo({ onExit, script = SCRIPTS[0] }) {
 
       {/* Winner card */}
       {phase === 'winner' && !replaying && winner && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/55 backdrop-blur-sm px-4">
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-pit/80 px-4">
           <WinnerCard
             winner={winner}
-            crown="CHAMPION"
-            accent={winner.color}
             stats={[
-              ['3-DART AVG', finalStats[winnerIdx].avg.toFixed(1)],
+              ['Average', finalStats[winnerIdx].avg.toFixed(1)],
               ['180s', finalStats[winnerIdx].maxima],
-              ['CHECKOUT', checkoutPct],
-              ['DARTS', finalStats[winnerIdx].darts],
+              ['Checkouts', checkoutPct],
+              ['Darts', finalStats[winnerIdx].darts],
             ]}
             onReplay={watchAgain}
             onExit={onExit}

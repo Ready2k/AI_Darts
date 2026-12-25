@@ -5,7 +5,7 @@
 // (.cin-crowd-sway, defined in broadcastParts CSS), and the parent toggles
 // .cin-crowd-react on big moments for a roar bounce.
 //
-//   <CrowdRow accent="#22d3ee" />
+//   <CrowdRow accent="#f2e6c6" />
 //
 // `accent` tints a faint scattering of "lit" heads (phone lights / fans in
 // team colours) so the band reads as a real arena crowd rather than a flat bar.
@@ -33,7 +33,7 @@ function Head({ x, y, s, fill }) {
   )
 }
 
-export default function CrowdRow({ accent = '#22d3ee', count = 26, className = '' }) {
+export default function CrowdRow({ accent = '#f2e6c6', count = 26, className = '' }) {
   const W = 1000
   const H = 120
   const baseline = H + 6          // shoulders run off the bottom edge
@@ -50,7 +50,7 @@ export default function CrowdRow({ accent = '#22d3ee', count = 26, className = '
       y: baseline - lift,
       s,
       // Front rows darker, a touch of depth via two tone bands.
-      fill: lit ? accent : (i % 3 === 0 ? '#05060c' : '#0b0e18'),
+      fill: lit ? accent : (i % 3 === 0 ? '#07130e' : '#0b1d15'),
       lit,
     }
   })
@@ -59,14 +59,14 @@ export default function CrowdRow({ accent = '#22d3ee', count = 26, className = '
     <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice"
       className={className} aria-hidden="true">
       {/* soft floor shadow under the band */}
-      <rect x="0" y={H * 0.55} width={W} height={H} fill="#04050a" opacity="0.55" />
+      <rect x="0" y={H * 0.55} width={W} height={H} fill="#07130e" opacity="0.55" />
       {heads.map((h, i) => (
-        <Head key={i} x={h.x} y={h.y} s={h.s} fill={h.fill} />
+        <g key={i} opacity={h.lit ? 0.3 : 1}><Head x={h.x} y={h.y} s={h.s} fill={h.fill} /></g>
       ))}
       {/* faint glow dots on the lit heads for a phone-light shimmer */}
       {heads.filter((h) => h.lit).map((h, i) => (
         <circle key={`g${i}`} cx={h.x} cy={h.y - 22 * h.s} r={3 * h.s}
-          fill={accent} opacity="0.8" />
+          fill={accent} opacity="0.5" />
       ))}
     </svg>
   )

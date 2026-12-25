@@ -1,27 +1,31 @@
-// Live cinematic broadcast view for a real 2-player X01 game.
+// Live broadcast view of a real match, in any mode.
 // Unlike CinematicDemo (a canned scripted final), this is driven entirely by
 // the live game state pushed over the WebSocket plus the shared throw-animation
 // state from App. It reuses the broadcast presentational parts (walk-on cards,
 // flanking caricatures, lower-third score panels) and the cin-* stylesheet.
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { X, Volume2, VolumeX, Star, Move, Pause, Play, Maximize2, Minimize2 } from 'lucide-react'
+import { Volume2, VolumeX, Move, Pause, Play, Maximize2, Minimize2, Undo2 } from 'lucide-react'
 import BroadcastBoard from './BroadcastBoard'
-import { CSS, WalkOnCard, RulesCard, H2HCard, SideChar, Panel, CricketScoreboard, KillerScoreboard, BaseballScoreboard, HalveItTaskStrip, Confetti, WinScene } from './broadcastParts'
-import { themeFor, venueFor } from './modeThemes'
+import { CSS, WalkOnCard, RulesCard, H2HCard, SideChar, Panel, Confetti, WinReplay } from './broadcastParts'
+import { themeFor } from './modeThemes'
+import { dartTilt, toBoardDarts } from './geometry'
 import CrowdRow from '../art/CrowdRow'
 import KillerSpin from './KillerSpin'
 import { sound, crowd } from './audio'
 import { pickLine } from './commentary'
 import { getAvatar, NEMESIS_NAME } from '../config/avatars'
 import { ThrowState } from '../config/timing'
+import { API_URL } from '../config/api'
+import { load, store } from '../config/storage'
+import AutodartsStatus from '../components/AutodartsStatus'
+import ModeBoard from '../components/ModeBoard'
+import Winner from '../components/Winner'
+import { useBoardInput } from '../hooks/useBoardInput'
+import { boardTargets, checkoutText, gameTitle, hasModeBoard, panelScore, panelSub } from '../gameInfo'
 
-const API_URL = 'http://localhost:8000/api'
-
-// Player accent colours — cyan / rose first (matching the demo), then a spread
-// for 3-6 player games.
-const COLORS = ['#22d3ee', '#fb7185', '#a78bfa', '#34d399', '#fbbf24', '#f97316']
+// One colour per player, muted enough to sit on the green stage.
+const COLORS = ['#4fb3bf', '#e08a3c', '#a58bd6', '#7fb86b', '#e2c044', '#d9646c']
 const DEFAULT_ACCESSORIES = ['darts', 'trophy', 'pint']
-const ROTS = [-7, 6, 13] // slight per-dart tilt so the three darts don't overlap perfectly
 
 // Per-mode rules shown on the intro card (and announced by the caller). `text`
 // uses the live game dict so round counts / start scores are accurate.
@@ -172,61 +176,6 @@ function rulesFor(game) {
   }
 }
 
-// Per-mode winner-card stat grid, built from the live player dict. Only uses
-// fields the backend already exposes (avg, darts, legs, sets, score, state) so
-// it degrades gracefully — anything missing shows as a dash. Returns up to 4
-// [label, value] pairs.
-function winStats(game, p) {
-  if (!p) return []
-  const mode = game?.mode ?? 'X01'
-  const dash = (v) => (v == null || v === '' ? '—' : v)
-  switch (mode) {
-    case 'Cricket':
-      return [
-        ['POINTS', dash(p.score)],
-        ['LEGS', dash(p.legs)],
-        ['DARTS', dash(p.darts)],
-      ]
-    case 'Killer': {
-      const lives = p.state?.lives
-      return [
-        ['LIVES LEFT', dash(lives)],
-        ['NUMBER', dash(p.state?.number)],
-        ['DARTS', dash(p.darts)],
-      ]
-    }
-    case 'Around the Clock':
-      return [
-        ['DARTS', dash(p.darts)],
-        ['LEGS', dash(p.legs)],
-      ]
-    case 'Shanghai':
-    case 'Count Up':
-    case 'Halve It':
-    case 'Gotcha':
-    case "Bob's 27":
-    case 'Scram':
-      return [
-        ['SCORE', dash(p.score)],
-        ['DARTS', dash(p.darts)],
-      ]
-    case 'Baseball':
-      return [
-        ['RUNS', dash(p.score)],
-        ['DARTS', dash(p.darts)],
-      ]
-    default: // X01
-      return [
-        ['3-DART AVG', dash(p.avg)],
-        ['180s', dash(p.maxima)],
-        ['CHECKOUT %', p.checkout_pct != null ? `${p.checkout_pct}%` : '—'],
-        ['LEGS', dash(p.legs)],
-        ['SETS', dash(p.sets)],
-        ['DARTS', dash(p.darts)],
-      ]
-  }
-}
-
 const DARTBOARD_ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5]
 
 function getAdjacentNumbers(num) {
@@ -293,51 +242,8 @@ function toCinPlayer(p, idx, avatarMap) {
     theme: av.theme,
     accessories: (av.accessories && av.accessories.length) ? av.accessories : DEFAULT_ACCESSORIES,
     catchphrase: av.catchphrase || null,
-    bio: p.darts > 0 ? `Average ${p.avg} · ${p.legs} legs won` : 'Stepping up to the oche',
+    bio: p.darts > 0 ? `Average ${p.avg}` : 'Stepping up to the oche',
   }
-}
-
-// Live Autodarts board-manager status chip. Reads the status pushed on the
-// game-state WS (game.autodarts) and ticks once a second so a STUCK board (e.g.
-// stuck mid-takeout, or no activity) becomes obvious instead of a silent hang.
-function AutodartsStatus({ status }) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
-  }, [])
-  if (!status) return null
-
-  const age = status.ts ? Math.max(0, Math.floor(now / 1000 - status.ts)) : null
-  const ev = (status.event || '').toLowerCase()
-  let dot = 'bg-emerald-400', label = 'Board ready', pulse = false
-  if (!status.connected) {
-    dot = 'bg-red-500'; label = 'Board offline'; pulse = true
-  } else if (status.awaiting_takeout) {
-    dot = 'bg-amber-400'; label = 'Take out darts'; pulse = true
-  } else if (ev.includes('takeout') || ev.includes('take out')) {
-    dot = 'bg-amber-400'; label = 'Takeout'; pulse = true
-  } else if (ev.includes('throw')) {
-    dot = 'bg-cyan-400'; label = 'Throw detected'; pulse = true
-  } else if (ev.includes('reset')) {
-    dot = 'bg-white/50'; label = 'Board reset'
-  }
-  // Connected but no board activity for a while during a takeout/awaiting state
-  // → likely stuck. Surface it loudly.
-  const watching = !status.connected || status.awaiting_takeout || ev.includes('takeout')
-  const stuck = status.connected && watching && age != null && age >= 12
-
-  return (
-    <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-[0.15em] uppercase border"
-      style={stuck
-        ? { background: 'rgba(239,68,68,0.15)', borderColor: 'rgba(239,68,68,0.5)', color: '#fca5a5' }
-        : { background: 'rgba(255,255,255,0.05)', borderColor: 'rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.75)' }}
-      title="Autodarts board-manager status">
-      <span className={`w-2 h-2 rounded-full ${stuck ? 'bg-red-500' : dot} ${pulse ? 'animate-pulse' : ''}`} />
-      {stuck ? `Stuck? ${label} · ${age}s` : label}
-      {!stuck && age != null && age >= 4 && watching && <span className="opacity-50">· {age}s</span>}
-    </span>
-  )
 }
 
 // Throw-animation phase → caricature pose for the player currently throwing.
@@ -407,14 +313,15 @@ function activeProgress(game, i) {
   return null
 }
 
-export default function CinematicGame({ game, avatarMap = {}, animState, boardDarts, cameraSrc, onExit, onAssignNumbers, onPause }) {
+export default function CinematicGame({ game, avatarMap = {}, animState, throwing, config, cameraSrc, onExit, onNavigate, onAssignNumbers, onPause }) {
+  const input = useBoardInput(game, config)
   const [muted, setMuted] = useState(!sound.enabled)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [phase, setPhase] = useState('match') // 'walkon' | 'match'
   const [walkonIdx, setWalkonIdx] = useState(0)
   const [bigCall, setBigCall] = useState(null)
   const [crowdReact, setCrowdReact] = useState(false)  // visual crowd roar bounce
-  const [winScene, setWinScene] = useState(null)       // { winnerIdx, pos } once per game-over
+  const [winScene, setWinScene] = useState(null)       // { winnerIdx, pos, replaying } once per game-over
   const [h2h, setH2h] = useState(null)                 // head-to-head record (2-player only)
   const h2hRef = useRef(null)                          // mirror for use inside timers
 
@@ -441,9 +348,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
   const stageRef = useRef(null)
   const camRef = useRef(null)
   const dragRef = useRef(null)
-  const [camPos, setCamPos] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('cinematicCamPos')) || null } catch { return null }
-  })
+  const [camPos, setCamPos] = useState(() => load('cinematicCamPos', null))
   const camPosRef = useRef(camPos)
   const [dragging, setDragging] = useState(false)
 
@@ -481,7 +386,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
     setDragging(false)
     camRef.current?.releasePointerCapture?.(e.pointerId)
     if (camPosRef.current) {
-      localStorage.setItem('cinematicCamPos', JSON.stringify(camPosRef.current))
+      store('cinematicCamPos', camPosRef.current)
     }
   }, [])
 
@@ -502,6 +407,8 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
 
   useEffect(() => {
     if (!game) return
+    // A rematch has the same signature, so forget it once a match is over.
+    if (game.over) { seenSigRef.current = null; return }
     if (sig === seenSigRef.current) return
     seenSigRef.current = sig
 
@@ -805,16 +712,16 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
 
   // ── Win-moment finale (visual only) ───────────────────────────────────────
   // On game-over, after the themed big-call has had its moment, raise the shared
-  // WinScene: a slow-mo replay of the winning dart (board position from
+  // win scene: a slow-mo replay of the winning dart (board position from
   // game.last_dart_pos, falling back to the last display_turn dart with a pos),
   // then the winner card with real stats. Guarded so it fires exactly once per
   // game-over — keyed on the winner name so a fresh game (winner cleared) re-arms
-  // it. Audio is owned by the commentary agent's `win` line, so this is visuals
-  // only (muteReplaySound).
+  // it. The commentary's `win` line owns the audio.
   const winTimerRef = useRef(null)
   useEffect(() => {
     if (!game || !game.over || game.winner == null) {
-      // New / ongoing game → clear the guard and any lingering scene.
+      // New / ongoing game → clear the guard and any lingering or pending scene.
+      clearTimeout(winTimerRef.current)
       if (winFiredRef.current && (!game?.over || game?.winner == null)) {
         winFiredRef.current = null
         setWinScene(null)
@@ -839,7 +746,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
     // Defer until the big-call/confetti beat has played (it lives ~2.2s).
     clearTimeout(winTimerRef.current)
     winTimerRef.current = setTimeout(() => {
-      setWinScene({ winnerIdx: wIdx, pos: pos || null })
+      setWinScene({ winnerIdx: wIdx, pos, replaying: !!pos })
     }, 2400)
   }, [game, players])
 
@@ -896,6 +803,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
               : '<prosody pitch="-1st">Dead number.</prosody>'
             // head may itself be SSML — splice the tail inside the </speak> if so,
             // otherwise wrap both in a single speak block.
+            if (!head) return   // commentary is switched off
             const merged = head.startsWith('<speak>')
               ? head.replace('</speak>', ` <break time="150ms"/> ${tail}</speak>`)
               : `<speak>${head} <break time="150ms"/> ${tail}</speak>`
@@ -1023,88 +931,20 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
   }
 
   if (!game || players.length < 1) return null
-  const isX01 = (game.mode ?? 'X01') === 'X01'
   const theme = themeFor(game.mode ?? 'X01')
-  // Venue re-skins the arena backdrop (default per mode; a picker could pass a
-  // key later). Its CSS vars are spread onto the cinematic root below.
-  const venue = venueFor(game.mode ?? 'X01')
 
   const activeColor = COLORS[Math.max(0, activeIdx)] || COLORS[0]
-  const darts = (boardDarts || [])
-    .filter((d) => d.pos)
-    .map((d, i) => ({
-      id: `d${i}-${Math.round(d.pos[0])}-${Math.round(d.pos[1])}`,
-      x: d.pos[0],
-      y: d.pos[1],
-      rot: ROTS[i] ?? ((i * 13) % 19) - 9,
-      color: activeColor,
-    }))
+  // Between visits, keep the finished visit on the board: the darts are still
+  // in it, and the last one can still be corrected.
+  const visit = throwing ?? game.turn ?? []
+  const darts = toBoardDarts(visit.length ? visit : game.display_turn, activeColor)
 
-  const visitDarts = (boardDarts || []).map((d) => ({ label: d.label, confidence: d.confidence }))
   const poses = cinPlayers.map((_, i) => {
     if (winnerIdx != null) return i === winnerIdx ? 'celebrate' : 'defeated'
     return i === activeIdx ? poseForState(animState) : 'idle'
   })
 
   const stat = (p) => ({ darts: p.darts, pts: (p.avg * p.darts) / 3 })
-
-  // Mode-aware Panel values. ATC's p.score is a raw sequence index, so the
-  // headline shows the player's current target instead; other modes swap the
-  // (meaningless) avg sub-line for the fact that matters — remaining Gotcha
-  // points, the Bob's 27 double, the Scram role, the Baseball inning.
-  const isATC = (game.mode ?? 'X01') === 'Around the Clock'
-  const panelScore = (p) => (isATC ? (p.state?.target ?? p.score) : p.score)
-  const panelSub = (p) => {
-    switch (game.mode ?? 'X01') {
-      case 'Around the Clock': return `${p.state?.idx ?? 0}/21 hit`
-      case 'Gotcha': {
-        const need = (game.target_score ?? 0) - (p.score ?? 0)
-        return need > 0 ? `${need} to go` : undefined
-      }
-      case "Bob's 27": return p.state?.out ? 'bust out' : `needs ${game.target}`
-      case 'Scram': return p.state?.role === 'blocker' ? 'blocker · kill the board' : 'scorer · points on open'
-      default: return undefined
-    }
-  }
-
-  // Board segments the active player should aim for (Cricket / ATC / Shanghai).
-  const boardTargets = (() => {
-    if (game.over || activeIdx < 0) return []
-    const ap = players[activeIdx]
-    if (game.mode === 'Cricket' && ap?.state?.marks) {
-      return Object.entries(ap.state.marks)
-        .filter(([, m]) => m < 3)
-        .map(([k]) => Number(k))
-    }
-    if (game.mode === 'Around the Clock' && ap?.state?.target) {
-      const t = ap.state.target
-      return [t === 'Bull' ? 25 : Number(t)].filter((n) => !Number.isNaN(n))
-    }
-    if (game.mode === 'Shanghai' && game.target) {
-      return [game.target]
-    }
-    if (game.mode === 'Killer' && ap?.state) {
-      if (!ap.state.killer) return [ap.state.number]   // arm on your own number
-      // Armed: aim at every alive opponent's number.
-      return players
-        .filter((p, i) => i !== activeIdx && !p.state?.out)
-        .map((p) => p.state?.number)
-        .filter(Boolean)
-    }
-    // Halve It / Bob's 27 expose the round target's segment (25 = bull; null
-    // for the "any double/treble" Halve It rounds, where no one segment helps).
-    if ((game.mode === 'Halve It' || game.mode === "Bob's 27") && game.target_seg) {
-      return [game.target_seg]
-    }
-    if (game.mode === 'Baseball' && game.target) {
-      return [game.target]
-    }
-    // Scram: everything still alive is a target for both roles.
-    if (game.mode === 'Scram' && Array.isArray(game.killed)) {
-      return [20, 19, 18, 17, 16, 15, 25].filter((t) => !game.killed.includes(t))
-    }
-    return []
-  })()
 
   // Which players get a flanking caricature. 1-2 players → fixed P1/P2; 3+ →
   // the active thrower on the left (everyone is listed in the panels below).
@@ -1114,8 +954,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
 
   return (
     <div ref={stageRef}
-      className={`relative w-full h-full overflow-hidden ${isFullscreen ? 'bg-black' : 'rounded-2xl'} text-white ${crowdReact ? 'cin-crowd-react' : ''}`}
-      style={venue.vars}>
+      className={`relative w-full h-dvh overflow-hidden bg-pit text-sisal ${crowdReact ? 'cin-crowd-react' : ''}`}>
       <style>{CSS}</style>
       <div className="cin-bg" />
       <div className="cin-spot cin-spot-a" />
@@ -1130,48 +969,38 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
       </div>
 
       {/* Top bar */}
-      <div className="absolute top-0 inset-x-0 flex items-center justify-between px-6 py-4 z-50">
-        <div className="flex items-center gap-3">
-          <span className="cin-live">● LIVE</span>
-          <span className="text-white/60 text-[11px] font-bold tracking-[0.3em] uppercase hidden sm:flex items-center gap-1.5">
-            <Star className="w-3.5 h-3.5 text-amber-400" /> Cinematic mode
-          </span>
-          <AutodartsStatus status={game.autodarts} />
-        </div>
-        <div className="flex items-center gap-2">
-          {(phase === 'walkon' || phase === 'h2h') && (
-            <button onClick={skipIntro} className="cin-chipbtn">Skip to rules</button>
-          )}
-          {phase === 'match' && !game.over && onPause && (
-            <button onClick={togglePause} className="cin-chipbtn"
-              title={paused ? 'Resume game' : 'Pause game'}>
-              {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+      <div className="absolute top-0 inset-x-0 flex flex-wrap items-center gap-2 px-4 py-3 z-50">
+        <h1 className="heading mr-auto">{gameTitle(game)}</h1>
+        <AutodartsStatus status={game.autodarts} />
+        {(phase === 'walkon' || phase === 'h2h') && (
+          <button type="button" onClick={skipIntro} className="btn">Skip to rules</button>
+        )}
+        {phase === 'match' && !game.over && (
+          <>
+            <button type="button" className="btn" onClick={input.undo}><Undo2 className="w-4 h-4" /> Undo dart</button>
+            <button type="button" className={`btn ${input.correcting ? 'bg-sisal border-sisal text-ink' : ''}`}
+              disabled={!input.canCorrect} onClick={input.toggleCorrect} aria-pressed={input.correcting}>
+              {input.correcting ? 'Cancel correction' : 'Correct last dart'}
             </button>
-          )}
-          <button onClick={toggleFullscreen} className="cin-chipbtn"
-            title={isFullscreen ? 'Exit full screen' : 'Full screen — just the darts'}>
-            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-          </button>
-          <button onClick={toggleMute} className="cin-chipbtn" title="Toggle sound">
-            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </button>
-          <button onClick={onExit} className="cin-chipbtn" title="Exit cinematic mode">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+            <button type="button" onClick={togglePause} className="btn px-3" aria-label={paused ? 'Resume' : 'Pause'}>
+              {paused ? <Play className="w-5 h-5" /> : <Pause className="w-5 h-5" />}
+            </button>
+          </>
+        )}
+        <button type="button" onClick={toggleFullscreen} className="btn px-3" aria-label={isFullscreen ? 'Leave full screen' : 'Full screen'}>
+          {isFullscreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
+        </button>
+        <button type="button" onClick={toggleMute} className="btn px-3" aria-label={muted ? 'Turn sound on' : 'Turn sound off'}>
+          {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+        </button>
+        <button type="button" onClick={onExit} className="btn">Scoreboard view</button>
       </div>
 
       {/* Paused overlay */}
       {phase === 'match' && paused && !game.over && (
-        <div className="absolute inset-0 z-[60] flex flex-col items-center justify-center gap-6 bg-black/70 backdrop-blur-sm">
-          <div className="flex items-center gap-4 text-white">
-            <Pause className="w-12 h-12" />
-            <span className="text-5xl font-black tracking-[0.2em] uppercase">Paused</span>
-          </div>
-          <button onClick={togglePause}
-            className="flex items-center gap-2 px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold uppercase tracking-wider transition-colors">
-            <Play className="w-5 h-5" /> Resume
-          </button>
+        <div className="absolute inset-0 z-[60] flex flex-col items-center justify-center gap-6 bg-pit/85">
+          <p className="font-score font-bold text-8xl leading-none">Paused</p>
+          <button type="button" onClick={togglePause} className="btn-go"><Play className="w-5 h-5" /> Resume</button>
         </div>
       )}
 
@@ -1198,11 +1027,11 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
 
       {/* Match stage */}
       {phase === 'match' && (
-        <div className="absolute inset-0 z-10 flex flex-col pt-14">
+        <div className="absolute inset-0 z-10 flex flex-col pt-16 max-sm:pt-32">
           <div className="flex-1 relative flex items-center justify-center min-h-0 py-2">
             <div className="cin-board-glow" />
-            <div className="cin-zoom h-full max-h-[58vh] aspect-square">
-              <BroadcastBoard darts={darts} targets={boardTargets} targetColor={activeColor} />
+            <div className="cin-zoom h-full max-h-[64vh] max-w-full aspect-square">
+              <BroadcastBoard darts={darts} targets={boardTargets(game)} targetColor={activeColor} onPick={input.onPick} />
             </div>
             {/* Flanking caricatures. For 1-2 players, left=P1 / right=P2. For 3+
                 players the side art follows the active thrower (left) so the
@@ -1219,77 +1048,23 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
             )}
           </div>
 
-          {game.checkout && activeIdx >= 0 && (
-            <div className="cin-hint self-center" style={{ borderColor: `${activeColor}99`, color: activeColor }}>
-              CHECKOUT · {Array.isArray(game.checkout) ? game.checkout.join(' ') : game.checkout}
-            </div>
-          )}
-          {!isX01 && (
-            <div className="cin-hint self-center" style={{ borderColor: `${activeColor}99`, color: activeColor }}>
-              {game.mode_label || game.mode}
-              {/* Count Up's mode_label is static — append live round progress.
-                  (Shanghai's label already carries "target N/M".) */}
-              {game.mode === 'Count Up' && game.rounds
-                ? ` · ROUND ${Math.min(game.round ?? 1, game.rounds)}/${game.rounds}` : ''}
-            </div>
+          {(input.correcting || game.checkout) && activeIdx >= 0 && (
+            <p role="status" className="cin-hint self-center">
+              {input.correcting ? 'Click where the last dart really landed' : `Finish  ${checkoutText(game)}`}
+            </p>
           )}
 
-          {game.mode === 'Halve It' && (
-            <HalveItTaskStrip game={game} accent={theme.accent} />
-          )}
-
-          {game.mode === 'Cricket' ? (
-            <div className="px-5 pb-2 pt-1">
-              <CricketScoreboard game={game} players={cinPlayers}
-                activeIdx={activeIdx} winnerIdx={winnerIdx} />
-            </div>
-          ) : game.mode === 'Baseball' ? (
-            <div className="px-5 pb-2 pt-1">
-              <BaseballScoreboard game={game} players={cinPlayers}
-                activeIdx={activeIdx} winnerIdx={winnerIdx} />
-            </div>
-          ) : game.mode === 'Killer' ? (
-            <div className="px-5 pb-2 pt-1">
-              <KillerScoreboard game={game} players={cinPlayers}
-                activeIdx={activeIdx} winnerIdx={winnerIdx} />
-            </div>
-          ) : (
-          <div className="flex gap-3 items-stretch px-5 pb-5 pt-3 z-30">
-            {players.length === 2 ? (
-              <>
-                <Panel pl={cinPlayers[0]} idx={0} score={panelScore(players[0])} sub={panelSub(players[0])}
-                  legs={players[0].legs} legsToWin={game.legs_to_win} stat={stat(players[0])}
-                  active={activeIdx === 0} visitDarts={activeIdx === 0 ? visitDarts : []} winnerIdx={winnerIdx} />
-                <div className="hidden lg:flex flex-col items-center justify-center px-4 text-center shrink-0">
-                  <div className="text-2xl font-black text-white/85 tabular-nums">
-                    {isX01 ? game.start_score
-                      : game.mode === 'Count Up' && game.rounds
-                        ? `${Math.min(game.round ?? 1, game.rounds)}/${game.rounds}`
-                      : game.mode === 'Gotcha' ? game.target_score
-                      : game.mode === 'Scram' ? `${game.half ?? 1}/2`
-                        : (game.target ?? game.round ?? '·')}
-                  </div>
-                  <div className="text-[9px] tracking-[0.3em] text-white/40 font-bold uppercase max-w-[7rem]">
-                    {isX01 ? (game.double_out ? 'Double out' : 'Straight out')
-                           : game.mode === 'Count Up' ? 'Round'
-                           : game.mode === 'Gotcha' ? 'Race to'
-                           : game.mode === 'Scram' ? 'Half'
-                           : (game.mode ?? '')}
-                  </div>
-                </div>
-                <Panel pl={cinPlayers[1]} idx={1} score={panelScore(players[1])} sub={panelSub(players[1])}
-                  legs={players[1].legs} legsToWin={game.legs_to_win} stat={stat(players[1])}
-                  active={activeIdx === 1} visitDarts={activeIdx === 1 ? visitDarts : []} winnerIdx={winnerIdx} />
-              </>
-            ) : (
-              cinPlayers.map((cp, i) => (
-                <Panel key={i} pl={cp} idx={i} mirror={false} score={panelScore(players[i])} sub={panelSub(players[i])}
-                  legs={players[i].legs} legsToWin={game.legs_to_win} stat={stat(players[i])}
-                  active={activeIdx === i} visitDarts={activeIdx === i ? visitDarts : []} winnerIdx={winnerIdx} />
-              ))
-            )}
+          <div className="flex max-sm:flex-wrap gap-3 items-stretch px-4 pb-4 pt-2 z-30">
+            {hasModeBoard(game) && game.mode !== 'Halve It' ? (
+              <div className="mx-auto w-full max-w-4xl"><ModeBoard game={game} hot={winnerIdx ?? activeIdx} /></div>
+            ) : cinPlayers.map((cp, i) => (
+              <Panel key={i} pl={cp} score={panelScore(game, players[i])} sub={panelSub(game, players[i])}
+                legs={players[i].legs} legsToWin={game.legs_to_win} stat={stat(players[i])}
+                mirror={players.length === 2 && i === 1} active={activeIdx === i} won={winnerIdx === i}
+                visitDarts={activeIdx === i ? visit : []} />
+            ))}
           </div>
-          )}
+          {game.mode === 'Halve It' && <div className="px-4 pb-4 z-30"><ModeBoard game={game} /></div>}
         </div>
       )}
 
@@ -1307,7 +1082,6 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
             </>
           ) : bigCall.feat ? (
             <div className="cin-feat" style={{ '--feat-accent': theme.accent }}>
-              <div className="cin-feat-badge">★ FEAT ★</div>
               <div className="cin-feat-text">{bigCall.text}</div>
               <div className="cin-feat-sub">{bigCall.sub}</div>
             </div>
@@ -1320,20 +1094,21 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
         </div>
       )}
 
-      {/* Win-moment finale: slow-mo winning-dart replay → winner card with real
-          live stats. Confetti keeps falling behind it. Mounted once per
-          game-over (guarded by winFiredRef). */}
-      {winScene && cinPlayers[winScene.winnerIdx] && (
-        <WinScene
+      {/* Win-moment finale: slow-mo winning-dart replay, then the result. */}
+      {winScene?.replaying && cinPlayers[winScene.winnerIdx] && (
+        <WinReplay
           winner={cinPlayers[winScene.winnerIdx]}
           pos={winScene.pos}
-          rot={ROTS[((game.display_turn?.length ?? 1) - 1) % ROTS.length] ?? 6}
+          rot={dartTilt((game.display_turn?.length ?? 1) - 1)}
           mode={game.mode ?? 'X01'}
-          theme={theme}
-          muteReplaySound
-          stats={winStats(game, players[winScene.winnerIdx])}
-          onExit={onExit}
+          onDone={() => setWinScene((w) => w && { ...w, replaying: false })}
         />
+      )}
+      {winScene && !winScene.replaying && (
+        <div className="absolute inset-0 z-[55]">
+          <Winner game={game} avatarMap={avatarMap} onNavigate={onNavigate}
+            onReplay={winScene.pos ? () => setWinScene({ ...winScene, replaying: true }) : undefined} />
+        </div>
       )}
 
       {/* Live camera feed — mounted in both phases so it begins warming up
@@ -1349,18 +1124,18 @@ export default function CinematicGame({ game, avatarMap = {}, animState, boardDa
           style={phase === 'match'
             ? (camPos ? { left: camPos.x, top: camPos.y } : { right: 8, bottom: 8 })
             : { left: 16, bottom: 16 }}
-          className={`group absolute aspect-video rounded-lg overflow-hidden border bg-black/60 shadow-2xl select-none transition-[width,opacity] duration-500 ${
+          className={`group absolute aspect-video rounded-lg overflow-hidden border bg-pit select-none transition-[width,opacity] duration-500 ${
             phase === 'match'
-              ? `z-30 w-36 sm:w-44 touch-none ${dragging ? 'cursor-grabbing border-cyan-400/70 ring-2 ring-cyan-400/40' : 'cursor-grab border-white/15'}`
-              : 'z-10 w-28 opacity-70 border-white/10 pointer-events-none'
+              ? `z-30 w-36 sm:w-44 touch-none ${dragging ? 'cursor-grabbing border-sisal ring-2 ring-sisal' : 'cursor-grab border-line'}`
+              : 'z-10 w-28 opacity-70 border-line pointer-events-none'
           }`}>
           <img src={cameraSrc} alt="camera" draggable={false}
             className="w-full h-full object-cover pointer-events-none" />
-          <span className="absolute top-1 left-1 text-[8px] font-bold tracking-[0.2em] text-white/70 bg-black/50 px-1.5 py-0.5 rounded pointer-events-none">
-            {phase === 'match' ? 'CAM' : 'WARMING UP'}
-          </span>
+          {phase !== 'match' && (
+            <span className="absolute inset-x-0 bottom-0 text-xs text-center bg-pit/80 pointer-events-none">Warming up</span>
+          )}
           {phase === 'match' && (
-            <span className="absolute top-1 right-1 p-0.5 rounded bg-black/50 text-white/60 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+            <span className="absolute top-1 right-1 p-0.5 rounded bg-pit/70 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
               <Move className="w-3 h-3" />
             </span>
           )}
