@@ -12,6 +12,7 @@ Designed to be driven by detect.py and serialised to JSON for the web UI.
 import copy
 
 import checkout as checkout_mod
+from corrections import Corrections
 from dartboard import Hit, is_double, is_master
 
 
@@ -63,7 +64,7 @@ class Player:
         }
 
 
-class X01Game:
+class X01Game(Corrections):
     def __init__(self, player_names, start_score=501,
                  double_in=False, double_out=True,
                  legs_to_win=1, sets_to_win=1, check_in=None):
@@ -100,6 +101,7 @@ class X01Game:
         # reliably detect the 3rd dart of a visit even though self.turn resets
         # to [] synchronously in _advance_player.
         self.dart_seq = 0
+        self.visit_no = 0             # goes up when a visit ends
         self.last_dart_label = None
         self.last_dart_pos = None
         # Keeps the just-completed visit's darts until the next visit starts
@@ -155,7 +157,7 @@ class X01Game:
             return self._event(hit, bust=False, turn_over=False,
                                message="Game over")
 
-        self._push_undo()
+        self._push_undo(hit, position, confidence)
         p = self.player
 
         # Check-in: darts before the required opening hit score nothing.
@@ -189,19 +191,6 @@ class X01Game:
         return self._finish_dart(hit, position, bust=False, scored=True,
                                  message=f"{hit.label} ({hit.points})",
                                  confidence=confidence)
-
-    def correct_last(self, hit, position=None):
-        """
-        Replace the most recently recorded dart with `hit` (a misread fix).
-        Internally: undo the last dart, then apply the corrected one — so all
-        score/bust/leg/turn consequences are recomputed. Returns the new event
-        or None if there was no dart to correct.
-        """
-        if not self._undo_stack:
-            return None
-        self.undo()
-        # A user-corrected dart is ground truth — mark it confirmed.
-        return self.record_hit(hit, position, confidence="confirmed")
 
     # ── visit review (missing-dart prompt) ─────────────────────────────────
     # When a visit ends with fewer than 3 darts — a dart was missed by the
@@ -305,7 +294,7 @@ class X01Game:
             self._end_turn(bust)
         return self._event(hit, bust=bust, turn_over=turn_over, message=message)
 
-    def _end_turn(self, bust):
+    def _end_turn(self, bust=False):
         p = self.player
         if bust:
             p.score = self.turn_start_score      # revert this visit
@@ -318,6 +307,7 @@ class X01Game:
         self._advance_player()
 
     def _advance_player(self):
+        self.visit_no += 1
         self._last_visit_turn = list(self.turn)
         self._last_visit_pos = list(self.turn_pos)
         self._last_visit_conf = list(self.turn_conf)
@@ -374,6 +364,7 @@ class X01Game:
                            message=self.message)
 
     def _start_new_leg(self):
+        self.visit_no += 1
         self._last_visit_turn = list(self.turn)
         self._last_visit_pos = list(self.turn_pos)
         self._last_visit_conf = list(self.turn_conf)
@@ -390,11 +381,6 @@ class X01Game:
 
     # ── undo ───────────────────────────────────────────────────────────────
 
-    def _push_undo(self):
-        self._undo_stack.append(copy.deepcopy(self._snapshot()))
-        if len(self._undo_stack) > 200:
-            self._undo_stack.pop(0)
-
     def _snapshot(self):
         return {
             "players": [p.__dict__.copy() for p in self.players],
@@ -407,6 +393,7 @@ class X01Game:
             "winner": self.winner.name if self.winner else None,
             "message": self.message,
             "dart_seq": self.dart_seq,
+            "visit_no": self.visit_no,
             "last_dart_label": self.last_dart_label,
             "last_dart_pos": self.last_dart_pos,
             "last_finish": copy.deepcopy(self.last_finish),
@@ -432,6 +419,7 @@ class X01Game:
         self.winner = next((p for p in self.players if p.name == snap["winner"]), None)
         self.message = snap["message"]
         self.dart_seq = snap.get("dart_seq", self.dart_seq)
+        self.visit_no = snap["visit_no"]
         self.last_dart_label = snap.get("last_dart_label")
         self.last_dart_pos = snap.get("last_dart_pos")
         self.last_finish = copy.deepcopy(snap.get("last_finish"))
@@ -493,6 +481,7 @@ class X01Game:
                  "pos": list(pos) if pos else None, "confidence": conf}
                 for h, pos, conf in zip(disp_turn, disp_pos, d_conf)
             ],
+            "visits": self.recent_visits(),
             "turn_points": sum(h.points for h in self.turn),
             "checkout": self.checkout_hint(),
             "message": self.message,

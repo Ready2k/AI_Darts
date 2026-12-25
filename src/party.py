@@ -602,19 +602,22 @@ def _dart(data):
 
 @app.post("/api/fix")
 async def fix(request: Request, phone=Depends(_player)):
-    """The cameras misread the last dart: replace it, or take it away with
-    {"remove": true}."""
+    """The cameras misread a dart: replace it, or take it away with
+    {"remove": true}. `seq` says which one; without it, the last."""
     data = await _body(request)
     remove = data.get("remove") is True
+    seq = data.get("seq")
+    if seq is not None and type(seq) is not int:
+        raise HTTPException(400, "unknown dart")
     hit, position = (None, None) if remove else _dart(data)
     with detect.GAME_LOCK:
         game = detect.GAME
         if not game or game.over:
             raise HTTPException(409, "There is no dart to fix.")
-        done = game.undo() if remove else game.correct_last(hit, position) is not None
+        done = game.correct_dart(game.dart_seq if seq is None else seq, hit, position)
     if not done:
         raise HTTPException(409, "There is no dart to fix.")
-    detect.dbg.event("undo" if remove else "correct", source="phone", label=hit and hit.label)
+    detect.dbg.event("correct", source="phone", seq=seq, label=hit and hit.label)
     return {"ok": True}
 
 

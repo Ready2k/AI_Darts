@@ -13,7 +13,7 @@ DARTS.AI uses a **3-camera computer-vision pipeline** to detect exactly where ea
 - **Line-based tip localisation** — each camera's dart is fit to a shaft line, warped into board space, and the intersection of all cameras' lines is the true tip. Because a flight sits ~10 cm off the board plane, false "flight-end" points scatter and are rejected, while the real tip is pinpoint.
 - **Multi-dart tracker** with layered anti-phantom gates: cross-camera consensus, scene-settle, contamination (arm-in-frame) rejection, and multi-camera confirmation. Darts thrown in quick succession are each scored independently.
 - **Automatic board-clear detection** — recognises when you pull the darts and resets for the next visit, even through arm motion.
-- **Live corrections**: undo a misread (`U`), click the on-screen board to re-score the last dart, recapture the background (`R`), or set the bull reference (`B`).
+- **Live corrections**: undo a misread (`U`), correct any dart of the last two visits by clicking where it really landed, even after the turn has passed, recapture the background (`R`), or set the bull reference (`B`).
 - **Confidence badges** flag low-certainty reads. A **missing-dart review modal** also exists, but its automatic trigger is switched off (`REVIEW_SHORT_VISITS` in `src/detect.py`).
 
 ### 🕹️ Game modes
