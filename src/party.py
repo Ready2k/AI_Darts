@@ -19,11 +19,13 @@ import asyncio
 import contextlib
 import json
 import math
+import mimetypes
 import os
 import re
 import secrets
 import socket
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -38,6 +40,7 @@ import coach
 import detect
 import history
 from autodarts_adapter import notation_to_hit
+from files import replace_text
 
 PORT = int(os.environ.get("DARTS_PHONE_PORT", "8765"))
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
@@ -121,6 +124,17 @@ def parse_ifconfig(text):
     return found
 
 
+_WINDOWS_ROUTE = re.compile(r"^\s*0\.0\.0\.0\s+0\.0\.0\.0\s+\d+(?:\.\d+){3}\s+(\d+(?:\.\d+){3})\s+(\d+)\s*$", re.M)
+
+
+def parse_windows_routes(text):
+    """This computer's addresses on networks with a router, best route first, from
+    `route print`. It has no words to translate in the lines we need. Virtual
+    machines' networks have no router, and a VPN's says "On-link" instead."""
+    routes = sorted(_WINDOWS_ROUTE.findall(text), key=lambda r: int(r[1]))
+    return list(dict.fromkeys(address for address, _metric in routes))
+
+
 def _default_route_address():
     with contextlib.suppress(OSError), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.connect(("8.8.8.8", 53))      # UDP: picks a route, sends nothing
@@ -135,8 +149,10 @@ def lan_addresses():
         return [override]
     found = []
     with contextlib.suppress(OSError, subprocess.SubprocessError):
-        found = parse_ifconfig(subprocess.run(
-            ["ifconfig"], capture_output=True, text=True, timeout=3).stdout)
+        command, parse = ((["route", "print", "-4", "0.0.0.0"], parse_windows_routes)
+                          if sys.platform == "win32" else (["ifconfig"], parse_ifconfig))
+        found = parse(subprocess.run(
+            command, capture_output=True, text=True, errors="replace", timeout=3).stdout)
     default = _default_route_address()
     if default and not default.startswith("127.") and (default in found or not found):
         found = [default] + [a for a in found if a != default]
@@ -202,7 +218,9 @@ class Party:
         """The usual port, or one of the next few if something else has it."""
         for port in range(PORT, PORT + 10):
             sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            # On Windows, REUSEADDR would share a port that another program has.
+            option = getattr(socket, "SO_EXCLUSIVEADDRUSE", socket.SO_REUSEADDR)
+            sock.setsockopt(socket.SOL_SOCKET, option, 1)
             try:
                 sock.bind(("0.0.0.0", port))
                 return sock
@@ -310,9 +328,7 @@ class Party:
     def save_character(self, name, persona):
         self.profiles()[name.casefold()] = {"name": name, "persona": persona}
         try:
-            tmp = PROFILES_FILE.with_suffix(".json.tmp")
-            tmp.write_text(json.dumps(self.profiles(), indent=2))
-            os.replace(tmp, PROFILES_FILE)
+            replace_text(PROFILES_FILE, json.dumps(self.profiles(), indent=2))
         except OSError as e:
             print(f"[party] could not save {PROFILES_FILE}: {e}")
 
@@ -807,10 +823,16 @@ async def page():
     if not (PAGES / "phone.html").exists():
         return HTMLResponse("<h1>The phone pages haven’t been built</h1><p>On the computer, run "
                             "<code>npm run build:phone</code> in the <code>frontend</code> folder, "
-                            "or start the game with <code>./start.sh</code>.</p>", 503)
+                            "or start the game with <code>./start.sh</code> "
+                            "(<code>start.bat</code> on Windows).</p>", 503)
     return FileResponse(PAGES / "phone.html")
 
 
-# Built by ./start.sh, maybe after this import, so don't insist it exists yet.
+# Windows takes file types from its registry, where other programs sometimes set
+# .js to plain text. Browsers then refuse to run the page.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
+
+# Built by ./start.sh or start.bat, maybe after this import, so don't insist it exists yet.
 app.mount("/fonts", StaticFiles(directory=FRONTEND / "public" / "fonts", check_dir=False))
 app.mount("/", StaticFiles(directory=PAGES, check_dir=False))

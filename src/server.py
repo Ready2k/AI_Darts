@@ -807,13 +807,13 @@ def debug_snapshot():   # sync: camera reads must not block the event loop
 
     # --- logs ---
     log_lines = []
-    for log_path in ["darts.log", "/tmp/darts_backend.log"]:
+    for log_path in [detect.LOG_PATH, "/tmp/darts_backend.log"]:
         p = Path(log_path)
         if p.exists():
-            lines = p.read_text(errors="replace").splitlines()
+            lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
             log_lines.append(f"=== {log_path} (last 300 lines) ===")
             log_lines.extend(lines[-300:])
-    (out / "logs.txt").write_text("\n".join(log_lines))
+    (out / "logs.txt").write_text("\n".join(log_lines), encoding="utf-8")
 
     # --- game state ---
     state = detect.game_state() or {"running": False}

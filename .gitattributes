@@ -1,0 +1,4 @@
+# Batch files are kept with Windows line endings and the shell scripts with Unix
+# ones, whatever a computer's git settings are: each breaks with the other's.
+*.bat -text
+*.sh text eol=lf

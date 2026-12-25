@@ -1,0 +1,40 @@
+# Nobody who works on this has a Windows computer, so GitHub's tries every change.
+name: Windows
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: Big Stage Darts (1)
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: Big Stage Darts (1)     # as awkward as a real folder name
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*     # what the guide has people install
+      - name: Install, start, play and stop
+        run: python tests/test_windows_start.py
+      - name: The other tests
+        run: |
+          .venv\Scripts\python.exe -m pip install -q httpx
+          $failed = @()
+          foreach ($t in "game","games","corrections","throws","player_stats","coach","autocal","consensus","line_tips","autodarts_adapter","capture_background","server_security","party") {
+            Write-Host "== $t"
+            .venv\Scripts\python.exe tests\test_$t.py
+            if ($LASTEXITCODE) { $failed += $t }
+          }
+          if ($failed) { Write-Host "Failed: $failed"; exit 1 }

@@ -99,7 +99,7 @@ install step by step. This is the short version.
 ### Prerequisites
 - Python 3.11 or newer, with the packages in `requirements.txt`
 - Node.js 22.12 or newer, with npm (for the frontend)
-- macOS, or Linux with optional `espeak-ng`/`espeak` for backend audio prompts
+- macOS, Windows (new, with Autodarts), or Linux with optional `espeak-ng`/`espeak` for backend audio prompts
 - 3 USB cameras, such as OV9732 modules with a 100° lens, and Autodarts to read them
 
 ### Run the web app
@@ -118,21 +118,25 @@ This checks the cameras, then starts the FastAPI backend and the Vite frontend:
 
 Stop everything with `Ctrl+C` or `./stop.sh`.
 
+**On Windows**, run `start.bat` after the `git clone`. It sets up Python's packages by itself,
+and `stop.bat` stops everything. It skips the camera check: Autodarts reads the darts there.
+
 The backend has no login. It listens only on this computer and refuses requests
 from web pages that aren't served from it, so open the UI on the same machine.
 Phones use a separate, much smaller server (below).
 
 #### Play with phones
 
-1. On the computer, choose **Play**, then **Play with phones**. If macOS asks whether
-   Python may accept incoming connections, choose **Allow**.
+1. On the computer, choose **Play**, then **Play with phones**. If macOS or Windows asks
+   whether Python may accept incoming connections, choose **Allow**.
 2. On each phone, join the same Wi-Fi and point the camera at the code. (Or type the
    address and code shown under it.)
 3. Pick who's playing and a game on a phone, then press **Start**.
 
 If a phone can't open the page, check it isn't on mobile data or a guest network
 (many routers keep guests apart from everything else), and that the Mac's firewall
-allows Python under System Settings › Network › Firewall.
+allows Python under System Settings › Network › Firewall. On Windows, the Wi-Fi must be set
+to **Private network** and Python allowed through Windows Firewall.
 
 Phones connect on port 8765 (`DARTS_PHONE_PORT` changes it), only between opening the
 lobby and choosing **Close to phones**, and only with the code. They can play, but
@@ -194,7 +198,7 @@ darts/
 ├── scripts/            # Standalone utilities (camera checks, checkerboard generator)
 ├── docs/               # Getting started guide, player manual and its screenshots, printable checkerboard PDFs
 ├── frontend/           # React 19 + Vite + Tailwind web UI
-├── start.sh / stop.sh  # Launchers
+├── start.sh / stop.sh  # Launchers (start.bat / stop.bat on Windows)
 └── *.json              # Runtime state (alignment, history, config)
 ```
 
