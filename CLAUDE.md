@@ -12,7 +12,7 @@ All application Python lives in **`src/`** (a flat module set — `import detect
 
 | Dir | Contents |
 |---|---|
-| `src/` | Application code: `server.py`, `request_guard.py`, `detect.py`, `game.py`, `games.py`, `dartboard.py`, `align.py`, `menu.py`, `gui.py`, etc. |
+| `src/` | Application code: `server.py`, `party.py`, `request_guard.py`, `detect.py`, `game.py`, `games.py`, `dartboard.py`, `align.py`, `menu.py`, `gui.py`, etc. |
 | `tests/` | Test suite. Each test prepends `../src` to `sys.path`; run from root as `python3 tests/test_x.py`. |
 | `scripts/` | Standalone utilities not imported by the app: `check_cameras.sh`, `reactivate_cameras.sh`, `generate_checkerboard.py`, `fix_rotation.py`. |
 | `docs/` | Printable assets (checkerboard PDFs). |
@@ -23,7 +23,8 @@ All application Python lives in **`src/`** (a flat module set — `import detect
 
 ```bash
 # Web UI — the primary path (start.sh runs the camera check, backend, frontend)
-./start.sh                               # check cameras → backend :8000 + frontend :5173
+./start.sh                               # check cameras → phone pages built → backend :8000 + frontend :5173
+                                         # (runs `npm install` first when package-lock.json is newer)
 ./start.sh --production                  # same, but serve an optimised frontend build
 ./stop.sh                                # stop all app processes (SIGTERM, then SIGKILL after 8s)
 
@@ -31,6 +32,7 @@ All application Python lives in **`src/`** (a flat module set — `import detect
 python3 src/server.py                    # FastAPI backend on :8000 (run from repo root)
 cd frontend && npm run dev               # Vite dev server on :5173
 cd frontend && npm run build
+cd frontend && npm run build:phone       # the page phones open → frontend/dist-phone (served by party.py)
 cd frontend && npm run lint
 
 # Legacy launchers. Their Detect and Align buttons do nothing: detect.main() and
@@ -47,6 +49,7 @@ python3 tests/test_line_tips.py          # shaft-line intersection tip localisat
 python3 tests/test_autodarts_adapter.py  # Autodarts adapter notation + event parsing
 python3 tests/test_capture_background.py # background averages distinct frames; stop/stall handling
 python3 tests/test_server_security.py    # origin/host checks, shutdown, input validation (needs `httpx`)
+python3 tests/test_party.py              # phone multiplayer: joining, permissions, each phone route (needs `httpx`)
 python3 tests/test_replay_state.py       # state-machine replay harness (needs debug_recordings/)
 python3 tests/test_board_clear.py        # board-clear detection logic (needs debug_recordings/)
 ```
@@ -103,8 +106,21 @@ Detection works in a **canonical board space**: a 500×500px image where the cen
 - **Shared match logic**: `gameInfo.js` decides what each mode shows (panel score/sub-line, board targets, winner stats, `rematchPayload`) and `hooks/useBoardInput.js` handles undo, correct-last-dart and click-to-score; both match views use them, so change modes there. `cinematic/BroadcastBoard.jsx` is the only dartboard component (`onPick` gives board mm). `components/Winner.jsx` is the result screen for both views.
 - **Opening `/api/stream/detect` is what starts our own detection**, so both match views mount that stream even when nobody needs to see it. Not when `cameras_present` is false: the worker would start, report cameras as present, then give up. With no cameras (or Autodarts disconnected) a click on the board scores through `/api/debug/simulate_hit`.
 - **Look**: colours and fonts are `@theme` tokens in `index.css` (baize, panel, sisal, ink, treble…) plus `.btn`, `.btn-go`, `.field`. Cream (`sisal`) means "throwing now" or "selected"; red is the one main action. Fonts are self-hosted in `public/fonts`. The UI has no chart library.
-- **localStorage keys**: `lastSetup`, `lastCup`, `avatarMap`, `cinematicMode` (`1` = broadcast), `commentary`, `debugRecording`, `cinematicCamPos`, `artStyle`, `earnedGear`, plus the caller voice and custom characters.
+- **localStorage keys** (a phone only has `phoneSession`, `phoneName` and `earnedGear`): `lastSetup`, `lastCup`, `avatarMap`, `cinematicMode` (`1` = broadcast), `commentary`, `debugRecording`, `cinematicCamPos`, `artStyle`, `earnedGear`, plus the caller voice and custom characters.
 - **Who may call the API** (`request_guard.py`): the server binds to 127.0.0.1 and has no login, so the risk is a web page open in a browser on the same machine. `RequestGuard` refuses any request or WebSocket whose `Host` or `Origin` isn't a loopback name (any port), and cross-site `<img>` loads without a loopback `Referer`. `POST /api/shutdown` additionally requires the caller to be this machine. Read request bodies with `server._json_object()` / `_finite()` so bad input is a 400; the detection and alignment loops end on an unhandled exception.
+
+### Phone multiplayer (`party.py`, `frontend/src/phone/`)
+
+Friends on the home Wi-Fi join from a phone's browser; the main screen keeps the cinematics and phones get short versions. An open session is called a *party*.
+
+- **Two servers in one process.** The main API stays on 127.0.0.1 behind `RequestGuard`. `Party.open()` starts a second uvicorn on `0.0.0.0:8765` (`DARTS_PHONE_PORT`, or the next free of 10) in the same event loop, with its own FastAPI app that has only player routes. Never proxy the main API to phones: it has no login, and a proxied request looks local, which is what `/api/shutdown` trusts. `test_party.py` checks that every main route is closed to phones.
+- **Joining**: the QR code is `http://<address>:<port>/#<code>`. `POST /api/join` swaps code + name for a token; later requests send it as `X-Phone-Token`, and `/ws` takes it as the first message and closes with 4001 when it isn't known (removed, or the party was closed). Ten wrong codes a minute lock joining. The name is the identity: rejoining with the same name brings back the character and stats, unless that name's phone is connected.
+- **Permissions**: `rules.start` (`anyone`/`host`; the host is whoever joined first) covers picking, starting and rematches. Fixing a dart or ending a game takes the host or someone playing. Jibes are open to everyone who joined, `rules.jibes` ∈ `spoken`/`shown`/`off`. The main screen sets the rules (`/api/party/*` on the main API).
+- **State**: `add_to_main_state()` adds `party` (with the code) and `characters` to `/ws/game` only, not to `GET /api/game`; `phone_state()` is what phones get, without the code. `App.jsx` jumps to the match when `party.starts` goes up. All party state is touched only from the event loop, so its endpoints must stay `async def`.
+- **Characters** made on phones are saved in `phone_players.json` and win over the main screen's choice for that name. The main screen pushes its own players' characters, drawing style and earned gear with `useDecor()`. `getAvatar()` finds them through `setGuests()` as `phone:<name>`.
+- **Unattended main screen**: `handsFree` makes the rules card and the Killer spin carry on by themselves.
+- **Phone page**: its own Vite build (`vite.phone.config.js`), without audio or Kokoro. Its code must not import `config/api.js`, whose addresses mean the main computer. Plain HTTP, so no wake lock, push or clipboard. Big moments wait 1.2 s (`useMoment.js`) so a phone doesn't spoil the main screen.
+- **Trying it on one machine**: `DARTS_PHONE_HOST=127.0.0.2` plus `mock_autodarts.py` gives a full game with several browser windows. James played it for real on 2026-12-25 and it worked.
 
 ### Persistent state files
 
@@ -117,6 +133,7 @@ Detection works in a **canonical board space**: a 500×500px image where the cen
 | `server_config.json` | Detection source + Autodarts URL (written by the Settings screen; env vars win) |
 | `tournament.json` | Cup in progress (git-ignored) |
 | `nemesis.json` | Win count that ramps up "The Machine" AI opponent (git-ignored) |
+| `phone_players.json` | Characters made on phones, by player name (git-ignored) |
 | `debug_recordings/` | One folder per match started with debug recording on (git-ignored) |
 | `match_history.json` | Completed matches (winner, players, legs/sets, averages) |
 | `logs/darts_<ts>.log` | Per-session log — `detect._setup_logging()` tees **both** stdout and stderr here. Installed at `server.py` import so it captures everything (incl. import-time crashes) regardless of launch path; idempotent. Each restart prunes old sessions to the newest `LOG_KEEP` (default 10). |

@@ -1,33 +1,12 @@
 import { useState } from 'react'
-import { Plus, X } from 'lucide-react'
+import { Plus, Smartphone, X } from 'lucide-react'
 import AvatarPicker from '../components/AvatarPicker'
 import Segmented from '../components/Segmented'
 import { post } from '../config/api'
 import { load, store } from '../config/storage'
+import { GAMES } from '../config/games'
 import { NEMESIS_AVATAR_ID, NEMESIS_NAME } from '../config/avatars'
 import { unlockAudio } from '../cinematic/audio'
-
-const GAMES = [
-  ['House classics', [
-    ['301', 'Quick race to zero'],
-    ['501', 'The championship classic'],
-    ['701', 'For the long haul'],
-  ]],
-  ['Crowd pleasers', [
-    ['Cricket', 'Close 20 to 15 and bull, own the board'],
-    ['Killer', 'Take lives, last one standing. Best with 3+'],
-    ['Shanghai', 'Single, double, treble: instant glory'],
-    ['Around the Clock', '1 to 20 then bull, first one home'],
-    ['Count Up', 'Pile it high, biggest total takes it'],
-  ]],
-  ['Pub legends', [
-    ['Halve It', 'Miss the target, lose half your score'],
-    ['Gotcha', 'Exact score wins. Catch ’em, reset ’em'],
-    ['Baseball', 'Nine innings of runs, extras on a tie'],
-    ["Bob's 27", 'The doubles gauntlet: survive or bust'],
-    ['Scram', 'One blocks, one scores, then swap. 2 players'],
-  ]],
-]
 
 const NOTES = {
   Killer: 'Everyone gets a number. Arm yourself, then knock out the rest.',
@@ -63,11 +42,12 @@ function Rule({ label, children }) {
   )
 }
 
-export default function Play({ config, onStarted }) {
+export default function Play({ config, onStarted, onPhones }) {
   // Starts from the last game set up on this device.
   const [setup, setSetup] = useState(() => ({ ...DEFAULTS, ...load('lastSetup', {}) }))
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [noPhones, setNoPhones] = useState(false)
   const { game, players } = setup
 
   const set = (patch) => setSetup((s) => ({ ...s, ...patch }))
@@ -122,7 +102,11 @@ export default function Play({ config, onStarted }) {
     // wrap-reverse: on a narrow screen the setup (and Start) comes first.
     <div className="flex flex-wrap-reverse gap-8">
       <section className="flex-[999_1_560px] min-w-0 flex flex-col gap-4">
-        <h1 className="title">Tonight’s games</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="title">Tonight’s games</h1>
+          <button type="button" className="btn" onClick={async () => setNoPhones(!await onPhones())}><Smartphone className="w-4 h-4" /> Play with phones</button>
+        </div>
+        {noPhones && <p role="alert" className="font-semibold">Phones can’t connect right now. Restart the server, then try again.</p>}
         {GAMES.map(([section, items]) => (
           <div key={section} className="flex flex-col gap-2.5">
             <h2 className="text-lg font-semibold text-mute border-b-2 border-dashed border-line pb-1.5">{section}</h2>

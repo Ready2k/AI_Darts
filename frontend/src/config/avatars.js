@@ -60,6 +60,22 @@ function writeCustomPersonas(list) {
   }
 }
 
+// Characters the server sends for players on phones, keyed `phone:<player name>`.
+// Held here, outside React, so getAvatar() finds them wherever it is called.
+let guests = {}
+const guestId = (name) => `phone:${name}`
+export function setGuests(characters) {
+  guests = Object.fromEntries(Object.entries(characters ?? {}).map(([name, p]) =>
+    [guestId(name), { ...p, id: guestId(name), name: p.name || name, look: cleanLook(p.look) }]))
+}
+
+// The player-name → persona-id map for a game: characters made on phones come
+// before the ones chosen on this screen.
+export function withGuests(avatarMap, characters) {
+  const ids = Object.fromEntries(Object.keys(characters ?? {}).map((name) => [name, guestId(name)]))
+  return { [NEMESIS_NAME]: NEMESIS_AVATAR_ID, ...avatarMap, ...ids }
+}
+
 // Built-ins + custom, for pickers.
 export function getAllPersonas() {
   return [...AVATARS, ...getCustomPersonas()]
@@ -89,5 +105,5 @@ export function deleteCustomPersona(id) {
 // Resolve any persona id (built-in or custom) → persona, falling back to the
 // first built-in so callers always get a usable shape.
 export function getAvatar(id) {
-  return getAllPersonas().find((a) => a.id === id) || AVATARS[0]
+  return guests[id] || getAllPersonas().find((a) => a.id === id) || AVATARS[0]
 }

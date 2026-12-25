@@ -44,6 +44,12 @@ Play any mode against the computer at three skill levels, modelled with realisti
 
 The AI picks mode-appropriate targets (checkout solver for X01, close-then-score for Cricket, treble-the-round for Shanghai, arm-then-attack for Killer, …).
 
+### 📱 Play with phones
+- Friends on the same Wi-Fi scan a code on the main screen and join in their phone's browser. Nothing to install.
+- On your own you play the computer; when someone joins you can play each other. Any game can be picked, started and rematched from a phone.
+- The phone shows your score, your finish and your stats, and is where you **dress your player**. The full show stays on the main screen.
+- Send **jibes** that pop up on the main screen and are read aloud (you can switch that off), and fix a misread dart without walking to the computer.
+
 ### 🎬 Cinematic broadcast mode
 - **Walk-on cards** and flanking **caricature art** for every player.
 - **Character creator**: build your own player from heads, hair, hats, clothes, hands, props and darts. Your own flights show up in the board too.
@@ -91,6 +97,25 @@ Stop everything with `Ctrl+C` or `./stop.sh`.
 
 The backend has no login. It listens only on this computer and refuses requests
 from web pages that aren't served from it, so open the UI on the same machine.
+Phones use a separate, much smaller server (below).
+
+#### Play with phones
+
+1. On the computer, choose **Play**, then **Play with phones**. If macOS asks whether
+   Python may accept incoming connections, choose **Allow**.
+2. On each phone, join the same Wi-Fi and point the camera at the code. (Or type the
+   address and code shown under it.)
+3. Pick who's playing and a game on a phone, then press **Start**.
+
+If a phone can't open the page, check it isn't on mobile data or a guest network
+(many routers keep guests apart from everything else), and that the Mac's firewall
+allows Python under System Settings › Network › Firewall.
+
+Phones connect on port 8765 (`DARTS_PHONE_PORT` changes it), only between opening the
+lobby and choosing **Close to phones**, and only with the code. They can play, but
+can't reach the cameras, settings or shutdown. The connection isn't encrypted, so use
+it on a network you trust. If the code shows the wrong address, for example because of
+a VPN, set the right one with `DARTS_PHONE_HOST=192.168.1.20 ./start.sh`.
 
 #### Low-power devices
 
@@ -113,6 +138,7 @@ instead of keeping Vite's development transforms and hot-reload watcher active.
 ```bash
 python3 src/server.py          # backend on :8000 (run from the repo root)
 cd frontend && npm run dev     # frontend on :5173
+cd frontend && npm run build:phone   # the page phones open (start.sh does this)
 ```
 
 #### Use an Autodarts board instead of the native CV engine
@@ -162,6 +188,7 @@ python3 tests/test_line_tips.py          # shaft-line tip localisation
 python3 tests/test_autodarts_adapter.py  # Autodarts adapter parsing
 python3 tests/test_capture_background.py # empty-board capture
 python3 tests/test_server_security.py    # API access and input checks (needs httpx)
+python3 tests/test_party.py              # phone multiplayer: joining, permissions, jibes (needs httpx)
 python3 tests/test_replay_state.py       # state-machine replay (needs debug_recordings/)
 python3 tests/test_board_clear.py        # board-clear detection (needs debug_recordings/)
 ```

@@ -84,12 +84,14 @@ function Options({ part, look, bg, onPick, lockFor }) {
 
 // The character creator. `persona` = the character to edit (a built-in is copied
 // into a new one), or null to start fresh. onSave(savedPersona) fires after it is
-// stored, or with null after a delete; onClose dismisses.
-export default function PersonaEditor({ persona, onSave, onClose }) {
+// stored, or with null after a delete; onClose dismisses. A phone passes its own
+// `save`, since its player lives on the server: that one is edited, never copied.
+export default function PersonaEditor({ persona, onSave, onClose, save: keep }) {
   const editingCustom = persona && isCustomId(persona.id)
+  const editing = editingCustom || !!keep
   const [tab, setTab] = useState(0)
   const [pose, setPose] = useState('idle')
-  const [look, setLook] = useState(() => (editingCustom ? persona.look : withoutLocked(persona?.look || LOOKS.hammer)))
+  const [look, setLook] = useState(() => (editing ? persona.look : withoutLocked(persona?.look || LOOKS.hammer)))
   const [past, setPast] = useState([])
   const [name, setName] = useState(persona?.name || '')
   const [bg, setBg] = useState(persona?.bg || CARD_COLOURS[1])
@@ -99,10 +101,10 @@ export default function PersonaEditor({ persona, onSave, onClose }) {
   const change = (next) => { setPast((p) => [...p.slice(-59), look]); setLook(next) }
   const pick = (key) => (value) => { if (look[key] !== value) change({ ...look, [key]: value }) }
   // A saved character keeps the gear it was saved with.
-  const lockFor = (key) => (option) => (editingCustom && persona.look[key] === option ? null : lockedBy(key, option))
+  const lockFor = (key) => (option) => (editing && persona.look[key] === option ? null : lockedBy(key, option))
   const undo = () => { setLook(past[past.length - 1]); setPast(past.slice(0, -1)) }
 
-  const save = () => onSave?.(saveCustomPersona({
+  const save = () => onSave?.((keep || saveCustomPersona)({
     // Editing a custom keeps its id; editing a built-in copies it into a new one.
     id: editingCustom ? persona.id : undefined,
     name, look, bg, theme, catchphrase,
@@ -113,7 +115,7 @@ export default function PersonaEditor({ persona, onSave, onClose }) {
   const [, keys] = TABS[tab]
 
   return (
-    <Dialog title={editingCustom ? 'Edit character' : 'New character'} wide onClose={onClose}>
+    <Dialog title={keep ? 'Your player' : editingCustom ? 'Edit character' : 'New character'} wide onClose={onClose}>
       <div className="grid md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] gap-5 items-start">
         <div>
           <div className="rounded-lg overflow-hidden" style={{ background: bg }}>

@@ -113,6 +113,15 @@ def new_game(**overrides):
     return GAME
 
 
+def end_game():
+    """Abandon the current game (no winner recorded)."""
+    global GAME
+    with GAME_LOCK:
+        GAME = None
+    STATUS["game_gen"] += 1
+    dbg.stop()
+
+
 # Live detection phase, surfaced to the web UI so it can prompt "remove darts".
 # game_gen is bumped every time a new game is started via the API so the detect
 # loop can notice the game was replaced and flush its per-turn local state.
