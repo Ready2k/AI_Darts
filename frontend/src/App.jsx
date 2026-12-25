@@ -572,6 +572,7 @@ function GameControls({ onRefresh, onNewGame }) {
   const [confirmEnd, setConfirmEnd] = useState(false)
   const [confirmExit, setConfirmExit] = useState(false)
   const [exiting, setExiting] = useState(false)
+  const [exitRefused, setExitRefused] = useState(false)
   const [showDev, setShowDev] = useState(false)
 
   const undo = async () => {
@@ -587,7 +588,9 @@ function GameControls({ onRefresh, onNewGame }) {
     setExiting(true)
     // Fire-and-forget: the server exits before it can reply, so the fetch
     // rejecting is the expected "success" path.
-    await fetch(`${API_URL}/shutdown`, { method: 'POST' }).catch(() => {})
+    const r = await fetch(`${API_URL}/shutdown`, { method: 'POST' }).catch(() => null)
+    // Refused: only the machine running the server may stop it.
+    if (r && !r.ok) { setExiting(false); setConfirmExit(false); setExitRefused(true) }
   }
 
   return (
@@ -635,6 +638,9 @@ function GameControls({ onRefresh, onNewGame }) {
         </div>
       )}
 
+      {exitRefused && (
+        <p className="text-xs text-amber-300/80 text-center">The server can only be stopped from the computer it runs on.</p>
+      )}
       {exiting ? (
         <div className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-500/15 border border-red-400/30 text-red-200 text-sm font-semibold">
           <Power className="w-4 h-4" /> Shutting down…

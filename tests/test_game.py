@@ -1,6 +1,6 @@
 """Tests for the X01 game engine, checkout solver, and dartboard hit detail.
 
-Run:  python3 test_game.py
+Run:  python3 tests/test_game.py
 """
 
 import sys, pathlib

@@ -23,9 +23,9 @@ clears those gates — only the exact confirming frame shifts. Wall-clock gates
 per-frame timestamps (from the `raw_tick` telemetry), so they behave faithfully.
 
 Usage:
-    python3 replay_state.py debug_recordings/match_20260614_135743        # whole match
-    python3 replay_state.py <dir> --frames 700-760                        # a window
-    python3 replay_state.py <dir> --events                                # dump all events
+    python3 src/replay_state.py debug_recordings/match_20260614_135743        # whole match
+    python3 src/replay_state.py <dir> --frames 700-760                        # a window
+    python3 src/replay_state.py <dir> --events                                # dump all events
 
 Importable:
     sr = StateReplay("debug_recordings/match_20260614_135743")

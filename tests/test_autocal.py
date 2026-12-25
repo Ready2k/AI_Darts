@@ -1,4 +1,4 @@
-"""Synthetic test for ellipse-based auto-calibration. Run: python3 test_autocal.py"""
+"""Synthetic test for ellipse-based auto-calibration. Run: python3 tests/test_autocal.py"""
 
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))

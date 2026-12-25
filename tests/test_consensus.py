@@ -1,6 +1,6 @@
 """Tests for multi-dart cross-camera consensus clustering (detect.find_consensus_tips).
 
-Run: python3 test_consensus.py
+Run: python3 tests/test_consensus.py
 """
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))

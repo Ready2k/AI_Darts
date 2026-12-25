@@ -1,6 +1,7 @@
 """Persist completed matches to match_history.json."""
 
 import json
+import os
 import time
 from pathlib import Path
 
@@ -43,7 +44,11 @@ def save_match(game):
     data = load_history()
     data.append(record)
     try:
-        HISTORY_FILE.write_text(json.dumps(data, indent=2))
+        # Replace in one step: load_history() reads a half-written file as empty,
+        # and the next save would then discard every earlier match.
+        tmp = HISTORY_FILE.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(data, indent=2))
+        os.replace(tmp, HISTORY_FILE)
     except OSError as e:
         print(f"Could not write match history: {e}")
     return record

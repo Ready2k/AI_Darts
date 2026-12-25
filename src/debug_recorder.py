@@ -35,8 +35,9 @@ from datetime import datetime
 
 import cv2
 
-RECORDINGS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                              "debug_recordings")
+# Repo root, where the replay tests and .gitignore expect it.
+RECORDINGS_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "debug_recordings")
 
 # Target video frame rate. The detect loop runs ~20-30 fps; we cap recording to
 # this so the file stays a sensible size and plays back near real time.
@@ -145,7 +146,7 @@ class DebugRecorder:
             pass
 
     def frame(self, img):
-        """Write one composite frame to detection.mp4 (throttled to VIDEO_FPS)."""
+        """Write one composite frame to detection.avi (throttled to VIDEO_FPS)."""
         if not self.active or img is None:
             return
         now = time.monotonic()

@@ -19,7 +19,7 @@ settling BELOW the darts-in level. These tests:
   * cover synthetic spike-then-drop (= collected → clear) and spike-then-RISE
     (= a dart was ADDED, not removed → NOT clear) cases.
 
-Run: python3 test_board_clear.py
+Run: python3 tests/test_board_clear.py
 """
 
 import sys, pathlib

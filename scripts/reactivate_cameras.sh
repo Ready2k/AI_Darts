@@ -9,7 +9,7 @@
 #   "after" list below still shows only the MacBook camera, the problem is
 #   physical — try a different USB-C cable/port or re-seat the hub.
 #
-# Usage:  ./reactivate_cameras.sh
+# Usage:  ./scripts/reactivate_cameras.sh
 #
 set -uo pipefail
 
@@ -68,7 +68,7 @@ echo "-------------------------------------------------------------------"
 darts_cams=$(system_profiler SPCameraDataType 2>/dev/null | grep -icE "$DARTS_CAM_MATCH")
 if [ "$darts_cams" -gt 0 ]; then
   echo "✅ External camera(s) detected. Restart the darts backend:"
-  echo "     python3 server.py"
+  echo "     python3 src/server.py"
 else
   echo "⚠️  Still only the built-in camera. This is a hardware/cable issue —"
   echo "    no software can bring back a camera macOS can't see. Try:"
