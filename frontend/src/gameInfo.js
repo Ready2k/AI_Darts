@@ -19,8 +19,8 @@ export function checkoutText(game) {
 }
 
 export function gameTitle(game) {
-  if (MODE(game) !== 'X01') return game.mode_label || game.mode
   const legs = game.legs_to_win > 1 ? `, first to ${game.legs_to_win} legs` : ''
+  if (MODE(game) !== 'X01') return (game.mode_label || game.mode) + legs
   const checkIn = { double: 'double in, ', master: 'master in, ' }[game.check_in] ?? ''
   return `${game.start_score}, ${checkIn}${game.double_out ? 'double out' : 'straight out'}${legs}`
 }
@@ -138,16 +138,8 @@ export function rematchPayload(game) {
 // Modes with a per-number or per-round board as well as the main scores.
 export const hasModeBoard = (game) => ['Cricket', 'Baseball', 'Killer', 'Halve It'].includes(game?.mode)
 
-// Who threw the visit that has just ended: the player before this one,
-// skipping anyone already knocked out.
-export function lastThrower(game) {
-  const n = game.players.length
-  for (let step = 1; step <= n; step++) {
-    const i = (game.current - step + n * 2) % n
-    if (!game.players[i].state?.out) return i
-  }
-  return game.current
-}
+// Who threw the visit that has just ended.
+export const lastThrower = (game) => game.last_thrower ?? game.current
 
 // True once Autodarts says the last visit's darts are out of the board. A
 // computer player's darts were never in it, so they stay on show.
