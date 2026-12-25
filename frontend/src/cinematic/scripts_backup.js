@@ -12,7 +12,7 @@ const at = (seg, r, dDeg = 0, dR = 0) => {
 
 export const MATCH = {
   startScore: 501,
-  title: 'DARTS.AI WORLD CHAMPIONSHIP',
+  title: 'CHALKY AI WORLD CHAMPIONSHIP',
   subtitle: 'THE FINAL · 501 · DOUBLE OUT',
 }
 

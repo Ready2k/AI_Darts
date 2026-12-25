@@ -59,7 +59,7 @@ FRONTEND_PID=$!
 
 echo ""
 echo "==========================================================="
-echo "Darts Web App is running!"
+echo "Chalky AI is running!"
 echo "Backend:  http://localhost:8000"
 echo "Frontend: http://localhost:5173 (Open this in your browser)"
 echo "Phones:   choose \"Play with phones\" on that page. If macOS asks whether"
