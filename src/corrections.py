@@ -5,11 +5,12 @@ of a short visit. So any recent dart can be changed by going back to the
 snapshot before it and playing everything after it again.
 
 The engine provides `_snapshot()`, `undo()`, `record_hit()`, `_end_turn()`,
-`enter_review()`, `dart_seq` (one more for every dart, so it names a dart) and
-`visit_no` (one more for every visit).
+`enter_review()`, `dart_seq` (one more for every dart, so it names a dart),
+`visit_no` (one more for every visit) and an empty `throws` list.
 """
 
 import copy
+import time
 
 UNDO_LIMIT = 200
 VISITS_SHOWN = 2      # how many visits by people can be corrected from the UI
@@ -23,8 +24,25 @@ class Corrections:
         snap = copy.deepcopy(self._snapshot())
         snap["action"] = hit and (hit, position, confidence)
         self._undo_stack.append(snap)
+        if hit:
+            self._note_throw(hit, position)
         if len(self._undo_stack) > UNDO_LIMIT:
             self._undo_stack.pop(0)
+
+    def _note_throw(self, hit, position):
+        """List the dart about to be recorded in `throws`, which throws.py saves.
+        Dart n is throws[n - 1]; darts that were undone are dropped here."""
+        del self.throws[self.dart_seq:]
+        self.throws.append({
+            "p": self.current, "visit": self.visit_no, "score": self.player.score,
+            "set": sum(p.sets for p in self.players) + 1,
+            "leg": sum(p.legs for p in self.players) + 1,
+            "hit": hit, "position": position, "at": time.time(), "by": None})
+
+    def mark_by_hand(self, how):
+        """Say that a person placed the newest dart: "corrected" or "clicked"."""
+        if self.dart_seq:
+            self.throws[self.dart_seq - 1]["by"] = how
 
     def recent_visits(self):
         """The last visits thrown by people, oldest first. Computer players'
@@ -61,13 +79,17 @@ class Corrections:
             return None
         review = self.review
         tail = self._undo_stack[start:]
+        thrown = list(self.throws)
         while len(self._undo_stack) > start:
             self.undo()
 
         # What the person says is certain.
         event = (self.record_hit(hit, position, confidence="confirmed") if hit
                  else {"turn_over": False, "message": "Dart removed"})
-        if not hit:
+        if hit:
+            self.mark_by_hand("corrected")
+            self.throws[self.dart_seq - 1]["at"] = thrown[seq - 1]["at"]
+        else:
             self.message = event["message"]
         for snap in tail[1:]:
             if self.over:
@@ -87,6 +109,8 @@ class Corrections:
             if snap["action"]:
                 again, where, confidence = snap["action"]
                 event = self.record_hit(again, where, confidence=confidence)
+                was = thrown[snap["dart_seq"]]
+                self.throws[self.dart_seq - 1].update(at=was["at"], by=was["by"])
             else:
                 self._push_undo()
                 self._end_turn()

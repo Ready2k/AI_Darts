@@ -96,6 +96,7 @@ class BaseGame(Corrections):
         self._last_visit_conf = []
         self.review = None
         self._undo_stack = []
+        self.throws = []          # every dart of the match (see corrections.py)
 
         self._init_players()
 
@@ -225,6 +226,7 @@ class BaseGame(Corrections):
         if self.review is None:
             return None
         ev = self.record_hit(hit, position, confidence=confidence)
+        self.mark_by_hand("clicked")
         if ev["turn_over"] or len(self.turn) >= 3:
             self.review = None
         else:
