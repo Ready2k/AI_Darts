@@ -8,7 +8,7 @@
 // framing: 'full' (whole body), 'bust' (head and shoulders) or a viewBox string
 // `flip` mirrors the figure but keeps any lettering readable.
 import { useId } from 'react'
-import { LOOKS } from '../config/looks'
+import { LOOKS, takesPrint } from '../config/looks'
 
 const INK = '#17130e'
 const LINE = '#2a211b'
@@ -71,8 +71,8 @@ export function DartShape({ look }) {
   )
 }
 
-const HeldDart = ({ look, x, y, rot, scale = 1 }) => (
-  <g transform={`translate(${x} ${y}) rotate(${rot}) scale(${scale}) translate(0 ${-DART_GRIP_Y})`}><DartShape look={look} /></g>
+const HeldDart = ({ look, rot, scale = 1 }) => (
+  <g transform={`rotate(${rot}) scale(${scale}) translate(0 ${-DART_GRIP_Y})`}><DartShape look={look} /></g>
 )
 
 // ── Things to hold: drawn upright with the gripping point at (0,0) ──────────
@@ -224,12 +224,35 @@ function Legs({ look }) {
 }
 
 // ── Arms and hands ──────────────────────────────────────────────────────────
-// A C-shaped grip on a wrist. rot 0 opens downwards, 180 opens upwards.
-function Hand({ x, y, rot = 0, skin }) {
+const SLEEVE = 20
+const HAND_SCALE = 1.12
+
+// A sleeve from the shoulder `from`, curving through `bend` to the cuff `end`,
+// with the forearm and C-shaped hand as one shape reaching to `hand`. Without
+// `hand` it carries straight on in the direction the sleeve ends. The hand is
+// drawn first, so the wrist always tucks inside the sleeve. `children` is what
+// the hand holds, drawn upright with its gripping point at (0,0).
+function Arm({ from, bend, end, hand, skin, colour, children }) {
+  let [x, y] = hand || end
+  if (!hand) {
+    const reach = 27 / Math.hypot(end[0] - bend[0], end[1] - bend[1])
+    x += (end[0] - bend[0]) * reach
+    y += (end[1] - bend[1]) * reach
+  }
+  const dx = x - end[0]
+  const dy = y - end[1]
+  const wrist = Math.hypot(dx, dy) / HAND_SCALE
+  const angle = (Math.atan2(-dx, dy) * 180) / Math.PI
   return (
-    <g transform={`translate(${x} ${y}) rotate(${rot}) scale(1.12)`}>
-      <Shape d="M-6,-19h12v8.5A13,13 0 0 1 8.5,9.8L3.9,4.2A5.6,5.6 0 1 0 -3.9,4.2L-8.5,9.8A13,13 0 0 1 -6,-10.5Z" fill={skin} />
-      <Flat d="M3,-19h3v8.5A13,13 0 0 1 8.5,9.8L6.8,7.8A10,10 0 0 0 3,-9Z" />
+    <g>
+      <g transform={`translate(${x} ${y})`}>
+        {children}
+        <g transform={`rotate(${angle}) scale(${HAND_SCALE})`}>
+          <Shape d={`M-6,${-wrist}h12V-10.5A13,13 0 0 1 8.5,9.8L3.9,4.2A5.6,5.6 0 1 0 -3.9,4.2L-8.5,9.8A13,13 0 0 1 -6,-10.5Z`} fill={skin} />
+          <Flat d={`M3,${-wrist}h3V-10.5A13,13 0 0 1 8.5,9.8L6.8,7.8A10,10 0 0 0 3,-9Z`} />
+        </g>
+      </g>
+      <Tube d={`M${from} Q${bend} ${end}`} colour={colour} w={SLEEVE} />
     </g>
   )
 }
@@ -238,7 +261,7 @@ function Hand({ x, y, rot = 0, skin }) {
 function armFrame(look) {
   const [a, b] = BUILDS[look.build]
   const sleeve = look.top === 'vest' ? '#f3efe4' : look.shirt
-  const halves = look.top !== 'vest' && look.top !== 'jacket' && look.print === 'halves'
+  const halves = takesPrint(look) && look.print === 'halves'
   return {
     left: 103 - a, right: 97 + a,
     out: Math.max(0, b - 44) + (look.build === 'broad' ? 4 : 0),
@@ -248,64 +271,46 @@ function armFrame(look) {
 
 function HoldingArm({ look, pose, flip }) {
   const { left, out, sleeveL } = armFrame(look)
+  const { held, skin } = look
   const raised = pose === 'celebrate'
-  const [x, y] = raised ? [7, 103] : [50 - out, 240]
-  return (
-    <g>
-      {raised ? (
-        <>
-          <Tube d={`M${left},178 Q${30 - out / 2},172 ${18 - out / 3},142`} colour={sleeveL} w={20} />
-          <Tube d={`M${18 - out / 3},138 L12,126`} colour={look.skin} w={12} />
-        </>
-      ) : <Tube d={`M${left},180 Q${left - 14 - out},196 ${50 - out},212`} colour={sleeveL} w={20} />}
-      <g transform={raised ? 'translate(6 98) rotate(-8)' : `translate(${x - 1} ${y - 3}) rotate(-6)`}><HeldItem held={look.held} flip={flip} /></g>
-      <Hand x={x} y={y} rot={raised ? 172 : 6} skin={look.skin} />
-    </g>
+  const item = held !== 'none' && held !== 'guitar' && (
+    <g transform={`translate(0 -4) rotate(${raised ? -8 : 5})`}><HeldItem held={held} flip={flip} /></g>
   )
+  const arm = raised
+    ? { from: [left, 178], bend: [30 - out / 2, 172], end: [18 - out / 3, 142], hand: [9 - out / 6, 104] }
+    : item
+      ? { from: [left, 180], bend: [left - 22 - out, 200], end: [32 - out, 218], hand: [22 - out, 184] }
+      : { from: [left, 180], bend: [left - 14 - out, 196], end: [50 - out, 212] }
+  return <Arm {...arm} skin={skin} colour={sleeveL}>{item}</Arm>
 }
 
 function ThrowingArm({ look, pose }) {
   const { right, out, sleeveR } = armFrame(look)
-  const { skin } = look
+  const shared = { skin: look.skin, colour: sleeveR }
   switch (pose) {
     case 'aim':
       return (
-        <g>
-          <Tube d={`M${right},180 Q${right + 34},190 ${right + 38},172`} colour={sleeveR} w={20} />
-          <Tube d={`M${right + 38},168 L188,150`} colour={skin} w={12} />
-          <HeldDart look={look} x={184} y={126} rot={-90} scale={1.1} />
-          <Hand x={184} y={126} rot={172} skin={skin} />
-        </g>
+        <Arm {...shared} from={[right, 180]} bend={[right + 34, 190]} end={[right + 38, 170]} hand={[184, 126]}>
+          <HeldDart look={look} rot={-90} scale={1.1} />
+        </Arm>
       )
     case 'throw':
-      return (
-        <g>
-          <Tube d={`M${right},178 L${right + 32},168`} colour={sleeveR} w={20} />
-          <Tube d={`M${right + 32},167 L184,156`} colour={skin} w={12} />
-          <Hand x={203} y={151} rot={-105} skin={skin} />
-        </g>
-      )
+      return <Arm {...shared} from={[right, 178]} bend={[right + 16, 176]} end={[right + 32, 168]} hand={[203, 151]} />
     case 'celebrate':
       return (
-        <g>
-          <Tube d={`M${right},178 Q${170 + out / 2},172 ${182 + out / 3},142`} colour={sleeveR} w={20} />
-          <Tube d={`M${182 + out / 3},138 L188,126`} colour={skin} w={12} />
-          <HeldDart look={look} x={191} y={103} rot={162} scale={0.9} />
-          <Hand x={193} y={103} rot={188} skin={skin} />
-        </g>
+        <Arm {...shared} from={[right, 178]} bend={[170 + out / 2, 172]} end={[182 + out / 3, 142]} hand={[191 + out / 6, 104]}>
+          <HeldDart look={look} rot={155} />
+        </Arm>
       )
-    default: {
-      const x = 150 + out
+    default:
       return (
-        <g>
-          <Tube d={`M${right},180 Q${right + 14 + out},196 ${x},212`} colour={sleeveR} w={20} />
-          {pose === 'defeated'
-            ? <g transform="translate(176 276) rotate(82) scale(0.9)"><DartShape look={look} /></g>
-            : <HeldDart look={look} x={x} y={240} rot={35} />}
-          <Hand x={x} y={240} rot={-6} skin={skin} />
-        </g>
+        <>
+          <Arm {...shared} from={[right, 180]} bend={[right + 14 + out, 196]} end={[150 + out, 212]}>
+            {pose !== 'defeated' && <HeldDart look={look} rot={68} />}
+          </Arm>
+          {pose === 'defeated' && <g transform="translate(176 276) rotate(82) scale(0.9)"><DartShape look={look} /></g>}
+        </>
       )
-    }
   }
 }
 
