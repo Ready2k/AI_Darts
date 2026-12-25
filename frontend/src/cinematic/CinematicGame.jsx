@@ -23,7 +23,7 @@ import ModeBoard from '../components/ModeBoard'
 import Winner from '../components/Winner'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useReaction } from '../hooks/useReaction'
-import { analyzeCheckoutAttempt, boardTargets, checkoutText, cupKit, gameTitle, hasModeBoard, lastThrower, panelScore, panelSub } from '../gameInfo'
+import { analyzeCheckoutAttempt, boardTargets, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, lastThrower, panelScore, panelSub } from '../gameInfo'
 
 // One colour per player, muted enough to sit on the green stage.
 const COLORS = ['#4fb3bf', '#e08a3c', '#a58bd6', '#7fb86b', '#e2c044', '#d9646c']
@@ -881,10 +881,10 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   const theme = themeFor(game.mode ?? 'X01')
 
   const activeColor = COLORS[Math.max(0, activeIdx)] || COLORS[0]
-  // Between visits, keep the finished visit on the board: the darts are still
-  // in it, and the last one can still be corrected.
+  // Between visits, keep the finished visit on the board until its darts are
+  // pulled. It comes back while the last dart is being corrected.
   const visit = throwing ?? game.turn ?? []
-  const darts = toBoardDarts(visit.length ? visit : game.display_turn, activeColor,
+  const darts = toBoardDarts(visit.length ? visit : dartsPulled(game) && !input.correcting ? [] : game.display_turn, activeColor,
     cinPlayers[visit.length ? game.current : lastThrower(game)]?.look)
 
   const poses = cinPlayers.map((_, i) => {
