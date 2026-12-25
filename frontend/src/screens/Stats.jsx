@@ -1,24 +1,13 @@
-import { useEffect, useState } from 'react'
-import { API_URL } from '../config/api'
+import { useState } from 'react'
+import { useFetched } from '../hooks/useFetched'
+import Segmented from '../components/Segmented'
+import NerdStats from './NerdStats'
 
 const isX01 = (m) => (m.mode ?? 'X01') === 'X01'
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length
 const fmtDate = (ts) => {
   const d = new Date((ts || '').replace(' ', 'T'))
   return Number.isNaN(d.getTime()) ? ts : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
-}
-
-function useFetched(path) {
-  const [state, setState] = useState({ data: null, failed: false })
-  useEffect(() => {
-    let live = true
-    fetch(`${API_URL}${path}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((data) => live && setState({ data, failed: false }))
-      .catch(() => live && setState({ data: null, failed: true }))
-    return () => { live = false }
-  }, [path])
-  return state
 }
 
 // Averages are only comparable in X01, so the trend and chart use those alone.
@@ -69,10 +58,9 @@ function AverageChart({ points }) {
 
 const cell = 'px-3 py-2.5'
 
-export default function Stats({ onNavigate }) {
+function Results({ picked, onPick, onNavigate }) {
   const history = useFetched('/history?limit=500')
   const board = useFetched('/leaderboard')
-  const [picked, setPicked] = useState(null)
 
   if (history.failed || board.failed) return <p className="text-xl">Stats need the server, and it can’t be reached.</p>
   if (!history.data || !board.data) return <p className="text-xl text-mute">Loading stats…</p>
@@ -106,7 +94,7 @@ export default function Stats({ onNavigate }) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="title">{trend(row.name, averages.map((a) => a.avg))}</h1>
         <label className="flex items-center gap-3 text-mute">Player
-          <select value={row.name} onChange={(e) => setPicked(e.target.value)} className="field font-semibold">
+          <select value={row.name} onChange={(e) => onPick(e.target.value)} className="field font-semibold">
             {board.data.map((r) => <option key={r.name}>{r.name}</option>)}
           </select>
         </label>
@@ -170,6 +158,20 @@ export default function Stats({ onNavigate }) {
           </ul>
         </section>
       </div>
+    </div>
+  )
+}
+
+const VIEWS = [['results', 'Results'], ['nerds', 'Stats for nerds']]
+
+export default function Stats({ onNavigate }) {
+  const [view, setView] = useState('results')
+  const [picked, setPicked] = useState(null)   // the player, kept when the view changes
+  const View = view === 'nerds' ? NerdStats : Results
+  return (
+    <div className="flex flex-col gap-6">
+      <Segmented label="Kind of stats" options={VIEWS} value={view} onChange={setView} className="self-start" />
+      <View picked={picked} onPick={setPicked} onNavigate={onNavigate} />
     </div>
   )
 }

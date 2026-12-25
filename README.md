@@ -62,6 +62,7 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 - Pick the scoreboard or the broadcast view for any game, and switch mid-match; a fully scripted demo final is available with no cameras needed.
 
 ### 📊 Stats & history
+- **Stats for nerds**: a heatmap of where your darts really land, the spot on the board you should aim at, your finishing routes and doubles, and your best and worst throws.
 - **3-dart average** chart, per-match history, and a cross-match **leaderboard** (wins, win-rate, average).
 - Single-elimination **cups** for 2 or more players, with matching **team kits**.
 

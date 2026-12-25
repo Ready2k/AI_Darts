@@ -70,6 +70,18 @@ def _solve(score, darts, double_out):
     return best
 
 
+@lru_cache(maxsize=None)
+def route_costs(score, darts, double_out=True):
+    """{first dart: how awkward the whole route is} for every way to finish
+    `score` in exactly `darts` (2 or 3). The lowest is the suggested one."""
+    routes = {}
+    for value, label in _SETUP:
+        tail = _solve(score - value, darts - 1, double_out) if value < score else None
+        if tail:
+            routes[label] = _setup_cost(value, label) + tail[0]
+    return routes
+
+
 def suggest(score, darts_left=3, double_out=True):
     """
     Best finishing path for `score` using up to `darts_left` darts.
