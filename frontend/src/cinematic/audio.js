@@ -3,8 +3,6 @@
 // Kokoro in-browser neural TTS is the primary speech backend when a kokoro:*
 // voice is selected; speechSynthesis is the fallback.
 
-import { KokoroTTS } from 'kokoro-js'
-
 let ctx = null
 let noiseBuf = null
 let enabled = true
@@ -34,23 +32,49 @@ function noise(c) {
 // Real audio crowd bed consisting of two looping layers: crowd-ambient.mp3 (pub murmur)
 // and crowd-active.mp3 (louder crowd play-time). We crossfade between them based on
 // the intensity (setIntensity). A one-shot crowd-roar.mp3 is triggered on big moments.
+//
+// MEMORY: the two beds are long (76s and 198s) and `decodeAudioData` expands an
+// mp3 to float32 PCM — 27 MB and 70 MB respectively, ~97 MB resident for two
+// files that are 6.6 MB on disk. That is the single largest allocation in the
+// tab and it made the cinematic UI marginal on 3–4 GB tablets. So the beds are
+// STREAMED through <audio> + MediaElementAudioSourceNode, which the browser
+// pulls progressively and never holds as full PCM. Gain/crossfade/looping all
+// behave identically; the only thing a media element can't do is the
+// playbackRate layering used for the one-shots below, which is why roar/chant
+// stay as decoded AudioBuffers.
+const BED_SRC = {
+  ambient: '/crowd-ambient.mp3?v=2',
+  active:  '/crowd-active.mp3?v=2',
+}
+
+// One-shots, decoded to AudioBuffer (they're pitch-shifted and layered).
+// Loaded lazily on first use rather than eagerly at match start: `chant` in
+// particular only fires on a nine-darter, so most matches never pay its 7 MB.
+const ONESHOT_SRC = {
+  roar:  '/crowd-roar.mp3?v=2',
+  chant: '/Nine_Dart_Looped_End.mp3?v=2',
+}
+
 const crowdState = {
   running: false,
   base: 0.45,       // current resting intensity (0..1)
-  
+
   // Audio nodes
-  ambientSource: null,
   ambientGain: null,
-  activeSource: null,
   activeGain: null,
   masterGain: null,
-  
-  // Cached buffers
-  ambientBuffer: null,
-  activeBuffer: null,
-  roarBuffer: null,
-  chantBuffer: null,
 }
+
+// Streamed beds: { el, node, gain } per key, created once and reused across
+// start/stop. A media element may only be passed to createMediaElementSource
+// ONCE — a second call on the same element throws — so these are cached rather
+// than rebuilt each start.
+const _beds = {}
+
+// Lazily-decoded one-shot buffers, plus in-flight promises so concurrent
+// callers share a single fetch+decode.
+const _oneshots = {}
+const _oneshotLoads = {}
 
 let _clinkInterval = null
 
@@ -84,27 +108,52 @@ function playGlassClink(t) {
   }
 }
 
-async function loadCrowdBuffers() {
+/**
+ * Get (creating on first call) the streamed <audio> bed for `key`.
+ * Returns { el, node, gain } or null if audio isn't available.
+ */
+function bed(key) {
   const c = ac()
-  if (!c) {
-    console.warn("Crowd: AudioContext not available yet.")
-    return
+  if (!c) return null
+  if (_beds[key]) return _beds[key]
+
+  try {
+    const el = document.createElement('audio')
+    el.src = BED_SRC[key]
+    el.loop = true
+    el.preload = 'auto'
+    el.crossOrigin = 'anonymous'
+    // Keep it out of the document; it's only an audio source for the graph.
+    el.style.display = 'none'
+
+    const node = c.createMediaElementSource(el)
+    const gain = c.createGain()
+    gain.gain.value = 0
+    node.connect(gain)
+
+    _beds[key] = { el, node, gain }
+    return _beds[key]
+  } catch (err) {
+    console.error(`Crowd: failed to create streamed bed "${key}":`, err)
+    return null
   }
-  if (crowdState.ambientBuffer && crowdState.activeBuffer && crowdState.roarBuffer && crowdState.chantBuffer) return
+}
 
-  console.log("Crowd: Starting to load audio buffers...")
-  const [ambient, active, roar, chant] = await Promise.all([
-    fetchAudioBuffer('/crowd-ambient.mp3?v=2'),
-    fetchAudioBuffer('/crowd-active.mp3?v=2'),
-    fetchAudioBuffer('/crowd-roar.mp3?v=2'),
-    fetchAudioBuffer('/Nine_Dart_Looped_End.mp3?v=2')
-  ])
-
-  crowdState.ambientBuffer = ambient
-  crowdState.activeBuffer = active
-  crowdState.roarBuffer = roar
-  crowdState.chantBuffer = chant
-  console.log("Crowd: Buffers loaded. Ambient:", !!ambient, "Active:", !!active, "Roar:", !!roar, "Chant:", !!chant)
+/**
+ * Lazily fetch + decode a one-shot into an AudioBuffer, memoised.
+ * Concurrent callers share one in-flight load; a failed load is not cached,
+ * so a later call retries.
+ */
+function loadOneshot(key) {
+  if (_oneshots[key]) return Promise.resolve(_oneshots[key])
+  if (!_oneshotLoads[key]) {
+    _oneshotLoads[key] = fetchAudioBuffer(ONESHOT_SRC[key]).then((buf) => {
+      if (buf) _oneshots[key] = buf
+      else delete _oneshotLoads[key]
+      return buf
+    })
+  }
+  return _oneshotLoads[key]
 }
 
 async function fetchAudioBuffer(url) {
@@ -166,13 +215,6 @@ export const crowd = {
     console.log("Crowd: start() called.")
 
     const c = ac(); if (!c) return
-    
-    // Ensure buffers are loaded
-    await loadCrowdBuffers()
-    if (!crowdState.running) {
-      console.log("Crowd: stopped while loading buffers.")
-      return
-    }
 
     const t = c.currentTime
     console.log("Crowd: starting audio sources...")
@@ -183,24 +225,23 @@ export const crowd = {
     crowdState.masterGain.gain.linearRampToValueAtTime(1, t + 1.2)
     crowdState.masterGain.connect(c.destination)
 
-    // Start ambient loop
-    if (crowdState.ambientBuffer) {
-      crowdState.ambientSource = c.createBufferSource()
-      crowdState.ambientSource.buffer = crowdState.ambientBuffer
-      crowdState.ambientSource.loop = true
-      crowdState.ambientGain = c.createGain()
-      crowdState.ambientSource.connect(crowdState.ambientGain).connect(crowdState.masterGain)
-      crowdState.ambientSource.start(t)
+    // Streamed beds: playback starts as soon as enough has buffered, so there's
+    // no up-front decode to wait on. play() is a promise and can reject if the
+    // autoplay gate hasn't been cleared — non-fatal, the bed just stays silent.
+    const ambient = bed('ambient')
+    if (ambient) {
+      crowdState.ambientGain = ambient.gain
+      ambient.gain.connect(crowdState.masterGain)
+      ambient.el.play().catch((err) =>
+        console.warn("Crowd: ambient bed blocked from playing:", err))
     }
 
-    // Start active loop
-    if (crowdState.activeBuffer) {
-      crowdState.activeSource = c.createBufferSource()
-      crowdState.activeSource.buffer = crowdState.activeBuffer
-      crowdState.activeSource.loop = true
-      crowdState.activeGain = c.createGain()
-      crowdState.activeSource.connect(crowdState.activeGain).connect(crowdState.masterGain)
-      crowdState.activeSource.start(t)
+    const active = bed('active')
+    if (active) {
+      crowdState.activeGain = active.gain
+      active.gain.connect(crowdState.masterGain)
+      active.el.play().catch((err) =>
+        console.warn("Crowd: active bed blocked from playing:", err))
     }
 
     updateCrossfade(t)
@@ -228,30 +269,32 @@ export const crowd = {
       _clinkInterval = null
     }
 
+    // Pause (don't tear down) the streamed beds — the element + its
+    // MediaElementAudioSourceNode are reused on the next start(), and the
+    // browser keeps the buffered audio rather than refetching it.
+    const pauseBeds = () => {
+      for (const key of Object.keys(BED_SRC)) {
+        const b = _beds[key]
+        if (!b) continue
+        try { b.el.pause(); b.el.currentTime = 0 } catch { /* not ready yet */ }
+        try { b.gain.disconnect() } catch { /* already disconnected */ }
+      }
+    }
+
     if (c && crowdState.masterGain) {
       try {
         crowdState.masterGain.gain.cancelScheduledValues(t)
         crowdState.masterGain.gain.setValueAtTime(crowdState.masterGain.gain.value, t)
         crowdState.masterGain.gain.linearRampToValueAtTime(0.0001, t + 0.3)
-        
-        const ambient = crowdState.ambientSource
-        const active = crowdState.activeSource
-        setTimeout(() => {
-          try { ambient?.stop() } catch { /* already stopped */ }
-          try { active?.stop() } catch { /* already stopped */ }
-        }, 350)
+        setTimeout(pauseBeds, 350)
       } catch { /* node already disconnected */
-        try { crowdState.ambientSource?.stop() } catch { /* already stopped */ }
-        try { crowdState.activeSource?.stop() } catch { /* already stopped */ }
+        pauseBeds()
       }
     } else {
-      try { crowdState.ambientSource?.stop() } catch { /* already stopped */ }
-      try { crowdState.activeSource?.stop() } catch { /* already stopped */ }
+      pauseBeds()
     }
 
-    crowdState.ambientSource = null
     crowdState.ambientGain = null
-    crowdState.activeSource = null
     crowdState.activeGain = null
     crowdState.masterGain = null
   },
@@ -274,8 +317,17 @@ export const crowd = {
   },
 
   roar(type = 'normal') {
-    console.log(`Crowd: roar(${type}) triggered. running:`, crowdState.running, "hasRoarBuffer:", !!crowdState.roarBuffer, "enabled:", enabled)
-    if (!enabled || !crowdState.running || !crowdState.roarBuffer) return
+    console.log(`Crowd: roar(${type}) triggered. running:`, crowdState.running, "enabled:", enabled)
+    if (!enabled || !crowdState.running) return
+    // Lazily decoded on first roar. Previously this bailed out when the buffer
+    // hadn't loaded yet, silently swallowing the roar; now it loads and then
+    // plays. Re-check `running` after the await — the phase may have changed.
+    loadOneshot('roar').then((buf) => {
+      if (buf && enabled && crowdState.running) crowd._playRoar(type, buf)
+    })
+  },
+
+  _playRoar(type, roarBuffer) {
     const c = ac(); if (!c) return
     const t = c.currentTime
 
@@ -309,7 +361,7 @@ export const crowd = {
     layers.forEach(layer => {
       try {
         const src = c.createBufferSource()
-        src.buffer = crowdState.roarBuffer
+        src.buffer = roarBuffer
         src.playbackRate.setValueAtTime(layer.rate, t)
 
         const g = c.createGain()
@@ -353,17 +405,20 @@ export const crowd = {
   singChant(type = 'chase-the-sun') {
     console.log(`Crowd: singing chant "${type}" triggered.`)
     if (!enabled) return
+    // Fully lazy: the chant only fires on a nine-darter / win, so most matches
+    // never fetch or decode it at all.
+    loadOneshot('chant').then((buf) => {
+      if (buf && enabled) crowd._playChant(type, buf)
+    })
+  },
+
+  _playChant(type, chantBuffer) {
     const c = ac(); if (!c) return
     const t = c.currentTime
 
-    if (!crowdState.chantBuffer) {
-      console.warn("Crowd: chantBuffer not loaded yet.")
-      return
-    }
-
     try {
       const src = c.createBufferSource()
-      src.buffer = crowdState.chantBuffer
+      src.buffer = chantBuffer
 
       const gainNode = c.createGain()
       // Fade in over 0.3s
@@ -375,7 +430,7 @@ export const crowd = {
         playCount = 2
       }
 
-      const duration = crowdState.chantBuffer.duration * playCount
+      const duration = chantBuffer.duration * playCount
       
       // Safe fade-out: start fade-out at 1.0s before the end, but no earlier than t + 0.4s
       const fadeStart = Math.max(0.4, duration - 1.0)
@@ -527,6 +582,10 @@ async function _initKokoro() {
   _kokoroLoading = true
   _kokoroError = null
   try {
+    // Kokoro includes ONNX Runtime and a large WASM payload. Load that stack
+    // only when a neural voice is actually selected so system-voice users do
+    // not pay its download, parse, or memory cost during normal app startup.
+    const { KokoroTTS } = await import('kokoro-js')
     _kokoroTTS = await KokoroTTS.from_pretrained(KOKORO_MODEL, {
       dtype: 'q8',
       device: 'wasm',

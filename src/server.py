@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.concurrency import run_in_threadpool
+from starlette.datastructures import MutableHeaders
 
 import check_cameras
 import align
@@ -160,6 +161,41 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+class CORPMiddleware:
+    """
+    Stamp `Cross-Origin-Resource-Policy: cross-origin` on every response.
+
+    The frontend runs cross-origin isolated (COEP `require-corp`, set in
+    frontend/vite.config.js) so ONNX Runtime can use SharedArrayBuffer and run
+    Kokoro TTS multi-threaded. Under `require-corp` the browser blocks any
+    cross-origin subresource that hasn't opted in — and the frontend (:5173) is
+    a different origin to this API (:8000), so without this header the MJPEG
+    `<img>` streams on Live Track / Align / Cameras would silently go blank.
+
+    Written as raw ASGI rather than BaseHTTPMiddleware so the long-lived
+    multipart MJPEG responses aren't wrapped in an extra streaming layer.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_corp(message):
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message).setdefault(
+                    "cross-origin-resource-policy", "cross-origin")
+            await send(message)
+
+        await self.app(scope, receive, send_with_corp)
+
+
+app.add_middleware(CORPMiddleware)
 
 # Enable CORS for the local Vite dev server
 app.add_middleware(
