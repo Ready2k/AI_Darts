@@ -72,7 +72,7 @@ check("too many wrong codes locks joining, even with the right one", join("Eve")
 party._wrong.clear()
 
 # ── what a phone can't reach ──
-for path in ("leave", "setup", "start", "rematch", "lobby", "end", "fix", "review", "jibe", "character"):
+for path in ("leave", "setup", "start", "go", "spin", "rematch", "lobby", "end", "fix", "review", "jibe", "character"):
     check(f"{path} needs a token", ask(path).status_code == 401 and ask(path, token="x").status_code == 401)
 check("stats needs a token", ask("stats", method="GET").status_code == 401)
 main_routes = {r.path for r in server.app.routes if r.path.startswith("/api/")}
@@ -209,6 +209,41 @@ for mode in party_module.MODES:
     check(f"{mode} starts", ok)
     ask("end", token=sam)
 
+# ── before the first dart: moving the main screen on, and Killer's wheel ──
+ask("setup", {"mode": "501"}, sam)
+ask("start", token=sam)
+go = party.go
+check("nothing to move on yet", ask("go", {"stage": "cards"}, sam).status_code == 200 and party.go == go)
+party.set_intro("cards")
+check("phones see the introductions", party.phone_state()["party"]["intro"] == "cards")
+check("a watcher can't move it on", ask("go", {"stage": "cards"}, kim).status_code == 403)
+check("a player can", ask("go", {"stage": "cards"}, alex).status_code == 200 and party.go == go + 1)
+check("and play begins", party.phone_state()["party"]["intro"] is None)
+ask("go", {"stage": "cards"}, sam)
+check("a second press does nothing", party.go == go + 1)
+check("no wheel in 501", ask("spin", token=sam).status_code == 409)
+ask("end", token=sam)
+
+ask("setup", {"mode": "Killer"}, sam)
+ask("start", token=sam)
+party.set_intro("cards")
+check("no spinning before the wheel is up", ask("spin", token=sam).status_code == 409)
+check("the computer waits for the numbers", detect.STATUS["ai_waits_until"] > time.monotonic())
+ask("go", {"stage": "cards"}, sam)
+check("on to the wheel", party.intro_stage() == "spin")
+check("a watcher can't spin", ask("spin", token=kim).status_code == 409)
+check("a player spins for themselves", ask("spin", token=alex).status_code == 200
+      and [p.state["spun"] for p in detect.GAME.players] == [False, True])
+check("only once", ask("spin", token=alex).status_code == 409)
+check("not before everyone has a number", ask("go", {"stage": "spin"}, alex).status_code == 409)
+ask("spin", token=sam)
+check("then a phone starts it", ask("go", {"stage": "spin"}, alex).status_code == 200 and party.intro_stage() is None)
+check("and the computer may throw", not detect.STATUS["ai_waits_until"])
+party.set_intro("spin")
+detect.GAME.record_hit(notation_to_hit("S3"))
+check("a dart ends it", party.intro_stage() is None and ask("spin", token=sam).status_code == 409)
+ask("end", token=sam)
+
 # ── stats ──
 with open("match_history.json", "w") as f:
     json.dump([
@@ -294,6 +329,13 @@ with TestClient(server.app, base_url="http://localhost:8000", client=("127.0.0.1
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     check("a phone really can join", json.load(opener.open(request, timeout=5))["name"] == "Sam")
     main.post("/api/party/rules", json={"jibes": "shown", "start": "nonsense"}, headers=UI)
+    main.post("/api/game/new", json={"players": ["Ann", "Bo"], "mode": "Killer"}, headers=UI)
+    check("the main screen says where it is", main.post("/api/game/intro", json={"stage": "spin"}, headers=UI).status_code == 200
+          and party.intro_stage() == "spin" and main.post("/api/game/intro", json={"stage": "x"}, headers=UI).status_code == 400)
+    spin = lambda body: main.post("/api/game/killer/spin", json=body, headers=UI).json()["ok"]
+    check("the main screen spins for anyone", spin({"player": "Bo"}) and not spin({"player": "Bo"}) and not spin({"player": ["x"]}))
+    check("and lets everyone draw again", spin({"again": True}) and not detect.GAME.players[1].state["spun"])
+    detect.end_game()
     check("rules change, nonsense ignored or refused", party.rules["start"] == "anyone")
     main.post("/api/party/remove", json={"name": "Sam"}, headers=UI)
     check("main screen can remove someone", not party.phones)

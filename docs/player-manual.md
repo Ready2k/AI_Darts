@@ -200,7 +200,8 @@ are closed by everyone and score nothing.
 ### Killer
 
 For two or more, and best with at least three. In the broadcast view you spin a wheel for
-your number; on the scoreboard, numbers are handed out from 20 down.
+your number; on the scoreboard, numbers are handed out from 20 down. When you
+[play with phones](#playing-with-phones), everyone spins on their own phone, in either view.
 
 ![Spinning the wheel for a number in Killer](manual/killer-spin.webp)
 
@@ -208,7 +209,8 @@ your number; on the scoreboard, numbers are handed out from 20 down.
    three). With *Arm with: Your double*, you need the double of your number instead.
 2. **Take lives.** Now you are a killer. Hit someone else's number to take their lives:
    one for a single, two for a double, three for a treble.
-3. **Mind your own number.** Once you are armed, hitting it costs *you* lives.
+3. **Heal yourself.** Once you are armed, hitting your own number wins lives back: one for a
+   single, two for a double, three for a treble. You can't have more than you started with.
 
 Lose them all and you are out. The last one standing wins. In a best of 3 or 5, everyone keeps
 their number.
@@ -288,6 +290,13 @@ Everyone can join from their own phone. There is nothing to install.
    play against, you get the computer.
 
 ![On the phone: joining, picking a game, and your score during a match](manual/phone-play.webp)
+
+The main screen then introduces the players and the rules. Press **Let's play** on your phone
+to skip ahead, or wait and it carries on by itself.
+
+In **Killer** you press **Spin for numbers** instead, then **Spin** to draw your own number.
+Once everyone has one, press **Start game**. If someone doesn't spin, the main screen soon
+does it for them.
 
 During a match your phone shows your score and how to finish. The full show stays on the
 main screen, which is the official view: if the two ever differ, go by that one. Your phone

@@ -15,6 +15,7 @@ import { sound, crowd } from './audio'
 import { commentaryOn, commentatorLines, pickLine } from './commentary'
 import { GAME_ON, walkOnCall } from './scoreSpeech'
 import { callsFinish, useFinishCall } from '../hooks/useFinishCall'
+import { useIntroStage } from '../hooks/useIntroStage'
 import { useSupport } from '../hooks/useSupport'
 import { getAvatar, NEMESIS_NAME } from '../config/avatars'
 import { wearKit } from '../config/looks'
@@ -89,12 +90,12 @@ function rulesFor(game) {
           'Everyone is given a number and a set of lives.',
           armLine,
           'Then hit an opponent\'s number to take lives — single 1, double 2, treble 3.',
-          'Careful: once armed, hitting your OWN number costs YOU lives.',
+          `Hurt? Once armed, hitting your OWN number heals you, up to ${game?.lives ?? 3} lives.`,
           'Lose all your lives and you\'re out. Last player alive wins.',
         ],
         say: hard
-          ? '<speak>Killer. <break time="200ms"/> Arm on <prosody pitch="+1st">your own double</prosody>, then knock the lives off everyone else. <prosody rate="slow">Last one standing wins.</prosody> <emphasis level="strong">Watch your own number!</emphasis></speak>'
-          : '<speak>Killer. <break time="200ms"/> Hit your own number <prosody rate="fast">three times to arm</prosody>, then knock the lives off everyone else. <prosody rate="slow">Last one standing wins.</prosody> <emphasis level="strong">Watch your own number!</emphasis></speak>',
+          ? '<speak>Killer. <break time="200ms"/> Arm on <prosody pitch="+1st">your own double</prosody>, then knock the lives off everyone else. <prosody rate="slow">Last one standing wins.</prosody> Hurt? Hit your own number to heal.</speak>'
+          : '<speak>Killer. <break time="200ms"/> Hit your own number <prosody rate="fast">three times to arm</prosody>, then knock the lives off everyone else. <prosody rate="slow">Last one standing wins.</prosody> Hurt? Hit your own number to heal.</speak>',
       }
     }
     case 'Count Up':
@@ -266,7 +267,7 @@ function activeProgress(game, i) {
   return null
 }
 
-export default function CinematicGame({ game, avatarMap = {}, animState, throwing, config, cameraSrc, handsFree = false, onExit, onNavigate, onAssignNumbers, onPause }) {
+export default function CinematicGame({ game, avatarMap = {}, animState, throwing, config, cameraSrc, handsFree = false, onExit, onNavigate, onPause }) {
   const input = useBoardInput(game, config)
   const reaction = useReaction(game)
   const [muted, setMuted] = useState(!sound.enabled)
@@ -490,6 +491,12 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     setPhase('rules')
   }
 
+  const beginPlay = () => {
+    sound.cheer(false)
+    sound.say(GAME_ON.text, { ...GAME_ON, priority: true })
+    setPhase('match')
+  }
+
   // User confirms the rules card → Killer goes to the spin-the-wheel number
   // pick first; every other mode starts play immediately.
   const startMatch = () => {
@@ -500,28 +507,23 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       setPhase('spin')
       return
     }
-    sound.cheer(false)
-    sound.say(GAME_ON.text, { ...GAME_ON, priority: true })
-    setPhase('match')
+    beginPlay()
   }
 
   // With phones in hand nobody is at this screen to press "Let's play", so the
-  // rules card moves on by itself, and at once if a dart is already in.
-  const moveOn = useEffectEvent(startMatch)
+  // rules card moves on by itself, and at once if a dart is already in. A dart
+  // also ends Killer's wheel, because numbers can't change after it.
+  const advance = () => (phase === 'spin' ? beginPlay() : startMatch())
+  const moveOn = useEffectEvent(advance)
   const dartIn = (game?.dart_seq ?? 0) > 0
   useEffect(() => {
-    if (!handsFree || phase === 'match' || phase === 'spin' || (!dartIn && phase !== 'rules')) return undefined
+    if (phase === 'match' || (phase === 'spin' ? !dartIn : !handsFree || (!dartIn && phase !== 'rules'))) return undefined
     const t = setTimeout(moveOn, dartIn ? 0 : RULES_DWELL)
     return () => clearTimeout(t)
   }, [handsFree, phase, dartIn])
 
-  // Spin-the-wheel finished → push the chosen numbers to the backend, then play.
-  const confirmNumbers = async (numbers) => {
-    try { await onAssignNumbers?.(numbers) } catch { /* non-fatal */ }
-    sound.cheer(false)
-    sound.say(GAME_ON.text, { ...GAME_ON, priority: true })
-    setPhase('match')
-  }
+  // Phones can press "Let's play" and "Start game" too.
+  useIntroStage(phase === 'match' ? null : phase === 'spin' ? 'spin' : 'cards', game?.party?.go, advance, sig)
 
   // ── Big-call overlay on visit completion (180 / game shot) ────────────────
   useEffect(() => {
@@ -640,8 +642,8 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       line = '<speak><prosody pitch="+1st">All square!</prosody> <prosody rate="slow">We\'re going to extra innings.</prosody></speak>'
     }
     // Killer: announce an elimination (not a win) with the knocked-out player.
-    else if (mode === 'Killer' && /KNOCKS OUT|is OUT/i.test(msg)) {
-      const victim = (msg.match(/KNOCKS OUT (.+?) \(/) || msg.match(/(\w[\w ]*) hit their OWN/) || [])[1]
+    else if (mode === 'Killer' && /KNOCKS OUT/.test(msg)) {
+      const victim = (msg.match(/KNOCKS OUT (.+?) \(/) || [])[1]
       const v = victim ? victim.trim() : 'ONE DOWN'
       call = { text: 'ELIMINATED', sub: v, elim: true }
       line = pickLine('eliminated', { victim: victim ? victim.trim() : 'A player' })
@@ -752,6 +754,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
         }
         else if (!c.killer && c.arm > pr.arm) sound.kerching() // arming hit
         if (c.lives < pr.lives) sound.ouch()                // life taken
+        else if (c.lives > pr.lives && / heals /.test(game.message)) sound.kerching()
       })
     }
     prevKillerRef.current = cur
@@ -1007,10 +1010,10 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       {/* Killer spin-the-wheel number pick */}
       {phase === 'spin' && (
         <KillerSpin
-          players={cinPlayers.map((cp, i) => ({ ...cp, is_ai: players[i]?.is_ai }))}
+          game={game}
           accent={theme.accent}
           auto={handsFree}
-          onConfirm={confirmNumbers}
+          onConfirm={beginPlay}
         />
       )}
 

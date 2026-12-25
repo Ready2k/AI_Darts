@@ -36,7 +36,7 @@ A shared engine powers eleven modes, each with its own scoreboard and cinematic 
 | **Around the Clock** | Race through 1→20 (and bull) in order. |
 | **Shanghai** | Hit single/double/treble of the round's number; a "Shanghai" wins instantly. |
 | **Count Up** | Pure points race over a set number of rounds. |
-| **Killer** | Claim a number via a pre-game **spin-the-wheel**, arm yourself (Standard = 3 marks on your number, Hard = your double), then knock out rivals' lives. |
+| **Killer** | Claim a number via a pre-game **spin-the-wheel**, arm yourself (Standard = 3 marks on your number, Hard = your double), then knock out rivals' lives. Hit your own number to win lives back. |
 | **Halve It** | Score on each round's task or your total is halved. |
 | **Gotcha** | Race to an exact target score. |
 | **Baseball** | Nine innings; hit the inning's number to score runs. |

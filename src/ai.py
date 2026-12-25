@@ -158,6 +158,10 @@ def decide_target_label(game):
         # Armed: target the alive opponent with the most lives; treble = 3 off.
         foes = [q for q in game.players
                 if q is not p and not q.state.get("out") and q.state.get("lives", 0) > 0]
+        # On the last life, heal first, unless one treble would win it.
+        can_win = len(foes) == 1 and foes[0].state["lives"] <= 3
+        if foes and p.state["lives"] == 1 < game.lives0 and not can_win:
+            return "T" + str(own)
         if foes:
             target = max(foes, key=lambda q: q.state.get("lives", 0))
             return "T" + str(target.state.get("number"))
@@ -252,6 +256,10 @@ def execute_ai_throw(game, level):
     hit = dartboard.score_detail(x, y)
     game.record_hit(hit, (x, y))
 
+def _must_wait():
+    return time.monotonic() < detect.STATUS.get("ai_waits_until", 0)
+
+
 async def ai_loop():
     """
     Background loop that continually watches the game.
@@ -266,6 +274,9 @@ async def ai_loop():
 
             # Game paused → the AI holds its turn (no step-up, no throw).
             if detect.STATUS.get("paused"):
+                continue
+            # Numbers are still being drawn on Killer's wheel.
+            if _must_wait():
                 continue
 
             with detect.GAME_LOCK:
@@ -319,7 +330,7 @@ async def ai_loop():
                 # Check state again after sleep in case game was reset,
                 # or human undid a dart, or match ended.
                 game = detect.GAME
-                if not game or game.over:
+                if not game or game.over or _must_wait():
                     continue
                 if not game.player.is_ai:
                     continue

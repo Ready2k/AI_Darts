@@ -409,17 +409,27 @@ async def new_game(request: Request):
     return detect.game_state()
 
 
-@app.post("/api/game/killer/numbers")
-async def killer_numbers(request: Request):
-    """Assign Killer players' numbers (from the spin-the-wheel pre-game).
-    Body: {"numbers": [n0, n1, ...]} aligned to players, or {name: n}."""
-    data = await request.json()
-    nums = data.get("numbers")
+@app.post("/api/game/killer/spin")
+async def killer_spin(request: Request):
+    """Killer, before the first dart: draw a number for {"player": name}, or let
+    everyone draw again with {"again": true}."""
+    data = await _json_object(request)
     with detect.GAME_LOCK:
         g = detect.GAME
-        ok = bool(g and getattr(g, "mode", "") == "Killer"
-                  and hasattr(g, "assign_numbers") and g.assign_numbers(nums))
-    return {"ok": ok, "game": detect.game_state()}
+        ok = bool(g and getattr(g, "mode", "") == "Killer" and (
+            g.spin_again() if data.get("again") is True else g.spin_number(data.get("player"))))
+    return {"ok": ok}
+
+
+@app.post("/api/game/intro")
+async def game_intro(request: Request):
+    """The main screen says what it is showing before the first dart, so phones
+    can move it on. Body: {"stage": "cards" | "spin" | null}."""
+    stage = (await _json_object(request)).get("stage")
+    if stage not in (None, "cards", "spin"):
+        raise HTTPException(400, "unknown stage")
+    party.set_intro(stage)
+    return {"ok": True}
 
 
 @app.post("/api/game/undo")

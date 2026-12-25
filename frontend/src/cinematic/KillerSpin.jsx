@@ -1,153 +1,91 @@
-// Killer pre-game: each player spins a dartboard-style wheel with a needle to
-// pick their number. Humans click Spin; AI players auto-spin. Once everyone has
-// a number the user clicks Start (or Respin). Reports the chosen numbers (one
-// per player, in player order) via onConfirm. With `auto` it runs itself.
-import { useState, useEffect, useEffectEvent, useRef, useCallback } from 'react'
+// Killer pre-game: everyone draws a number on the wheel. The server picks the
+// numbers, asked by the button here or by a player's own phone, and this screen
+// turns the wheel to each one. Then someone presses "Start game", here or on a
+// phone. With `auto` (phones are in play) it never waits for ever: it spins for
+// anyone who doesn't, and starts by itself.
+import { useState, useEffect, useEffectEvent } from 'react'
+import Wheel from '../components/Wheel'
+import { post } from '../config/api'
+import { useWheel } from '../hooks/useWheel'
 import { sound } from './audio'
 
-// Standard dartboard order around the wheel (clockwise from the top).
-const WHEEL = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5]
-const SEG = 360 / WHEEL.length            // 18°
-const COLORS = ['#c4222e', '#1b1a14', '#17784a', '#1b1a14']
+const SOON = 900          // ms before the computer, or someone with no phone, spins
+const PATIENCE = 20000    // ms someone gets to spin on their phone
+const START_AFTER = 8000  // ms
 
-const C = 110
-const R = 100
-const rad = (d) => (d * Math.PI) / 180
-const pt = (r, deg) => [C + r * Math.sin(rad(deg)), C - r * Math.cos(rad(deg))]
+export default function KillerSpin({ game, accent, auto = false, onConfirm }) {
+  const { players, party } = game
+  const { rot, rolling, roll } = useWheel()
+  const [landed, setLanded] = useState([])      // "name:number" the wheel has shown
 
-function sector(ro, t0, t1) {
-  const [x0, y0] = pt(ro, t0)
-  const [x1, y1] = pt(ro, t1)
-  return `M${C},${C} L${x0},${y0} A${ro},${ro} 0 0 1 ${x1},${y1} Z`
-}
+  const key = (p) => `${p.name}:${p.state.number}`
+  const shown = players.map((p) => p.state.spun && landed.includes(key(p)))
+  const next = players.findIndex((p, i) => p.state.spun && !shown[i])   // on the wheel now
+  const waiting = next === -1 ? players.findIndex((p) => !p.state.spun) : -1
+  const allDone = shown.every(Boolean)
+  const current = players[next !== -1 ? next : waiting]
 
-export default function KillerSpin({ players = [], accent = '#e2c044', auto = false, onConfirm }) {
-  const n = players.length
-  const [assignments, setAssignments] = useState(() => Array(n).fill(null))
-  const [rot, setRot] = useState(0)
-  const [spinning, setSpinning] = useState(false)
-  const timer = useRef(null)
+  const online = (p) => !!party?.people.some((q) => q.name === p.name && q.online)
+  const onPhone = waiting !== -1 && !current.is_ai && online(current)
 
-  const current = assignments.findIndex((a) => a === null)
-  const allDone = current === -1
-  const taken = new Set(assignments.filter((a) => a !== null))
-
-  const spin = useCallback(() => {
-    if (spinning || current === -1) return
-    const takenSet = new Set(assignments.filter((a) => a !== null))
-    const pool = WHEEL.filter((num) => !takenSet.has(num))
-    if (!pool.length) return
-    const num = pool[Math.floor(Math.random() * pool.length)]
-    const idx = WHEEL.indexOf(num)
-    // Bring segment `idx` under the left-pointing needle (270° clockwise).
-    const desired = ((270 - idx * SEG) % 360 + 360) % 360
-    setRot((cur) => {
-      const curMod = ((cur % 360) + 360) % 360
-      const delta = (desired - curMod + 360) % 360
-      const jitter = Math.random() * 10 - 5            // ±5° (inside the wedge)
-      return cur + 360 * 4 + delta + jitter
-    })
-    setSpinning(true)
+  const turn = useEffectEvent(() => {
     sound.wheelSpin(3400)
-    timer.current = setTimeout(() => {
-      setSpinning(false)
-      sound.ding()
-      setAssignments((a) => a.map((v, i) => (i === current ? num : v)))
-    }, 3500)
-  }, [spinning, current, assignments])
-
-  // AI players spin automatically when it's their turn.
+    roll(current.state.number, () => { sound.ding(); setLanded((l) => [...l, key(current)]) })
+  })
   useEffect(() => {
-    if (spinning || current === -1) return
-    if (auto || players[current]?.is_ai) {
-      const t = setTimeout(spin, 900)
-      return () => clearTimeout(t)
-    }
-  }, [auto, current, spinning, players, spin])
+    if (next === -1) return undefined
+    const t = setTimeout(turn, 0)
+    return () => clearTimeout(t)
+  }, [next])
 
-  const finish = useEffectEvent(() => onConfirm?.(assignments))
+  const spin = () => post('/game/killer/spin', { player: current.name })
+  const spinForThem = useEffectEvent(spin)
+  const byItself = waiting !== -1 && (auto || current.is_ai)
+  useEffect(() => {
+    if (!byItself) return undefined
+    const t = setTimeout(spinForThem, onPhone ? PATIENCE : SOON)
+    return () => clearTimeout(t)
+  }, [byItself, waiting, onPhone])
+
+  const finish = useEffectEvent(() => onConfirm())
   useEffect(() => {
     if (!auto || !allDone) return undefined
-    const t = setTimeout(finish, 2500)
+    const t = setTimeout(finish, START_AFTER)
     return () => clearTimeout(t)
   }, [auto, allDone])
 
-  useEffect(() => () => clearTimeout(timer.current), [])
-
-  const respin = () => {
-    clearTimeout(timer.current)
-    setSpinning(false)
-    setAssignments(Array(n).fill(null))
-  }
-
-  const cur = current === -1 ? null : players[current]
+  const respin = () => { setLanded([]); post('/game/killer/spin', { again: true }) }
 
   return (
     <div className="absolute inset-0 z-20 flex flex-col items-center justify-center px-6 gap-5">
       <h2 className="title cin-rise">Spin for your number</h2>
-
-      <div className="relative" style={{ width: 'min(46vh, 360px)', height: 'min(46vh, 360px)' }}>
-        {/* Needle — left, pointing right into the wheel */}
-        <svg viewBox="0 0 30 220" className="absolute -left-5 top-0 h-full" style={{ width: 34, overflow: 'visible' }}>
-          <path d="M2,98 L26,110 L2,122 Z" fill={accent} stroke="#0a1a13" strokeWidth="2"
-            style={{ filter: `drop-shadow(0 2px 6px ${accent}88)` }} />
-        </svg>
-
-        <svg viewBox="0 0 220 220" className="w-full h-full"
-          style={{ filter: 'drop-shadow(0 20px 50px rgba(0,0,0,0.6))' }}>
-          <circle cx={C} cy={C} r={R + 6} fill="#0a1a13" stroke="#33312a" strokeWidth="3" />
-          <g style={{
-            transform: `rotate(${rot}deg)`, transformOrigin: '110px 110px',
-            transition: spinning ? 'transform 3.5s cubic-bezier(0.18,0.66,0.16,1)' : 'none',
-          }}>
-            {WHEEL.map((num, i) => {
-              const t0 = i * SEG - SEG / 2
-              const t1 = i * SEG + SEG / 2
-              const [tx, ty] = pt(R * 0.72, i * SEG)
-              const dim = taken.has(num)
-              return (
-                <g key={num}>
-                  <path d={sector(R, t0, t1)} fill={COLORS[i % COLORS.length]}
-                    opacity={dim ? 0.25 : 1} stroke="#0a1a13" strokeWidth="0.8" />
-                  <text x={tx} y={ty} fontSize="15" fontWeight="800" fill="#fff"
-                    textAnchor="middle" dominantBaseline="central"
-                    opacity={dim ? 0.4 : 1}
-                    transform={`rotate(${i * SEG} ${tx} ${ty})`}>{num}</text>
-                </g>
-              )
-            })}
-          </g>
-          {/* hub */}
-          <circle cx={C} cy={C} r={20} fill="#f2e6c6" stroke="#0a1a13" strokeWidth="3" />
-          <circle cx={C} cy={C} r={6} fill={accent} />
-        </svg>
-      </div>
+      <Wheel rot={rot} rolling={rolling} accent={accent} className="w-[min(46vh,360px)]"
+        taken={players.filter((_, i) => shown[i]).map((p) => p.state.number)} />
 
       {/* Player chips with their drawn number */}
       <div className="flex items-center justify-center gap-2 flex-wrap max-w-xl">
         {players.map((p, i) => (
-          <span key={i} className={`px-4 min-h-11 rounded-md font-semibold flex items-center gap-3 ${
-            i === current && !allDone ? 'bg-sisal text-ink' : 'bg-panel'}`}>
+          <span key={p.name} className={`px-4 min-h-11 rounded-md font-semibold flex items-center gap-3 ${
+            p === current ? 'bg-sisal text-ink' : 'bg-panel'}`}>
             {p.name}
-            <span className="font-score font-bold text-2xl tabular-nums">{assignments[i] ?? '–'}</span>
+            <span className="font-score font-bold text-2xl tabular-nums">{shown[i] ? p.state.number : '–'}</span>
           </span>
         ))}
       </div>
 
       {/* Controls */}
-      <div className="flex items-center gap-3 mt-1">
-        {!allDone && cur && !cur.is_ai && !auto && (
-          <button type="button" onClick={spin} disabled={spinning} className="btn-go">
-            {spinning ? 'Spinning…' : `Spin for ${cur.name}`}
-          </button>
-        )}
-        {!allDone && cur && (cur.is_ai || auto) && (
-          <p className="min-h-11 text-lg">{cur.name} is spinning…</p>
-        )}
-        {allDone && (
+      <div className="flex flex-wrap items-center justify-center gap-3 mt-1">
+        {allDone ? (
           <>
-            <button type="button" onClick={() => onConfirm?.(assignments)} className="btn-go">Start game</button>
+            <button type="button" onClick={onConfirm} className="btn-go">Start game</button>
             <button type="button" onClick={respin} className="btn-quiet">Spin again</button>
+          </>
+        ) : next !== -1 || (byItself && !onPhone) ? (
+          <p className="min-h-11 text-lg">{current.name} is spinning…</p>
+        ) : (
+          <>
+            {onPhone && <p className="text-lg">{current.name}, spin on your phone</p>}
+            <button type="button" onClick={spin} className={onPhone ? 'btn-quiet' : 'btn-go'}>Spin for {current.name}</button>
           </>
         )}
       </div>

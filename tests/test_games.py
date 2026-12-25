@@ -1,5 +1,6 @@
 """Tests for the alternative game modes (games.py) + X01 master-in."""
 
+import random
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 
@@ -139,13 +140,61 @@ def test_killer_standard():
     print("killer_standard OK")
 
 
-def test_killer_self_harm():
-    g = games.create_game("Killer", ["A", "B"], lives=3, killer_in="double")
-    g.record_hit(double(20))            # A arms
-    assert g.players[0].state["killer"]
-    g.record_hit(double(20))            # A hits own 20 -> -2 lives
-    assert g.players[0].state["lives"] == 1
-    print("killer_self_harm OK")
+def test_killer_heal():
+    g = games.create_game("Killer", ["A", "B"], lives=3)
+    a, b = g.players
+    g.record_hit(treble(20))            # A arms
+    g.record_hit(double(20))            # already on full lives
+    assert a.state["killer"] and a.state["lives"] == a.score == 3
+    g.record_hit(single(1))
+    g.record_hit(treble(19)); g.record_hit(double(20)); g.record_hit(single(1))   # B arms, A down to 1
+    assert a.state["lives"] == 1
+    g.record_hit(single(20))
+    assert a.state["lives"] == a.score == 2 and "heals 1 (now 2)" in g.message
+    g.record_hit(treble(20))            # never above the lives they started with
+    assert a.state["lives"] == 3 and "heals 1 (now 3)" in g.message
+    g.undo()
+    assert a.state["lives"] == 2 and b.state["lives"] == 3
+    # Hitting your number before you are armed only arms you.
+    g = games.create_game("Killer", ["A", "B"], lives=3)
+    g.players[0].state["lives"] = 1
+    g.record_hit(treble(20))
+    assert g.players[0].state["killer"] and g.players[0].state["lives"] == 1
+    print("killer_heal OK")
+
+
+def test_killer_spin():
+    names = [f"P{i}" for i in range(6)]
+    for _ in range(50):
+        g = games.create_game("Killer", names)
+        for name in random.sample(names, 6):
+            assert g.spin_number(name) and not g.spin_number(name)
+            assert len({p.state["number"] for p in g.players}) == 6
+        assert g.all_spun()
+    assert not g.spin_number("Nobody")
+    assert g.spin_again() and not g.all_spun() and g.spin_number("P0")
+    number = g.players[0].state["number"]
+    g.record_hit(single(1))
+    assert not g.spin_number("P1") and not g.spin_again()    # too late now
+    g.undo()
+    assert g.players[0].state["number"] == number and g.players[0].state["spun"]
+    print("killer_spin OK")
+
+
+def test_killer_computers_finish():
+    """Healing must not let computers play for ever."""
+    import ai
+    from dartboard import score_detail
+    random.seed(3)
+    for level in ("Beginner", "Semi Pro", "Pro"):
+        spread = ai.LEVEL_SPREAD[level]
+        for _ in range(10):
+            g = games.create_game("Killer", ["A", "B", "C", "D"], lives=3)
+            while not g.over and g.dart_seq < 3000:
+                x, y = ai.get_target_coord(ai.decide_target_label(g))
+                g.record_hit(score_detail(random.gauss(x, spread), random.gauss(y, spread)))
+            assert g.over, level
+    print("killer_computers_finish OK")
 
 
 def test_killer_ai():
@@ -158,6 +207,11 @@ def test_killer_ai():
     assert ai.decide_target_label(g2) == "T20"
     g2.players[0].state["killer"] = True
     assert ai.decide_target_label(g2) == "T19"   # armed -> strongest foe
+    g3 = games.create_game("Killer", [{"name": "A", "is_ai": True}, "B", "C"])
+    g3.players[0].state.update(killer=True, lives=1)
+    assert ai.decide_target_label(g3) == "T20"   # last life -> heal first
+    g3.players[2].state["out"] = True
+    assert ai.decide_target_label(g3) == "T19"   # one treble wins it
     print("killer_ai OK")
 
 
@@ -492,7 +546,9 @@ if __name__ == "__main__":
     test_cricket_win()
     test_killer_hard()
     test_killer_standard()
-    test_killer_self_harm()
+    test_killer_heal()
+    test_killer_spin()
+    test_killer_computers_finish()
     test_killer_ai()
     test_master_in()
     test_halve_it()
