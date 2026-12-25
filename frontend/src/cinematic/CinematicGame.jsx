@@ -12,7 +12,10 @@ import { dartTilt, toBoardDarts } from './geometry'
 import CrowdRow from '../art/CrowdRow'
 import KillerSpin from './KillerSpin'
 import { sound, crowd } from './audio'
-import { pickLine } from './commentary'
+import { commentaryOn, commentatorLines, pickLine } from './commentary'
+import { GAME_ON, walkOnCall } from './scoreSpeech'
+import { callsFinish, useFinishCall } from '../hooks/useFinishCall'
+import { useSupport } from '../hooks/useSupport'
 import { getAvatar, NEMESIS_NAME } from '../config/avatars'
 import { wearKit } from '../config/looks'
 import { ThrowState } from '../config/timing'
@@ -268,6 +271,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   const [muted, setMuted] = useState(!sound.enabled)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [phase, setPhase] = useState('match') // 'walkon' | 'match'
+  useFinishCall(game, phase === 'match')
   const [walkonIdx, setWalkonIdx] = useState(0)
   const [bigCall, setBigCall] = useState(null)
   const [crowdReact, setCrowdReact] = useState(false)  // visual crowd roar bounce
@@ -375,10 +379,22 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       const announce = (pl) => {
         sound.cheer(false)
         sound.walkOnTheme(pl.theme)   // persona entrance sting
-        sound.say(`<speak>Introducing... <break time="400ms"/> <prosody pitch="+2st" rate="0.9">${pl.name}.</prosody> <prosody rate="slow">${pl.nick}!</prosody></speak>`, { rate: 1.0, pitch: 1.04, priority: true })
-        if (pl.catchphrase) sound.say(pl.catchphrase, { rate: 0.98, pitch: 1.0, priority: true })
+        const call = walkOnCall(pl.name, pl.nick)
+        sound.say(call.text, { ...call, priority: true })
+        if (pl.catchphrase) sound.say(pl.catchphrase, { who: 'mate', delivery: 'excited', priority: true })
       }
       sound.stop()
+      // Lines with these names in them take a while to make, so start now.
+      for (const pl of intro) {
+        const call = walkOnCall(pl.name, pl.nick)
+        sound.prepare(call.text, call)
+        if (pl.catchphrase) sound.prepare(pl.catchphrase, { who: 'mate', delivery: 'excited' })
+      }
+      sound.prepare(rules.say, { rate: 0.96 })
+      for (const p of players) {
+        if (!p.is_ai) sound.prepare(`${p.name}.`, { delivery: 'tense' })
+        if (commentaryOn()) for (const l of commentatorLines(p.name, p.is_ai)) sound.prepare(l.text, l)
+      }
       // Card dwell tracks the announcement length: a player with a catchphrase
       // gets a longer beat, so the spoken intros don't drift behind the cards
       // across a 3-6 player field.
@@ -418,9 +434,9 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
           setPhase('h2h')
           // A short needle line — revenge match vs first meeting.
           if (!data.never_met) {
-            sound.say(`<speak>A rivalry <prosody pitch="+1st">renewed.</prosody> <break time="300ms"/> ${pa.name} versus ${pb.name}.</speak>`, { rate: 0.97 })
+            sound.say(`<speak>A rivalry <prosody pitch="+1st">renewed.</prosody> <break time="300ms"/> ${pa.name} versus ${pb.name}.</speak>`, { who: 'mate', delivery: 'tense' })
           } else {
-            sound.say(`<speak>First meeting — <break time="200ms"/> <prosody pitch="+1st">${pa.name}</prosody> against <prosody pitch="+1st">${pb.name}.</prosody></speak>`, { rate: 0.97 })
+            sound.say(`<speak>First meeting — <break time="200ms"/> <prosody pitch="+1st">${pa.name}</prosody> against <prosody pitch="+1st">${pb.name}.</prosody></speak>`, { who: 'mate', delivery: 'tense' })
           }
           walkTimers.current.push(setTimeout(showRules, H2H_DWELL))
         }, afterWalkons))
@@ -479,12 +495,12 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     walkTimers.current.forEach(clearTimeout)
     walkTimers.current = []
     if ((game?.mode) === 'Killer') {
-      sound.say('<speak><prosody rate="fast" pitch="+2st">Spin for your numbers!</prosody></speak>', { rate: 0.98, priority: true })
+      sound.say('<speak><prosody rate="fast" pitch="+2st">Spin for your numbers!</prosody></speak>', { delivery: 'lift', priority: true })
       setPhase('spin')
       return
     }
     sound.cheer(false)
-    sound.say('<speak><prosody rate="0.85" pitch="+1st">Game <break time="200ms"/> on!</prosody></speak>', { rate: 0.9, priority: true })
+    sound.say(GAME_ON.text, { ...GAME_ON, priority: true })
     setPhase('match')
   }
 
@@ -502,7 +518,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   const confirmNumbers = async (numbers) => {
     try { await onAssignNumbers?.(numbers) } catch { /* non-fatal */ }
     sound.cheer(false)
-    sound.say('<speak><prosody rate="0.85" pitch="+1st">Game <break time="200ms"/> on!</prosody></speak>', { rate: 0.9, priority: true })
+    sound.say(GAME_ON.text, { ...GAME_ON, priority: true })
     setPhase('match')
   }
 
@@ -528,6 +544,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     if (!visitOver && !game.over) return
 
     const total = disp.reduce((s, d) => s + (d.points || 0), 0)
+    const thrower = players[lastThrower(game)]?.name
     const msg = game.message || ''
 
     // Checkout miss: the player was on a finish before this visit completed but
@@ -543,8 +560,8 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       const isBust = msg.includes('BUST')
       const startScore = (thrower?.score ?? 0) + (isBust ? 0 : total)
       const { attempted, close } = analyzeCheckoutAttempt(disp, startScore)
-      if (attempted) {
-        sound.say(pickLine(close ? 'checkoutMissClose' : 'checkoutMiss'), { rate: 0.97, pitch: 0.82 })
+      if (attempted && !thrower?.is_ai) {
+        sound.remark(pickLine(close ? 'checkoutMissClose' : 'checkoutMiss', { name: thrower?.name }), { delivery: 'warm' })
       }
     }
 
@@ -631,8 +648,8 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     // The 180 / big-score calls only make sense in X01, where the visit total
     // is the score. In Cricket/ATC the dart face value isn't the score, so a
     // "60 BIG SCORE" on three closing trebles would be nonsense.
-    else if (x01 && total === 180) { call = { text: '180', sub: 'MAXIMUM' }; line = pickLine('visitTotal', { total }) }
-    else if (x01 && total >= 100) { call = { text: String(total), sub: 'BIG SCORE' }; line = pickLine('visitTotal', { total }) }
+    else if (x01 && total === 180) { call = { text: '180', sub: 'MAXIMUM' }; line = pickLine('visitTotal', { name: thrower }) }
+    else if (x01 && total >= 100) { call = { text: String(total), sub: 'BIG SCORE' }; line = pickLine('visitTotal', { name: thrower }) }
 
     if (call) {
       let roarType = 'normal'
@@ -659,7 +676,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
         requestAnimationFrame(() => setCrowdReact(true))
       }, 0)
       crowdReactTimer.current = setTimeout(() => setCrowdReact(false), 1200)
-      if (line) sound.say(line, priorityLine ? { rate: 0.94, priority: true } : { rate: 0.96 })
+      if (line) sound.remark(line, { delivery: call.elim ? 'warm' : 'excited', priority: priorityLine || !!game.over })
       clearTimeout(bigCallTimer.current)
       // Deferred to avoid synchronous setState inside the effect body.
       setTimeout(() => setBigCall(call), 0)
@@ -667,6 +684,8 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       bigCallTimer.current = setTimeout(() => setBigCall(null), call.feat ? 3000 : 2200)
     }
   }, [game])
+
+  useSupport(game, phase === 'match')
 
   useEffect(() => () => { clearTimeout(bigCallTimer.current); clearTimeout(crowdReactTimer.current); clearTimeout(turnIntroTimer.current) }, [])
 
@@ -728,7 +747,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
         if (!pr.killer && c.killer) {
           sound.lockLoad()        // rack SFX
           const name = game.players?.[i]?.name || 'Player'
-          sound.say(pickLine('killerArm', { name }), { rate: 1.0, pitch: 0.85 })
+          sound.say(pickLine('killerArm', { name }), { who: 'mate', delivery: 'excited' })
         }
         else if (!c.killer && c.arm > pr.arm) sound.kerching() // arming hit
         if (c.lives < pr.lives) sound.ouch()                // life taken
@@ -767,7 +786,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
             const merged = head.startsWith('<speak>')
               ? head.replace('</speak>', ` <break time="150ms"/> ${tail}</speak>`)
               : `<speak>${head} <break time="150ms"/> ${tail}</speak>`
-            sound.say(merged, { rate: 0.95 })
+            sound.say(merged, { who: 'mate', delivery: 'excited' })
           }
         })
       })
@@ -807,12 +826,13 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       const np = game.players?.[cur]
       if (np && (np.name || '').toLowerCase() === NEMESIS_NAME.toLowerCase() && Math.random() < 0.4) {
         const foe = (game.players || []).find((q) => q && q.name !== np.name)
-        sound.say(pickLine('nemesis', { name: np.name, foe: foe?.name || 'human' }), { rate: 0.95, pitch: 0.88 })
+        sound.remark(pickLine('nemesis', { name: np.name, foe: foe?.name || 'human' }), { delivery: 'low' })
       }
       // X01: vary the intro via the commentary bank (one variant is still the
       // classic "{name} needs N"). Other modes keep their mode-specific phrase.
       const mode = game.mode ?? 'X01'
-      const introLine = mode === 'X01'
+      // A finish is read out instead of an introduction (useFinishCall).
+      const introLine = callsFinish(game) ? null : mode === 'X01'
         ? (np ? pickLine('turnIntro', { name: np.name || 'Player', need: np.score }) : null)
         : turnIntro(game, cur)
       // Defer the next-player call: the just-completed visit's total ("62") is
@@ -820,9 +840,10 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       // effect in the same commit — speaking immediately would put "Here comes
       // James" ahead of the score. The delay lets the total land first and adds a
       // deliberate beat between the two.
+      clearTimeout(turnIntroTimer.current)
       if (introLine) {
-        clearTimeout(turnIntroTimer.current)
-        turnIntroTimer.current = setTimeout(() => sound.say(introLine, { rate: 0.96 }), 1100)
+        sound.prepare(introLine, { soon: true })
+        turnIntroTimer.current = setTimeout(() => sound.say(introLine), 1100)
       }
       return
     }
@@ -848,7 +869,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     ps.forEach((p) => { if (p.score < best) { best = p.score; leader = p.name } })
     const prev = prevLeaderRef.current
     if (prev != null && leader != null && leader !== prev) {
-      sound.say(pickLine('leadChange', { leader }), { rate: 0.95, pitch: 0.78 })
+      sound.remark(pickLine('leadChange', { leader }), { delivery: 'excited' })
     }
     prevLeaderRef.current = leader
   }, [game, phase])

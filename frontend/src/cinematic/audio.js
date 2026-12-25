@@ -1,7 +1,10 @@
 // Demo sound design: WebAudio-synthesised dart thuds / whooshes / crowd swells,
 // plus SpeechSynthesis for the referee and MC. No audio assets needed.
-// Kokoro in-browser neural TTS is the primary speech backend when a kokoro:*
-// voice is selected; speechSynthesis is the fallback.
+// Kokoro in-browser neural TTS is the primary speech backend unless one of this
+// computer's own voices is selected; speechSynthesis is the fallback.
+
+import { shapeVoice } from './shapeVoice'
+import { DELIVERY, KOKORO_VOICES, voiceFor } from './voices'
 
 let ctx = null
 let noiseBuf = null
@@ -500,6 +503,7 @@ export function unlockAudio() {
     s.connect(c.destination)
     s.start(0)
   }
+  if (_isKokoroVoiceSelected() && !_kokoroError) _initKokoro()
   if (window.speechSynthesis) {
     selectBestVoice()
     // voices load async in Chrome — pick again once the list is ready
@@ -513,6 +517,7 @@ let cachedVoice = null
 
 // ── Voice picker helpers ─────────────────────────────────────────────────────
 const VOICE_STORAGE_KEY = 'darts_voice_uri'
+export const DEFAULT_VOICE = 'kokoro:bm_george'
 
 /** Returns all English voices, en-GB first then other en-* */
 export function getAvailableVoices() {
@@ -530,78 +535,84 @@ export function setSelectedVoice(voiceURI) {
     _initKokoro()
     return
   }
+  cachedVoice = null
   const voices = window.speechSynthesis?.getVoices() || []
-  cachedVoice = voices.find((v) => v.voiceURI === voiceURI) || cachedVoice
+  cachedVoice = voices.find((v) => v.voiceURI === voiceURI) ?? null
 }
 
-/** Read the stored voice URI (may be null if never set) */
+/** The voice picked in Settings; null if none ever was, '' for this computer's best */
 export function getSelectedVoiceURI() {
   try { return localStorage.getItem(VOICE_STORAGE_KEY) } catch { return null }
 }
 
 // ── Kokoro neural TTS backend ────────────────────────────────────────────────
+// The model runs in a worker (kokoro.worker.js) and hands back plain samples;
+// shapeVoice() and the hall below turn those into a performance.
 const KOKORO_MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX'
-let _kokoroTTS = null
-let _kokoroLoading = false
+let _worker = null
 let _kokoroReady = false
 let _kokoroError = null
 let _kokoroProgressCb = null
-
-export const KOKORO_VOICES = [
-  { id: 'bm_george',   label: 'George (British Male)',     lang: 'en-GB' },
-  { id: 'bm_lewis',    label: 'Lewis (British Male)',      lang: 'en-GB' },
-  { id: 'bf_emma',     label: 'Emma (British Female)',     lang: 'en-GB' },
-  { id: 'bf_isabella', label: 'Isabella (British Female)', lang: 'en-GB' },
-  { id: 'am_michael',  label: 'Michael (US Male)',         lang: 'en-US' },
-  { id: 'af_heart',    label: 'Heart (US Female)',         lang: 'en-US' },
-]
+let _askId = 0
+const _asks = new Map()   // id → { resolve, reject }
 
 export function kokoroStatus() {
-  return { ready: _kokoroReady, loading: _kokoroLoading, error: _kokoroError }
+  return { ready: _kokoroReady, loading: !!_worker && !_kokoroReady, error: _kokoroError }
 }
 
 export function setKokoroProgressCallback(cb) { _kokoroProgressCb = cb }
 
 /**
  * If a Kokoro voice is selected, triggers init (if not already started) and
- * returns a Promise that resolves once the model is ready. Resolves immediately
- * if Kokoro is not selected or already ready.
+ * returns a Promise that resolves once the model is ready or has failed.
  */
-export function waitForKokoro() {
-  if (!_isKokoroVoiceSelected() || _kokoroReady) return Promise.resolve()
-  if (!_kokoroLoading) _initKokoro()
-  return new Promise((resolve) => {
-    const check = setInterval(() => {
-      if (_kokoroReady || _kokoroError) { clearInterval(check); resolve() }
-    }, 150)
+export async function waitForKokoro() {
+  if (_isKokoroVoiceSelected()) await _initKokoro()
+}
+
+function _askWorker(message) {
+  return new Promise((resolve, reject) => {
+    const id = ++_askId
+    _asks.set(id, { resolve, reject })
+    _worker.postMessage({ ...message, id })
   })
 }
 
-async function _initKokoro() {
-  if (_kokoroReady || _kokoroLoading) return
-  _kokoroLoading = true
+let _initPromise = null
+function _initKokoro() {
+  if (_initPromise) return _initPromise
   _kokoroError = null
-  try {
-    // Kokoro includes ONNX Runtime and a large WASM payload. Load that stack
-    // only when a neural voice is actually selected so system-voice users do
-    // not pay its download, parse, or memory cost during normal app startup.
-    const { KokoroTTS } = await import('kokoro-js')
-    _kokoroTTS = await KokoroTTS.from_pretrained(KOKORO_MODEL, {
-      dtype: 'q8',
-      device: 'wasm',
-      progress_callback: (p) => {
-        const pct = typeof p === 'number' ? p : (p?.progress ?? 0)
-        _kokoroProgressCb?.(Math.round(pct))
-      },
-    })
-    _kokoroReady = true
-    _primeOnce()   // fire-and-forget warm the static-phrase cache
-  } catch (e) {
-    _kokoroError = String(e)
-    console.error('Kokoro init failed:', e)
-  } finally {
-    _kokoroLoading = false
-  }
+  _initPromise = (async () => {
+    try {
+      _worker = new Worker(new URL('./kokoro.worker.js', import.meta.url), { type: 'module' })
+      _worker.onmessage = ({ data }) => {
+        if (data.progress != null) { _kokoroProgressCb?.(Math.round(data.progress)); return }
+        const ask = _asks.get(data.id)
+        _asks.delete(data.id)
+        if (data.error) ask?.reject(new Error(data.error))
+        else ask?.resolve(data)
+      }
+      _worker.onerror = (e) => _kokoroFailed(e.message || 'the voice stopped working')
+      await _askWorker({ load: KOKORO_MODEL })
+      _kokoroReady = true
+      _prepareAhead()
+    } catch (e) {
+      _kokoroFailed(e.message)
+    }
+  })()
+  return _initPromise
+}
+
+// From here on the computer's own voice is used, until the person tries again.
+function _kokoroFailed(message) {
+  console.error('Kokoro failed:', message)
+  _kokoroError = message
+  _kokoroReady = false
+  _worker?.terminate()
+  _worker = null
+  _initPromise = null
+  for (const { reject } of _asks.values()) reject(new Error(message))
+  _asks.clear()
 }
 
 // ── Kokoro audio cache (memory + IndexedDB) ──────────────────────────────────
@@ -681,110 +692,138 @@ async function _cacheLookup(key) {
   return null
 }
 
-// Build a one-shot AudioBuffer from cached/fresh PCM.
-function _renderKokoroToBuffer(pcm, sampleRate) {
-  const c = ac(); if (!c) return null
-  const buf = c.createBuffer(1, pcm.length, sampleRate)
-  buf.copyToChannel(pcm, 0)
-  return buf
+// ── Playing a line ───────────────────────────────────────────────────────────
+// Every voice goes through the arena: a little warmth and presence as the voice
+// is pushed, evened out like a PA system, with the hall coming back behind it.
+let _pa = null
+
+function _paSystem(c) {
+  if (_pa) return _pa
+  const input = c.createGain()
+  const rumble = c.createBiquadFilter()
+  rumble.type = 'highpass'; rumble.frequency.value = 90
+  const presence = c.createBiquadFilter()
+  presence.type = 'peaking'; presence.frequency.value = 2800; presence.Q.value = 0.8; presence.gain.value = 4
+  const even = c.createDynamicsCompressor()
+  even.threshold.value = -22; even.ratio.value = 4; even.attack.value = 0.004; even.release.value = 0.18
+  input.connect(rumble).connect(presence).connect(even).connect(c.destination)
+
+  // A hall made of fading noise, duller the longer it rings.
+  const secs = 1.8, buf = c.createBuffer(2, c.sampleRate * secs, c.sampleRate)
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch)
+    let smooth = 0
+    for (let i = 0; i < d.length; i++) {
+      const x = i / d.length
+      const soft = 0.35 + 0.6 * x
+      smooth = smooth * soft + (Math.random() * 2 - 1) * (1 - soft)
+      d[i] = smooth * Math.exp(-6 * x)
+    }
+  }
+  const hall = c.createConvolver()
+  hall.buffer = buf
+  const early = c.createDelay(0.2)
+  early.delayTime.value = 0.045
+  early.connect(hall).connect(c.destination)
+  _pa = { input, hallIn: early }
+  return _pa
 }
 
-// Play a buffer through a gain node (item.volume) and resolve on end.
-function _playBuffer(buf, item) {
-  const c = ac(); if (!c || !buf) return Promise.resolve()
+let _current = null   // the voice playing now, so it can be cut off
+
+function _playVoice(clip, item) {
+  const c = ac()
+  if (!c) return Promise.resolve()
+  const how = DELIVERY[item.delivery] ?? DELIVERY.plain
+  const bend = Math.min(1.25, Math.max(0.85, item.bend))
+  const pcm = shapeVoice(clip.pcm, clip.rate, { ...how, pitch: how.pitch.map((p) => p * bend) })
+  const buf = c.createBuffer(1, pcm.length, clip.rate)
+  buf.copyToChannel(pcm, 0)
   const src = c.createBufferSource()
   src.buffer = buf
-  const g = c.createGain()
-  g.gain.value = Math.min(1, Math.max(0, item.volume ?? 1))
-  src.connect(g).connect(c.destination)
+
+  const push = c.createWaveShaper()
+  const k = 1 + how.drive * 3
+  push.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh(k * (i / 512 - 1)) / Math.tanh(k))
+  const level = c.createGain()
+  level.gain.value = Math.min(1, Math.max(0, item.volume ?? 1)) * (0.75 + 0.25 * how.drive)
+  const back = c.createGain()
+  back.gain.value = how.hall
+  const pa = _paSystem(c)
+  src.connect(push).connect(level).connect(pa.input)
+  level.connect(back).connect(pa.hallIn)
   return new Promise((resolve) => {
-    src.onended = resolve
+    _current = src
+    src.onended = () => { if (_current === src) _current = null; resolve() }
     src.start()
   })
 }
 
-function _selectedKokoroVoiceId() {
-  const uri = getSelectedVoiceURI()
-  if (uri?.startsWith('kokoro:')) return uri.slice(7)
-  return 'bm_george'
-}
+// What is picked in Settings: 'kokoro:<id>', one of this computer's voices, or
+// '' for whichever of this computer's voices sounds best.
+const _voiceURI = () => getSelectedVoiceURI() ?? DEFAULT_VOICE
+const _callerId = () => _voiceURI().slice(7)
+const _isKokoroVoiceSelected = () => _voiceURI().startsWith('kokoro:')
 
-function _isKokoroVoiceSelected() {
-  return getSelectedVoiceURI()?.startsWith('kokoro:') ?? false
-}
-
-// Generate (or fetch cached) PCM for a line and write through to both caches.
-// Returns { pcm, rate } or null. Does not play.
-async function _kokoroRender(voiceId, speed, text) {
-  const key = _cacheKey(voiceId, speed, text)
-  const hit = await _cacheLookup(key)
-  if (hit) return hit
-  const audio = await _kokoroTTS.generate(text, { voice: voiceId, speed })
-  const pcm = audio.audio ?? audio.data   // RawAudio uses .audio; guard for API changes
-  const rate = audio.sampling_rate
-  _cachePut(key, pcm, rate)
-  _idbPut(key, pcm, rate)   // fire-and-forget write-through
-  return { pcm, rate }
-}
-
-async function _speakKokoro(item) {
-  if (item.drop && Date.now() - item.t > item.ttl) return
-  const voiceId = _selectedKokoroVoiceId()
-  const speed = Math.max(0.5, Math.min(2, item.rate))
-  const clip = await _kokoroRender(voiceId, speed, item.text)
-  if (!clip) return
-  const buf = _renderKokoroToBuffer(clip.pcm, clip.rate)
-  if (!buf) return
-  await _playBuffer(buf, item)
-}
-
-// ── Speech priming ───────────────────────────────────────────────────────────
-// Voice/game-independent static commentary (no {placeholders}). Copied verbatim
-// from commentary.js / App.jsx / CinematicGame.jsx so the cache keys match what's
-// actually spoken. Synthesised once on Kokoro init so they play instantly later.
-const PRIME_PHRASES = [
-  // checkoutMiss / checkoutMissClose (commentary.js)
-  '<speak><prosody pitch="-1st" rate="slow">Just missed it!</prosody></speak>',
-  '<speak><emphasis level="moderate">Agonising</emphasis> — so close!</speak>',
-  'Rattled the wire!',
-  '<speak><prosody rate="0.9" pitch="-1st">Not this time.</prosody></speak>',
-  '<speak>Oh, <prosody pitch="-1st">he\'ll be sick with that.</prosody></speak>',
-  '<speak>Opportunity missed.</speak>',
-  '<speak>Left the door open there.</speak>',
-  // killerArm — the only no-placeholder variant
-  '<speak><prosody rate="fast" pitch="+2st">Locked and loaded!</prosody></speak>',
-  // Game on! (CinematicGame.jsx)
-  '<speak><prosody rate="0.85" pitch="+1st">Game <break time="200ms"/> on!</prosody></speak>',
-  // Spin for your numbers! (CinematicGame.jsx)
-  '<speak><prosody rate="fast" pitch="+2st">Spin for your numbers!</prosody></speak>',
-  // One hundred and eighty! (App.jsx)
-  '<speak><prosody rate="fast" pitch="+3st">One hundred and eighty!</prosody></speak>',
-  // Game shot! (App.jsx — plain string)
-  'Game shot!',
-]
-
-// Synthesise + cache the given raw lines without playing them. No-op unless a
-// Kokoro voice is selected and ready. Runs segments sequentially so the WASM
-// thread isn't thrashed; errors are swallowed per-line.
-async function primeSpeech(rawLines, { rate = 0.96 } = {}) {
-  if (!_isKokoroVoiceSelected() || !_kokoroReady) return
-  const voiceId = _selectedKokoroVoiceId()
-  for (const raw of rawLines || []) {
-    try {
-      for (const seg of parseSSML(raw)) {
-        const speed = Math.max(0.5, Math.min(2, rate * seg.rate))
-        if (_cacheGet(_cacheKey(voiceId, speed, seg.text))) continue
-        await _kokoroRender(voiceId, speed, seg.text)
-      }
-    } catch { /* swallow per-line */ }
+// Scores and finishes are recorded in advance (scripts/make_caller_pack.py):
+// making one here takes seconds. A pack is mp3 clips end to end, decoded singly.
+const _packs = new Map()   // voice → promise of { index, bytes }, or null if it has none
+function _pack(voice) {
+  if (!KOKORO_VOICES.find((v) => v.id === voice)?.pack) return Promise.resolve(null)
+  if (!_packs.has(voice)) {
+    const get = (type) => fetch(`/voices/${voice}.${type}`).then((r) => { if (!r.ok) throw new Error(r.status); return r })
+    _packs.set(voice, Promise.all([get('json').then((r) => r.json()), get('bin').then((r) => r.arrayBuffer())])
+      .then(([index, bytes]) => ({ index, bytes }))
+      .catch((e) => { console.warn(`No recordings for ${voice}:`, e); return null }))
   }
+  return _packs.get(voice)
 }
 
-let _primed = false
-function _primeOnce() {
-  if (_primed) return
-  _primed = true
-  primeSpeech(PRIME_PHRASES).catch(() => {})
+async function _fromPack(voice, line) {
+  const pack = await _pack(voice)
+  const [at, length] = pack?.index[line] ?? []
+  if (!length) return null
+  try {
+    const buf = await new OfflineAudioContext(1, 1, 24000).decodeAudioData(pack.bytes.slice(at, at + length))
+    return { pcm: buf.getChannelData(0), rate: buf.sampleRate }
+  } catch { return null }
+}
+
+// Same line, same voice, same speed: prepared once, then kept.
+const _rendering = new Map()
+function _render(item) {
+  const voice = voiceFor(item.who, _callerId())
+  const speed = Math.round(Math.min(1.3, Math.max(0.7, item.speed)) * 100) / 100
+  const key = _cacheKey(voice, speed, item.text)
+  if (!_rendering.has(key)) {
+    _rendering.set(key, (async () => {
+      const hit = _cacheGet(key) ?? await _fromPack(voice, `${speed}|${item.text}`) ?? await _cacheLookup(key)
+      if (hit) { _cachePut(key, hit.pcm, hit.rate); return hit }
+      await _initKokoro()
+      if (!_kokoroReady) throw new Error('no voice for this line')
+      const { pcm, rate } = await _askWorker({ text: item.text, voice, speed })
+      _cachePut(key, pcm, rate)
+      _idbPut(key, pcm, rate)   // fire-and-forget write-through
+      return { pcm, rate }
+    })().finally(() => _rendering.delete(key)))
+  }
+  return _rendering.get(key)
+}
+
+// ── Preparing lines ahead ────────────────────────────────────────────────────
+// Only between lines, so a call is never kept waiting by one nobody needs yet.
+let _ahead = []
+let _preparing = false
+
+async function _prepareAhead() {
+  if (_preparing) return
+  _preparing = true
+  while (_ahead.length && _isKokoroVoiceSelected() && !_kokoroError) {
+    if (_speaking) { await new Promise((r) => setTimeout(r, 400)); continue }
+    const item = _ahead.shift()
+    try { await _render(item) } catch { /* it will be tried again when it is needed */ }
+  }
+  _preparing = false
 }
 
 /**
@@ -948,71 +987,72 @@ function parseSSML(raw) {
 }
 
 // ── Managed speech queue ─────────────────────────────────────────────────────
-// SpeechSynthesis.speak() only enqueues — no overlap guard, no staleness. Over a
-// match the MC lines pile up, talk over each other and drift behind the action.
-// We serialise utterances (one at a time, chained on `onend`) and drop stale,
-// *droppable* commentary so what's spoken stays in sync with what's on screen.
+// One line at a time, chained on its end. *Droppable* commentary that has waited
+// too long is skipped, so what's spoken stays in step with what's on screen.
 // `priority` lines (walk-on intros, rules, game-shot) always play through.
 let _speechQ = []
 let _speaking = false
+let _turn = 0   // goes up when speech is cut off, so an old line can't move the queue on
 
 function _clearSpeech() {
   _speechQ = []
   _speaking = false
+  _turn++
+  try { _current?.stop() } catch { /* already over */ }
+  _current = null
   try { window.speechSynthesis?.cancel() } catch { /* no-op */ }
 }
 
-function _speakSegment(item) {
-  const done = () => {
-    if (_speaking) { _speaking = false; _drainSpeech() }
-  }
+// A line as queue items, one for each part between <break>s.
+function _items(text, { rate = 1, ttl = 3000, priority = false, who = 'caller', delivery = 'plain', tag } = {}) {
+  const how = DELIVERY[delivery] ?? DELIVERY.plain
+  const now = Date.now()
+  return parseSSML(text).map((seg) => ({
+    text: seg.text, who, delivery, tag, ttl, t: now, drop: !priority,
+    speed: rate * how.speed * seg.rate,
+    bend: seg.pitch,
+    volume: seg.volume,
+    delayBefore: seg.delayBefore,
+  }))
+}
 
-  // ── Kokoro path ──────────────────────────────────────────────────────────
-  if (_isKokoroVoiceSelected() && _kokoroReady) {
-    _speaking = true
-    const doKokoro = () => {
-      _speakKokoro(item).then(done).catch(done)
-    }
-    if (item.delayBefore > 0) {
-      setTimeout(doKokoro, item.delayBefore)
-    } else {
-      doKokoro()
-    }
-    return
-  }
+// A line with a name in it that isn't ready soon is left to this computer's own
+// voice, or a droppable one skipped, rather than holding up the calls behind it.
+const PATIENCE = 2500, MUST_PLAY_PATIENCE = 6000   // ms
+async function _speakNeural(item, turn) {
+  const late = new Promise((r) => setTimeout(r, item.delayBefore + (item.drop ? PATIENCE : MUST_PLAY_PATIENCE), null))
+  const pause = new Promise((r) => setTimeout(r, item.delayBefore))
+  const clip = await Promise.race([Promise.all([_render(item), pause]).then(([c]) => c, () => null), late])
+  if (turn !== _turn) return
+  if (clip) await _playVoice(clip, item)
+  else if (!item.drop) await _speakSystem({ ...item, delayBefore: 0 }, turn)
+}
 
-  // ── WebSpeech fallback path ──────────────────────────────────────────────
-  if (!window.speechSynthesis) return
-  const doSpeak = () => {
-    const u = new SpeechSynthesisUtterance(item.text)
-    const v = pickVoice()
-    if (v) u.voice = v
-    u.rate = item.rate
-    u.pitch = item.pitch
-    u.volume = item.volume ?? 1
-    // Watchdog: some browsers drop `onend`, which would wedge the queue forever.
-    const estMs = Math.min(12000, 700 + item.text.length * 75)
-    let wd = null
-    const wsDone = () => {
-      if (wd) { clearTimeout(wd); wd = null }
-      done()
-    }
-    _speaking = true
-    u.onend = wsDone
-    u.onerror = wsDone
-    wd = setTimeout(wsDone, estMs + 1500)
-    window.speechSynthesis.speak(u)
-  }
-  if (item.delayBefore > 0) {
-    setTimeout(doSpeak, item.delayBefore)
-  } else {
-    doSpeak()
-  }
+function _speakSystem(item, turn) {
+  return new Promise((resolve) => {
+    if (!window.speechSynthesis) { resolve(); return }
+    setTimeout(() => {
+      if (turn !== _turn) { resolve(); return }
+      const how = DELIVERY[item.delivery] ?? DELIVERY.plain
+      const lift = how.pitch.reduce((a, b) => a + b, 0) / how.pitch.length
+      const u = new SpeechSynthesisUtterance(item.text)
+      const v = pickVoice()
+      if (v) u.voice = v
+      u.rate = Math.min(2, Math.max(0.5, item.speed))
+      // The commentator and the phones are told apart by pitch here.
+      const own = item.who === 'caller' ? 0.95 : item.who === 'mate' ? 0.8 : 1.1
+      u.pitch = Math.min(2, Math.max(0.5, own * lift * item.bend))
+      u.volume = item.volume ?? 1
+      // Watchdog: some browsers drop `onend`, which would wedge the queue forever.
+      const wd = setTimeout(resolve, Math.min(12000, 700 + item.text.length * 75) + 1500)
+      u.onend = u.onerror = () => { clearTimeout(wd); resolve() }
+      window.speechSynthesis.speak(u)
+    }, item.delayBefore)
+  })
 }
 
 function _drainSpeech() {
   if (_speaking) return
-  if (!_isKokoroVoiceSelected() && !window.speechSynthesis) return
   const now = Date.now()
   // Skip droppable lines that have aged out — speaking them now would lag play.
   while (_speechQ.length && _speechQ[0].drop && now - _speechQ[0].t > _speechQ[0].ttl) {
@@ -1020,7 +1060,17 @@ function _drainSpeech() {
   }
   const item = _speechQ.shift()
   if (!item) return
-  _speakSegment(item)
+  const turn = _turn
+  _speaking = true
+  const neural = _isKokoroVoiceSelected() && !_kokoroError
+  // While this one is heard, get the next one ready.
+  if (neural && _speechQ[0]) _render(item).then(() => _speechQ[0] && _render(_speechQ[0])).catch(() => {})
+  const spoken = neural ? _speakNeural(item, turn) : _speakSystem(item, turn)
+  spoken.then(() => {
+    if (turn !== _turn) return
+    _speaking = false
+    _drainSpeech()
+  })
 }
 
 export const sound = {
@@ -1243,37 +1293,42 @@ export const sound = {
     })
   },
 
-  // Referee / MC voice. Routed through the managed queue so lines never overlap
-  // and stale commentary is dropped to stay in sync. `priority: true` marks a
-  // must-play line (walk-on intro, rules, game-shot) that is never dropped;
-  // `ttl` is how long a droppable line may wait before it's skipped.
+  // Everything spoken goes through here, one line at a time. `priority: true`
+  // marks a must-play line (walk-on intro, rules, game-shot) that is never
+  // dropped; `ttl` is how long a droppable line may wait before it's skipped.
+  // `who` and `delivery` are explained in voices.js. A new line with a `tag`
+  // takes the place of one with the same tag that is still waiting.
   //
   // `text` may be a plain string OR an SSML string wrapped in <speak>…</speak>.
-  // SSML <break> tags split the utterance into multiple chained queue items so
-  // that pauses play correctly without blocking the queue between them.
-  say(text, { rate = 0.98, pitch = 0.92, ttl = 3000, priority = false } = {}) {
+  // SSML <break> tags split the line into several queue items.
+  say(text, opts = {}) {
     if (!enabled || !text) return
-    if (!_isKokoroVoiceSelected() && !window.speechSynthesis) return
-    const segments = parseSSML(text)
-    const now = Date.now()
-    for (const seg of segments) {
-      _speechQ.push({
-        text: seg.text,
-        // SSML prosody values are multiplied on top of the caller's base rate/pitch
-        rate: rate * seg.rate,
-        pitch: pitch * seg.pitch,
-        volume: seg.volume,
-        delayBefore: seg.delayBefore,
-        t: now,
-        ttl,
-        drop: !priority,
-      })
-    }
+    if (opts.tag) this.unsay(opts.tag)
+    _speechQ.push(..._items(text, opts))
     _drainSpeech()
   },
 
-  // Pre-synthesise + cache lines without playing (warms the Kokoro cache).
-  primeSpeech(rawLines, opts) { return primeSpeech(rawLines, opts) },
+  // Take back lines that haven't been spoken yet.
+  unsay(tag) { _speechQ = _speechQ.filter((i) => i.tag !== tag) },
+
+  // The commentator's remark about a visit. Held back a moment so the score is
+  // called first, and only one a visit: the first asked for wins.
+  remark(text, opts = {}) {
+    if (!text) return
+    const turn = _turn
+    setTimeout(() => {
+      if (turn !== _turn || _speechQ.some((i) => i.tag === 'remark')) return
+      this.say(text, { who: 'mate', ttl: 4500, ...opts, tag: 'remark' })
+    }, 150)
+  },
+
+  // Get a line ready without speaking it: `soon` puts it ahead of the others.
+  prepare(text, { soon = false, ...opts } = {}) {
+    if (!enabled || !text) return
+    if (soon) _ahead.unshift(..._items(text, opts))
+    else _ahead.push(..._items(text, opts))
+    _prepareAhead()
+  },
 
   stop() {
     _clearSpeech()

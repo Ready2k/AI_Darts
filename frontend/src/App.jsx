@@ -13,7 +13,7 @@ import ReviewDialog from './components/ReviewDialog'
 import CinematicDemo from './cinematic/CinematicDemo'
 import CinematicGame from './cinematic/CinematicGame'
 import { unlockAudio, sound } from './cinematic/audio'
-import { visitTotalToSpeech } from './cinematic/scoreSpeech'
+import { GAME_SHOT, visitCall } from './cinematic/scoreSpeech'
 import { SCRIPTS } from './cinematic/scripts'
 import Play from './screens/Play'
 import Lobby from './screens/Lobby'
@@ -103,14 +103,14 @@ function App() {
         if (isX01) {
           // In X01 the visit total IS the score, so call it out.
           pendingAnnouncement.current = {
-            text: visitTotalToSpeech(visitTotal, { bust: isBust, legWon: isLegWon }),
+            ...visitCall(visitTotal, { bust: isBust, legWon: isLegWon }),
             visitTotal,
             legWon: isLegWon,
           }
         } else if (isLegWon || capturedGame.over) {
           // Other modes: the dart face-values aren't the score, so never read
           // the total out — only celebrate the game shot.
-          pendingAnnouncement.current = { text: 'Game shot!', visitTotal: 0, legWon: true }
+          pendingAnnouncement.current = { ...GAME_SHOT, visitTotal: 0, legWon: true }
         } else {
           pendingAnnouncement.current = null
         }
@@ -166,7 +166,7 @@ function App() {
         pendingAnnouncement.current = null
         if (ann.legWon) sound.cheer(true)
         else if (ann.visitTotal >= 100) sound.cheer(false)
-        sound.say(ann.text, { priority: ann.legWon })
+        sound.say(ann.text, { delivery: ann.delivery, priority: ann.legWon })
       }
     } else if (animState === ThrowState.CELEBRATING) {
       sound.cheer(true)

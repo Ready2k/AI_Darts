@@ -21,6 +21,7 @@ const CROSS_ORIGIN_ISOLATION = {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  worker: { format: 'es' },   // the voice worker loads its model code on demand
   optimizeDeps: {
     exclude: ['kokoro-js'],
   },

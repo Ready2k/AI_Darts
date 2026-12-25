@@ -127,6 +127,7 @@ check("missed dart added", ask("review", {"dart": "S20"}, sam).status_code == 20
 # ── jibes ──
 check("jibe sent, markup removed", ask("jibe", {"text": "<b>Nice & slow</b>\n"}, kim).status_code == 200
       and party.jibe["text"] == "bNice slow/b")
+check("a jibe is not a cheer", party.jibe["cheer"] is False)
 check("jibes need a rest", ask("jibe", {"text": "again"}, kim).status_code == 429)
 check("another phone may jibe", ask("jibe", {"text": "x" * 200}, alex).status_code == 200 and len(party.jibe["text"]) == 60)
 first = party.jibe["n"]
@@ -137,7 +138,9 @@ check("jibes off", ask("jibe", {"text": "hi"}, kim).status_code == 403)
 party.rules["jibes"] = "spoken"
 party.jibe["at"] -= party_module.JIBE_SHOWN + 1
 check("jibe goes away by itself", party.phone_state()["party"]["jibe"] is None)
-party.say(party.phones[2], "hi")
+party.phones[2].last_jibe = 0
+check("cheer sent", ask("jibe", {"text": "Come on!", "cheer": True}, kim).status_code == 200
+      and party.phone_state()["party"]["jibe"]["cheer"] is True)
 check("each jibe has a new number", party.jibe["n"] > first)
 
 # ── characters ──
