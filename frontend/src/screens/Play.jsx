@@ -195,7 +195,7 @@ export default function Play({ config, onStarted, onPhones }) {
             </Rule>
           )}
           <Rule label="Match">
-            <Segmented label="Match length" value={setup.legs} onChange={(v) => set({ legs: v })} options={LENGTHS} />
+            <Segmented label="Match length" value={setup.legs} onChange={(v) => set({ legs: v })} options={LENGTHS} className="[&>button]:px-1" />
           </Rule>
         </div>
 
