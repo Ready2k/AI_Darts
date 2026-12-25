@@ -257,7 +257,7 @@ function App() {
           </header>
           {config.offline && (
             <p role="alert" className="bg-treble text-white font-semibold px-4 sm:px-8 py-3 text-center">
-              The server isn’t running. Start it with ./start.sh and this page will reconnect.
+              The server isn’t running. Start it with ./start.sh (start.bat on Windows) and this page will reconnect.
             </p>
           )}
           <main className="flex-1 w-full max-w-[120rem] mx-auto px-4 sm:px-8 py-6 sm:py-8 short:py-4 flex flex-col">

@@ -22,7 +22,7 @@ import detect
 from autodarts_adapter import notation_to_hit
 import party as party_module
 import server
-from party import app, clean_persona, clean_text, parse_ifconfig, party
+from party import app, clean_persona, clean_text, parse_ifconfig, parse_windows_routes, party
 
 passed = failed = 0
 
@@ -305,6 +305,21 @@ utun4: flags=8051<UP,POINTOPOINT,RUNNING> mtu 1380
 \tinet 10.8.0.2 --> 10.8.0.2 netmask 0xffffffff
 """
 check("only the Wi-Fi address is offered", parse_ifconfig(MAC) == ["192.168.1.20"])
+
+WINDOWS = """===========================================================================
+Schnittstellenliste
+ 12...00 15 5d 00 01 02 ......Hyper-V Virtual Ethernet Adapter
+===========================================================================
+IPv4-Routentabelle
+Aktive Routen:
+     Netzwerkziel    Netzwerkmaske          Gateway    Schnittstelle Metrik
+          0.0.0.0          0.0.0.0      192.168.1.1     192.168.1.21     50
+          0.0.0.0          0.0.0.0      192.168.1.1     192.168.1.20     25
+          0.0.0.0          0.0.0.0   Auf Verbindung         10.8.0.2      5
+Ständige Routen:
+          0.0.0.0          0.0.0.0      192.168.1.1  Standard
+"""
+check("on Windows too, whatever its language", parse_windows_routes(WINDOWS) == ["192.168.1.20", "192.168.1.21"])
 
 # ── opening and closing, as the main screen does ──
 party.phones.clear()

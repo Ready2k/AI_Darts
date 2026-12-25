@@ -1060,6 +1060,7 @@ def draw_score_bar(width, gm, dart_state, confidence):
 
 _LOGGING_INSTALLED = False
 LOG_KEEP = 10  # session logs to retain (N-1 prior runs are pruned, + this run = N)
+LOG_PATH = Path("darts.log")  # this session's file, once logging is set up
 
 
 def _setup_logging():
@@ -1071,7 +1072,7 @@ def _setup_logging():
     things you actually want when troubleshooting a hang — land in the file
     instead of vanishing with the terminal. Idempotent: safe to call twice
     (e.g. uvicorn import + __main__)."""
-    global _LOGGING_INSTALLED
+    global _LOGGING_INSTALLED, LOG_PATH
     if _LOGGING_INSTALLED:
         return Path("darts.log")
     import sys as _sys
@@ -1123,7 +1124,8 @@ def _setup_logging():
             return getattr(self._s[0], name)
 
     # Line-buffered so the file stays current even if the process is killed.
-    f = open(session_path, "a", buffering=1)
+    f = open(session_path, "a", buffering=1, encoding="utf-8")
+    LOG_PATH = session_path
     f.write(f"\n{'='*60}\n{_t.strftime('%Y-%m-%d %H:%M:%S')} — session start\n")
 
     # Point the stable `darts.log` name at this session's file.
@@ -1133,7 +1135,7 @@ def _setup_logging():
             pointer.unlink()
         pointer.symlink_to(session_path)
     except OSError:
-        pass  # e.g. filesystem without symlink support — session file still written
+        pass  # e.g. Windows, or a filesystem without symlink support — session file still written
 
     _sys.stdout = _Tee(_sys.__stdout__, f)
     _sys.stderr = _Tee(_sys.__stderr__, f)

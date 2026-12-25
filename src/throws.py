@@ -20,10 +20,11 @@ Everything else can be worked out by playing the darts through the engine again.
 """
 
 import json
-import os
 import secrets
 import time
 from pathlib import Path
+
+from files import replace_text
 
 THROWS_DIR = Path("throws")
 
@@ -102,9 +103,7 @@ def save(game):
     path = THROWS_DIR / f"{_saved['id']}.json"
     try:
         THROWS_DIR.mkdir(exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(text)
-        os.replace(tmp, path)
+        replace_text(path, text)
         _saved["text"] = text
     except OSError as e:
         print(f"Could not save the darts: {e}")
