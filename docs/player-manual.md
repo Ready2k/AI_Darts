@@ -24,9 +24,10 @@ in the [README](../README.md#getting-started).
 8. [Your character](#your-character)
 9. [Cups](#cups)
 10. [Stats](#stats)
-11. [Settings](#settings)
-12. [If something goes wrong](#if-something-goes-wrong)
-13. [Darts words](#darts-words)
+11. [The coach](#the-coach)
+12. [Settings](#settings)
+13. [If something goes wrong](#if-something-goes-wrong)
+14. [Darts words](#darts-words)
 
 ## Your first game
 
@@ -298,7 +299,7 @@ From your phone you can:
 - **Cheer or jibe.** Tap a ready-made line or write your own. It pops up on the main
   screen and is read aloud.
 - **Fix a dart**, if you are playing or you are the host.
-- **See your stats** and **change your player** at the bottom of the screen.
+- **Practise with [the coach](#the-coach)**, **see your stats** and **change your player** at the bottom of the screen.
 - Start a **Rematch**, or pick another game, when it's over.
 
 ![A cheer from Alex on the main screen](manual/phone-message.webp)
@@ -369,10 +370,44 @@ losses count in all of them.
 
 A game shows up here once it's finished. Games you end early don't.
 
-**Stats for nerds**, at the top, looks at every dart you throw: a map of where they land,
-where on the board *you* should aim, your finishes and doubles, and your best and worst
-moments. The app works out what you were aiming at, so it needs a few games before it has
-much to say.
+**Stats for nerds**, at the top, is about where your darts really land.
+
+![Sam's treble 20s as a heatmap, landing low and left of the target](manual/stats-for-nerds.webp)
+
+- **Heatmap** and **Each dart** show your darts at a target, and which way they drift.
+- **Where to aim** colours every spot on the board by what you would score aiming there. It
+  needs 60 darts at trebles and doubles first.
+- Further down: your finishes and whether another route suits you better, your doubles, and
+  your best and worst throws.
+
+Nobody tells the app what you aimed at. It works that out from what you had left and where
+the dart went, so now and then it is wrong.
+
+## The coach
+
+Choose **Coach**, then pick who is practising. Everyone gets their own drills, built from
+their own darts.
+
+![The coach's advice for Sam, and four drills](manual/coach.webp)
+
+The first time, the coach only wants to see you throw. After that a session is four drills,
+about 20 minutes: a warm-up, your scoring, a double that costs you legs, and a finish you
+miss too often. Press **Start today's session**, or **Just this one** for a single drill.
+
+![A drill at double 16, with the target lit up and the coach's advice](manual/coach-drill.webp)
+
+Throw at what is lit up in yellow and take your darts out as usual. The coach talks to you
+after each turn. If a dart is wrong, use **Correct a dart**. To hand over to someone else,
+press **Switch player**; your darts so far are kept.
+
+The coach learns from every match and drill. What you beat twice makes room for the next
+weak spot, and what doesn't help is changed. Practice never counts as a match.
+
+**On your phone:** [join with your phone](#playing-with-phones), then choose **Coach** at the
+bottom. Your name is already known, so you go straight to your own session. The phone shows
+the target and what the coach says; the computer scores the darts and does the talking.
+
+![On the phone: picking a drill, the target, and how it went](manual/phone-coach.webp)
 
 ## Settings
 

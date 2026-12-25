@@ -60,3 +60,15 @@ export function heatPicture(darts, half) {
 export function aimPicture({ grid, low, high }) {
   return paint(grid.length, (i, j) => [(grid[j][i] - low) / (high - low || 1), grid[j][i] < 0 ? 0 : 0.92])
 }
+
+// The target in words, for reading from the oche.
+export function targetText({ kind, target }) {
+  if (!target) return 'Finished'
+  if (target.spot) return 'The yellow ring'
+  if (kind === 'round') return `Any ${target.label}`
+  return capital(longLabel(target.label))
+}
+
+// Minutes for the drills still to do.
+export const minutesLeft = (session) =>
+  session.drills.reduce((sum, d, i) => sum + (session.results[i] ? 0 : d.minutes), 0)

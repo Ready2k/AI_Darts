@@ -113,6 +113,17 @@ def new_game(**overrides):
     return GAME
 
 
+def start_practice(practice):
+    """Play a practice.PracticeGame. GAME_CONFIG is left alone: it is about the
+    last match."""
+    global GAME
+    with GAME_LOCK:
+        GAME = practice
+    STATUS["game_gen"] += 1
+    STATUS["paused"] = False
+    dbg.stop()
+
+
 def end_game():
     """Abandon the current game (no winner recorded)."""
     global GAME
