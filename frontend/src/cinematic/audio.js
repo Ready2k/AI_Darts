@@ -706,7 +706,10 @@ function _paSystem(c) {
   presence.type = 'peaking'; presence.frequency.value = 2800; presence.Q.value = 0.8; presence.gain.value = 4
   const even = c.createDynamicsCompressor()
   even.threshold.value = -22; even.ratio.value = 4; even.attack.value = 0.004; even.release.value = 0.18
-  input.connect(rumble).connect(presence).connect(even).connect(c.destination)
+  const out = c.createGain()
+  out.gain.value = 0.8   // room for a shout and its echo together
+  out.connect(c.destination)
+  input.connect(rumble).connect(presence).connect(even).connect(out)
 
   // A hall made of fading noise, duller the longer it rings.
   const secs = 1.8, buf = c.createBuffer(2, c.sampleRate * secs, c.sampleRate)
@@ -724,7 +727,7 @@ function _paSystem(c) {
   hall.buffer = buf
   const early = c.createDelay(0.2)
   early.delayTime.value = 0.045
-  early.connect(hall).connect(c.destination)
+  early.connect(hall).connect(out)
   _pa = { input, hallIn: early }
   return _pa
 }

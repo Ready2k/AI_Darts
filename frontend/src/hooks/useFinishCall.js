@@ -24,15 +24,16 @@ export function useFinishCall(game, ready = true) {
     const calling = ready && callsFinish(game) && !game.review
     const starting = !game?.turn?.length
     const route = calling ? routeCall(game.checkout).text : null
-    const key = calling && `${game.current}:${starting ? `visit ${game.dart_seq}` : route}`
+    const player = game?.players?.[game.current]
+    const need = game?.mode === 'Gotcha' ? game.target_score - player?.score : player?.score
+    // Correcting an earlier dart can change the score without a new dart.
+    const key = calling && `${game.current}:${starting ? `visit ${game.dart_seq} from ${need}` : route}`
     if (key && key === said.current) return
     said.current = key
     clearTimeout(timer.current)
     sound.unsay('finish')
     if (!calling) return
 
-    const player = game.players[game.current]
-    const need = game.mode === 'Gotcha' ? game.target_score - player.score : player.score
     const line = starting
       ? `<speak>${player.name}. <break time="50ms"/> ${requireCall(need).text} <break time="120ms"/> ${route}</speak>`
       : route
