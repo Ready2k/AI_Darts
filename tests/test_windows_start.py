@@ -76,7 +76,7 @@ board = subprocess.Popen([str(PYTHON), str(ROOT / "src" / "mock_autodarts.py"), 
 game = lambda: json.loads(ask(f"{API}/game")[1])
 ask(f"{API}/game/new", {"players": ["Zoë", "Sam"], "mode": "X01", "start_score": 501})
 check("Autodarts connects", wait(lambda: (game().get("autodarts") or {}).get("connected"), 30))
-check("and its darts score", wait(lambda: any(p["remaining"] < 501 for p in game()["players"]), 30))
+check("and its darts score", wait(lambda: any(p["score"] < 501 for p in game()["players"]), 30))
 board.kill()
 check("the darts are saved", wait(lambda: list((ROOT / "throws").glob("*.json")), 5))
 
