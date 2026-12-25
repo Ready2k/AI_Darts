@@ -2,7 +2,7 @@
 
 A guide for players. You throw at a real dartboard; the computer watches, keeps the
 score and puts on the show. Setting up the cameras and starting the program is covered
-in the [README](../README.md#getting-started).
+in the [getting started guide](getting-started.md).
 
 > **Quick start**
 >

@@ -17,7 +17,7 @@ All application Python lives in **`src/`** (a flat module set — `import detect
 | `src/` | Application code: `server.py`, `party.py`, `request_guard.py`, `detect.py`, `game.py`, `games.py`, `dartboard.py`, `align.py`, `menu.py`, `gui.py`, etc. |
 | `tests/` | Test suite. Each test prepends `../src` to `sys.path`; run from root as `python3 tests/test_x.py`. |
 | `scripts/` | Standalone utilities not imported by the app: `check_cameras.sh`, `reactivate_cameras.sh`, `generate_checkerboard.py`, `fix_rotation.py`, `make_caller_pack.py`. |
-| `docs/` | `player-manual.md` (for players, not developers) with its screenshots in `manual/`, and printable checkerboard PDFs. |
+| `docs/` | `getting-started.md` (hardware to buy, install, first run), `player-manual.md` (for players, not developers) with its screenshots in `manual/`, and printable checkerboard PDFs. |
 | `frontend/` | React 19 + Vite web UI. |
 | repo root | `start.sh` / `stop.sh` entry points, `README`/`LICENSE`/`CLAUDE.md`, and runtime state/config JSON. |
 
@@ -56,12 +56,13 @@ python3 tests/test_autodarts_adapter.py  # Autodarts adapter notation + event pa
 python3 tests/test_capture_background.py # background averages distinct frames; stop/stall handling
 python3 tests/test_server_security.py    # origin/host checks, shutdown, input validation (needs `httpx`)
 python3 tests/test_party.py              # phone multiplayer: joining, permissions, each phone route (needs `httpx`)
+bash tests/test_check_cameras.sh         # start-up camera check, with made-up camera lists
 node tests/test_caller.mjs                # what the caller says; recordings match the wording
 python3 tests/test_replay_state.py       # state-machine replay harness (needs debug_recordings/)
 python3 tests/test_board_clear.py        # board-clear detection logic (needs debug_recordings/)
 ```
 
-Dependencies: `opencv-python`, `numpy`, `fastapi`, `uvicorn`, `websockets` (needed both for the game-state WebSocket and the Autodarts adapter). Backend score announcements use `say` (macOS) or `espeak-ng`/`espeak` (Linux) if present (`platform_speech.py`). The two replay tests fail with `FileNotFoundError` unless their recordings are in `debug_recordings/`, which is not in git.
+Dependencies (`requirements.txt`): `opencv-python`, `numpy`, `fastapi`, `uvicorn`, `websockets` (needed both for the game-state WebSocket and the Autodarts adapter). Backend score announcements use `say` (macOS) or `espeak-ng`/`espeak` (Linux) if present (`platform_speech.py`). The two replay tests fail with `FileNotFoundError` unless their recordings are in `debug_recordings/`, which is not in git.
 
 ## Architecture
 
@@ -214,13 +215,17 @@ Everything is free and stays on this computer: no text goes to a voice service. 
 
 `DIFF_THRESH`, `MIN_DART_AREA`, `MAX_DART_AREA`, `CAM_MIN_ASPECT`, `MIN_CAMS_TO_TRIGGER`, `CANONICAL_CLUSTER` (loose association radius), `CLUSTER_TIGHT` (confirmed clusters must agree within this — raise if real darts are dropped as "loose", lower if phantoms slip through), `CANONICAL_JUMP`, `CANONICAL_MATCH` — and the multi-dart tracker constants `CONFIRM_FRAMES` (frames a new dart must persist before scoring, ~0.25s), `CONFIRM_CONSENSUS_FRAMES` (of those, how many need ≥`MIN_CAMS_TO_TRIGGER` cameras), `PENDING_GRACE_FRAMES`, `FG_SETTLE_DELTA` + `FG_STABLE_FRAMES` (scene-settle anti-phantom gate), `MAX_SCORE_CONTOURS` (contamination gate — max blobs any camera may show while a score is committed; raise if real grouped darts are being held back, lower if arm-motion phantoms still slip through), `EMPTY_FG` + `COLLECT_SPIKE_FACTOR` + `COLLECT_DROP_FRACTION` (board-clear). Lower `CONFIRM_FRAMES` for faster scoring at the cost of more flicker sensitivity; raise `FG_STABLE_FRAMES` / lower `FG_SETTLE_DELTA` if motion phantoms still slip through. (`CLEAR_FRACTION`, `STABLE_SECS`, `CANDIDATE_GRACE`, `STABLE_FRAMES`, `CONSENSUS_FRAMES_TO_SCORE`, `POST_SCORE_SETTLE_SECS`, `FG_SETTLE_ALPHA` are legacy/unused after the multi-dart rewrite.)
 
+## Getting started guide (`docs/getting-started.md`)
+
+For people who buy the hardware and install the app for the first time. Update it when the install, `start.sh` or the camera screens change. James's rig, which it describes: three GXIVISION OV9732 100° cameras, bought-in printed holders, and a Target Corona Vision light ring. James plays with Autodarts and says our own camera calibration is nowhere near as good, so the guide and README recommend Autodarts and call our engine experimental. The cameras sit at 2, 6 and 10 o'clock (worked out from `alignment.json`). A fresh clone starts with `server_config.json` set to Autodarts and with James's `alignment.json`, so someone using our own cameras must line them up first. The camera indices are fixed at 0, 1, 2 in several modules, so a built-in webcam that takes one of them can't be skipped yet. `check_cameras.sh` looks for the name James's cameras report ("Autodarts DIY Cam") and otherwise counts external cameras; outside macOS it doesn't check. `tests/test_check_cameras.sh` covers it.
+
 ## Player manual (`docs/player-manual.md`)
 
 Update it when a screen, a button's name or a game's rules change. The README shows some of the same pictures. To retake screenshots without touching the real state files, run the backend from an empty folder (`cd /tmp/run && python3 <repo>/src/server.py`; state files follow the working directory), with a made-up `match_history.json`, `server_config.json` set to `autodarts`, and any WebSocket server that stays silent on :3180, so the board reads "Board ready". Set `DARTS_PHONE_HOST=192.168.1.20` so the QR code holds no real address, throw darts through `/api/debug/simulate_hit` (those count as placed by hand, so for the coach or the detailed stats send real board messages instead, built with `mock_autodarts.state()`), and use invented player names: the repository is public. In Playwright, click "Let's play" with `page.mouse`; a locator click can scroll the broadcast stage out of place.
 
 ## Raspberry Pi 3B port: not planned
 
-James decided on 2026-12-25 not to do this. Notes on what it would have needed, never started or tested on a Pi: hardcoded localhost URLs (`frontend/src/config/api.js`) and local-only server binding (which `request_guard.py` now also enforces); Linux camera numbering and MJPEG capture format; the Mac-only `scripts/check_cameras.sh`; a `requirements.txt`; building the frontend off the Pi; and scoring gates that count loop iterations rather than time (the loop polls the latest frame about every 30 ms, so a slow camera's frame can be counted more than once).
+James decided on 2026-12-25 not to do this. Notes on what it would have needed, never started or tested on a Pi: hardcoded localhost URLs (`frontend/src/config/api.js`) and local-only server binding (which `request_guard.py` now also enforces); Linux camera numbering and MJPEG capture format; the Mac-only `scripts/check_cameras.sh`; building the frontend off the Pi; and scoring gates that count loop iterations rather than time (the loop polls the latest frame about every 30 ms, so a slow camera's frame can be counted more than once).
 
 ## Darts Vision Debugging
 
