@@ -15,7 +15,7 @@ All application Python lives in **`src/`** (a flat module set — `import detect
 | `src/` | Application code: `server.py`, `party.py`, `request_guard.py`, `detect.py`, `game.py`, `games.py`, `dartboard.py`, `align.py`, `menu.py`, `gui.py`, etc. |
 | `tests/` | Test suite. Each test prepends `../src` to `sys.path`; run from root as `python3 tests/test_x.py`. |
 | `scripts/` | Standalone utilities not imported by the app: `check_cameras.sh`, `reactivate_cameras.sh`, `generate_checkerboard.py`, `fix_rotation.py`, `make_caller_pack.py`. |
-| `docs/` | Printable assets (checkerboard PDFs). |
+| `docs/` | `player-manual.md` (for players, not developers) with its screenshots in `manual/`, and printable checkerboard PDFs. |
 | `frontend/` | React 19 + Vite web UI. |
 | repo root | `start.sh` / `stop.sh` entry points, `README`/`LICENSE`/`CLAUDE.md`, and runtime state/config JSON. |
 
@@ -205,6 +205,12 @@ Everything is free and stays on this computer: no text goes to a voice service. 
 ### Detection tuning constants (top of `detect.py`)
 
 `DIFF_THRESH`, `MIN_DART_AREA`, `MAX_DART_AREA`, `CAM_MIN_ASPECT`, `MIN_CAMS_TO_TRIGGER`, `CANONICAL_CLUSTER` (loose association radius), `CLUSTER_TIGHT` (confirmed clusters must agree within this — raise if real darts are dropped as "loose", lower if phantoms slip through), `CANONICAL_JUMP`, `CANONICAL_MATCH` — and the multi-dart tracker constants `CONFIRM_FRAMES` (frames a new dart must persist before scoring, ~0.25s), `CONFIRM_CONSENSUS_FRAMES` (of those, how many need ≥`MIN_CAMS_TO_TRIGGER` cameras), `PENDING_GRACE_FRAMES`, `FG_SETTLE_DELTA` + `FG_STABLE_FRAMES` (scene-settle anti-phantom gate), `MAX_SCORE_CONTOURS` (contamination gate — max blobs any camera may show while a score is committed; raise if real grouped darts are being held back, lower if arm-motion phantoms still slip through), `EMPTY_FG` + `COLLECT_SPIKE_FACTOR` + `COLLECT_DROP_FRACTION` (board-clear). Lower `CONFIRM_FRAMES` for faster scoring at the cost of more flicker sensitivity; raise `FG_STABLE_FRAMES` / lower `FG_SETTLE_DELTA` if motion phantoms still slip through. (`CLEAR_FRACTION`, `STABLE_SECS`, `CANDIDATE_GRACE`, `STABLE_FRAMES`, `CONSENSUS_FRAMES_TO_SCORE`, `POST_SCORE_SETTLE_SECS`, `FG_SETTLE_ALPHA` are legacy/unused after the multi-dart rewrite.)
+
+## Player manual (`docs/player-manual.md`)
+
+Update it when a screen, a button's name or a game's rules change. The README shows some of the same pictures. To retake screenshots without touching the real state files, run the backend from an empty folder (`cd /tmp/run && python3 <repo>/src/server.py`; state files follow the working directory), with a made-up `match_history.json`, `server_config.json` set to `autodarts`, and any WebSocket server that stays silent on :3180, so the board reads "Board ready". Set `DARTS_PHONE_HOST=192.168.1.20` so the QR code holds no real address, throw darts through `/api/debug/simulate_hit`, and use invented player names: the repository is public. In Playwright, click "Let's play" with `page.mouse`; a locator click can scroll the broadcast stage out of place.
+
+"Best of" only works in X01: every other mode ends at its first win (`BaseGame` never counts legs), although the setup screen offers it for all.
 
 ## Raspberry Pi 3B port: not planned
 

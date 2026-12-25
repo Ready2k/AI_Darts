@@ -4,6 +4,16 @@ A pro-grade vision system for automatically scoring darts.
 
 DARTS.AI uses a **3-camera computer-vision pipeline** to detect exactly where each dart lands on a real dartboard, drives a full multi-mode game engine, and presents it through a **cinematic, broadcast-style React UI** — complete with AI opponents, walk-on cards, live stats, and audio commentary. Detection can run on our own CV engine or be sourced from an Autodarts board.
 
+**New here? Read the [player manual](docs/player-manual.md)**: your first game, the rules of every game, phones, characters and cups, with pictures.
+
+![A match in the broadcast view](docs/manual/broadcast.webp)
+
+| Pick a game | Scoreboard |
+|---|---|
+| ![The Play screen](docs/manual/play.webp) | ![The scoreboard](docs/manual/scoreboard.webp) |
+| **Play with phones** | **Build your player** |
+| ![The phone lobby](docs/manual/phone-lobby.webp) | ![The character creator](docs/manual/character-creator.webp) |
+
 ---
 
 ## Features
@@ -167,7 +177,7 @@ darts/
 ├── src/                # Application code (FastAPI backend, CV pipeline, game engine)
 ├── tests/              # Test suite (run from the repo root)
 ├── scripts/            # Standalone utilities (camera checks, checkerboard generator)
-├── docs/               # Printable assets (checkerboard PDFs)
+├── docs/               # Player manual and its screenshots, printable checkerboard PDFs
 ├── frontend/           # React 19 + Vite + Tailwind web UI
 ├── start.sh / stop.sh  # Launchers
 └── *.json              # Runtime state (alignment, history, config)

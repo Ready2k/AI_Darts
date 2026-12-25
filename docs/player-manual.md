@@ -1,0 +1,356 @@
+# How to play Darts.AI
+
+A guide for players. You throw at a real dartboard; the computer watches, keeps the
+score and puts on the show. Setting up the cameras and starting the program is covered
+in the [README](../README.md#getting-started).
+
+**Contents**
+
+1. [Your first game](#your-first-game)
+2. [During a match](#during-a-match)
+3. [When a dart is wrong](#when-a-dart-is-wrong)
+4. [The broadcast view](#the-broadcast-view)
+5. [The games](#the-games)
+6. [Playing the computer](#playing-the-computer)
+7. [Playing with phones](#playing-with-phones)
+8. [Your character](#your-character)
+9. [Cups](#cups)
+10. [Stats](#stats)
+11. [Settings](#settings)
+12. [If something goes wrong](#if-something-goes-wrong)
+13. [Darts words](#darts-words)
+
+## Your first game
+
+Open `http://localhost:5173` on the computer. It starts on **Play**.
+
+![The Play screen: games on the left, players and rules on the right](manual/play.webp)
+
+1. **Pick a game** on the left. New to darts? Try **Count Up** (every dart scores, the
+   highest total wins) or **301**.
+2. **Type each player's name** on the right. Use the same name every time, because your
+   stats are kept under it. Up to six can play.
+3. For each player, choose **Human** or a computer level. Click the face to
+   [pick a character](#your-character).
+4. **Check the rules** below the players. They change with the game.
+5. Press **Start**.
+
+The app remembers your last game, so next time you may only need to press **Start**.
+
+| Rule | What it does |
+|---|---|
+| **Start on** (301, 501, 701) | *Any*: score from your first dart. *Double*: nothing counts until you hit a double. *Master*: a double or a treble gets you going. |
+| **Finish on** (301, 501, 701) | *Double*: your last dart must be a double or the bullseye. *Any*: any dart that lands you on exactly zero. |
+| **Best of** (301, 501, 701) | How many legs, at most. Best of 3 means first to win 2. The other games are always a single game, whatever you choose here. |
+| **Rounds** (Shanghai, Count Up) | How long the game lasts. |
+| **Lives**, **Arm with** (Killer) | See [Killer](#killer). |
+| **Race to** (Gotcha) | The score to land on exactly. |
+
+## During a match
+
+A turn is three darts. Throw them, then take them out of the board. That is how the
+computer knows the next player is ready.
+
+![The scoreboard, with Sam on 96 and the way to finish shown at the bottom](manual/scoreboard.webp)
+
+- The **cream panel** is whoever is throwing now.
+- The three boxes show the darts of this turn, or of the last one. A red box with a
+  **?** means not every camera saw that dart, so check it.
+- The line at the bottom says what to do next. When you can win this turn, it shows how:
+  `T20 D18` means treble 20, then double 18.
+- The small circles by a name are legs won.
+- The numbers worth aiming at light up on the board in games that have targets.
+
+The buttons along the top:
+
+| Button | What it does |
+|---|---|
+| **←** | Leaves the screen. The game keeps going; **Back to match** returns to it. |
+| **Undo dart** | Takes back the last dart. |
+| **Correct a dart** | Fixes a dart that was read wrongly. See below. |
+| **Pause** | Holds the game. The computer waits, and Autodarts throws don't count until you press **Resume**. |
+| **Broadcast view** | Switches to the big show, and **Scoreboard view** switches back. |
+| **End game** | Stops the game. Nothing is saved. |
+
+**No cameras?** You can still play. Throw as normal, then click the board on the screen
+where each dart landed.
+
+When someone wins, the result screen offers a **Rematch**, a different game or your stats.
+If the winning dart was a misread, press **Wrong dart? Undo it**.
+
+![The result screen](manual/winner.webp)
+
+## When a dart is wrong
+
+Cameras sometimes misread a dart. You can fix any dart from the last two turns thrown by
+people, even after play has moved on.
+
+![Correcting a dart: the wrong one is picked at the bottom, and the board waits for a click](manual/correct-a-dart.webp)
+
+1. Press **Correct a dart**.
+2. Pick the wrong dart at the bottom of the screen.
+3. Click the board where it really landed. If there was no dart, press **There was no
+   dart**.
+
+The scores after it are worked out again for you.
+
+## The broadcast view
+
+The same game, shown like darts on television: walk-ons, a crowd, a caller and slow-motion
+replays. It works with every game. Turn it on with **Broadcast view** in a match, or make
+it the usual view in [Settings](#settings).
+
+Every player gets a walk-on. With two players, you then see who has won more of your past
+meetings, and the rules of the game follow. Press **Let's play** when you're ready, or
+**Skip to rules** if you're in a hurry.
+
+| Walk-on | Past meetings | Rules |
+|---|---|---|
+| ![Sam's walk-on card](manual/walk-on.webp) | ![The head-to-head card: 12 previous meetings](manual/head-to-head.webp) | ![The rules card for 301](manual/rules-card.webp) |
+
+![The broadcast view of a match, with both characters beside the board](manual/broadcast.webp)
+
+- The **caller** reads out scores, and tells you how to finish: "Sam. You require
+  ninety-six. Triple twenty, double eighteen."
+- A second voice backs the players, and has something kind to say after a bad turn.
+- **Characters react.** They puff up after a 180, wince when you go bust and sulk over a
+  missed double.
+- The buttons at the top right pause, fill the whole screen and turn the sound off.
+
+![A 180 in the broadcast view](manual/180.webp)
+
+To see it without throwing a dart, go to **Settings** and press **Watch the demo**.
+
+## The games
+
+In every game a turn is three darts. A **double** is the thin outer ring, a **treble** is
+the thin inner ring, and the **bull** is the middle.
+
+### 301, 501 and 701
+
+Start on that number and count **down** to exactly zero. Whatever you hit comes off your
+score. By default your last dart must be a double, or the bullseye, which counts as
+double 25.
+
+Go below zero, or leave 1 when you need a double, and you are **bust**: your turn ends and
+your score goes back to where that turn started.
+
+### Cricket
+
+Only 20, 19, 18, 17, 16, 15 and the bull matter. Hit a number three times to **close** it.
+A double counts as two hits and a treble as three.
+
+Once you have closed a number, every extra hit scores its value, as long as someone else
+hasn't closed it yet. Close everything and be ahead (or level) on points to win.
+
+![Cricket, with the table of closed numbers under the board](manual/cricket.webp)
+
+In the table, `/` is one hit, `X` is two, and a circled X is closed. Greyed-out numbers
+are closed by everyone and score nothing.
+
+### Killer
+
+For two or more, and best with at least three. In the broadcast view you spin a wheel for
+your number; on the scoreboard, numbers are handed out from 20 down.
+
+![Spinning the wheel for a number in Killer](manual/killer-spin.webp)
+
+1. **Arm yourself.** Hit your own number three times (a double counts as two, a treble as
+   three). With *Arm with: Your double*, you need the double of your number instead.
+2. **Take lives.** Now you are a killer. Hit someone else's number to take their lives:
+   one for a single, two for a double, three for a treble.
+3. **Mind your own number.** Once you are armed, hitting it costs *you* lives.
+
+Lose them all and you are out. The last one standing wins.
+
+![Killer: everyone's number, lives and whether they are armed](manual/killer.webp)
+
+### Shanghai
+
+In round 1 only the number 1 scores, in round 2 only the 2, and so on. Singles, doubles and
+trebles count. The highest total after the last round wins, but hit the single, double
+**and** treble in one turn and you win on the spot.
+
+### Around the Clock
+
+Hit 1, then 2, then 3, all the way to 20, and finish on the bull. Any part of the number
+counts. First one home wins.
+
+### Count Up
+
+Every dart scores what it hits. The highest total after the last round wins. A good
+first game.
+
+### Halve It
+
+Each round has a target: 20, 16, any double, 17, 18, any treble, 19, then the bull. Darts
+that hit it score. Miss with all three and your score is **halved**. The highest total at
+the end wins.
+
+![Halve It with three players](manual/halve-it.webp)
+
+### Gotcha
+
+Count **up** to exactly the target. Go past it and that turn is wiped. Land exactly on
+someone else's score and they go back to zero.
+
+### Baseball
+
+Nine innings. In inning 1 aim at the 1, in inning 2 at the 2, and so on. A single is one
+run, a double two and a treble three. Most runs wins, and a tie goes to extra innings.
+
+### Bob's 27
+
+Practice for doubles, alone or against others. You start with 27 points and go through
+double 1, double 2, up to double 20, then the bullseye. Each hit adds what the double is
+worth. Miss with all three and you lose that much. Drop below 1 and you are out.
+
+### Scram
+
+For exactly two. One player **blocks**: each number they hit, from 20 to 15 and the bull,
+is dead. The other **scores** on whatever is still open. When everything is dead you swap
+jobs. The higher score wins.
+
+## Playing the computer
+
+Set any player to **AI, Beginner**, **Semi Pro** or **Pro**, in any game. The computer
+waits until your darts are out of the board, then throws.
+
+| Level | What to expect |
+|---|---|
+| **Beginner** | Often misses into the numbers next door |
+| **Semi Pro** | Finds the right number most of the time, with the odd treble |
+| **Pro** | Hits trebles regularly, but not always |
+
+Give a player the character **The Machine** for a rival with a memory. For every two games
+it wins it moves up a level, until it plays like a Pro, and it likes to talk.
+
+## Playing with phones
+
+Everyone can join from their own phone. There is nothing to install.
+
+![The phone lobby on the main screen, with the code to scan and the players who joined](manual/phone-lobby.webp)
+
+1. On the computer, choose **Play**, then **Play with phones**.
+2. Join the same Wi-Fi with your phone and point its camera at the code.
+3. Type your name and press **Join**. The first phone to join is the **host**.
+4. On any phone, pick who is playing and the game, then press **Start**. With nobody to
+   play against, you get the computer.
+
+![On the phone: joining, picking a game, and your score during a match](manual/phone-play.webp)
+
+During a match your phone shows your score and how to finish. The full show stays on the
+main screen. From your phone you can:
+
+- **Cheer or jibe.** Tap a ready-made line or write your own. It pops up on the main
+  screen and is read aloud.
+- **Fix a dart**, if you are playing or you are the host.
+- **See your stats** and **change your player** at the bottom of the screen.
+- Start a **Rematch**, or pick another game, when it's over.
+
+![A cheer from Alex on the main screen](manual/phone-message.webp)
+
+![On the phone: fixing a dart, changing your player, and your stats](manual/phone-more.webp)
+
+In the lobby on the main screen you can let only the host start games, and choose whether
+messages are read aloud, only shown, or off. During a match, **Mute messages** stops them.
+
+Come back another day with the same name, and your character and stats are waiting. Up to
+twelve phones can join, and up to six people can play at once. Press **Close to phones**
+when you're done.
+
+## Your character
+
+Click a player's face on the **Play** screen to choose a character.
+
+![Choosing a character](manual/characters.webp)
+
+**New character** lets you build your own; **Copy** starts from the one you picked. Choose
+the head, hair, hat, clothes, hands and what you're holding, and design your own darts:
+they are the ones you'll see in the board. Under **Walk-on** you set your nickname, your
+music and the line that is shouted when you walk on. **Surprise me** does it all for you.
+
+![The character creator](manual/character-creator.webp)
+
+Three pieces are locked until somebody earns them:
+
+| Gear | How to earn it |
+|---|---|
+| The crown | Win a cup |
+| The flames shirt | Hit a 180 |
+| Gold barrels | Finish on 100 or more in 301, 501 or 701 |
+
+There are also three drawing styles, for everyone at once: comic ink, clean cut and arcade.
+
+![The same character in comic ink, clean cut and arcade](manual/drawing-styles.webp)
+
+## Cups
+
+A knockout for two to eight players. Choose **Cups**, pick a game, fill in the names and
+press **Start the cup**. Players can be people or the computer.
+
+![Setting up a cup with two teams](manual/cup-setup.webp)
+
+**Team kits** dress everyone in team colours for the cup. They keep their own head, hat and
+darts.
+
+Each match is one leg, and 301, 501 and 701 finish on a double. Press **Play this match** for
+the next one, and **Back to the cup** when it's over. If the numbers don't work out, some
+players get a **bye**: they go through to the next round without playing. Win the cup and you
+earn the crown.
+
+![The cup bracket after the first semi-final](manual/cup-bracket.webp)
+
+## Stats
+
+Choose **Stats**, then a player at the top right.
+
+![Sam's average over time, the leaderboard and recent matches](manual/stats.webp)
+
+The number to watch is your **average**: how much you score with three darts, on average. It
+only counts 301, 501 and 701, because points mean something else in the other games. Wins and
+losses count in all of them.
+
+A game shows up here once it's finished. Games you end early don't.
+
+## Settings
+
+![The Settings screen](manual/settings.webp)
+
+| Setting | What it does |
+|---|---|
+| **Match screen** | Which view a match opens in |
+| **Drawing style** | How characters are drawn |
+| **Caller voice** | Who calls the scores. **Test voice** lets you listen first. |
+| **Commentary** | The second voice in the broadcast view, on or off |
+| **Read out the finish** | Whether the caller tells you how to finish |
+| **Broadcast demo** | Plays a made-up final from start to finish |
+
+The rest is for whoever looks after the board: which cameras to use, lining them up, and
+stopping the program at the end of the night (**Stop the server**).
+
+## If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| A dart scored the wrong number | **Correct a dart**, then click where it landed |
+| A dart was counted that isn't there | **Correct a dart**, then **There was no dart** |
+| A dart wasn't counted, or bounced out | With Autodarts, take your darts out and the turn ends. With our own cameras the turn waits for three darts: open **Settings**, press **Ask about a missed dart**, then click where it landed or choose **No, it bounced out**. |
+| "Take out your darts" won't go away | Check the board is empty. If it turns red and says "Stuck?", reset the board in Autodarts. |
+| Many darts are wrong | A camera has probably moved. Line it up again in **Settings**, or in Autodarts if that watches your board. |
+| No sound | Look for the speaker button in the broadcast view, and check the computer's volume |
+| "The server isn’t running" | Start the program again with `./start.sh` |
+| A phone can't open the page | Check it is on the same Wi-Fi, not on mobile data or a guest network. The [README](../README.md#play-with-phones) has more. |
+
+## Darts words
+
+| Word | Meaning |
+|---|---|
+| **Visit** | One turn of three darts |
+| **Leg** | One game of 301, 501 or 701. Win enough legs to win the match. |
+| **T20, D18** | Treble 20, double 18 |
+| **Bull** | On its own in a list of darts, the red centre: 50 points |
+| **25** | The green ring around it |
+| **Finish** or **checkout** | The darts that take you to exactly zero |
+| **Bust** | Scoring too many, so the turn doesn't count |
+| **180** | Three treble 20s: the best turn there is |
