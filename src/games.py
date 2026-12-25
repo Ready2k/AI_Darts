@@ -16,6 +16,7 @@ all the turn / visit / undo / review / serialisation plumbing is shared in
 """
 
 import copy
+import random
 
 import checkout
 from corrections import Corrections
@@ -225,8 +226,8 @@ class BaseGame(Corrections):
         """Per-visit reset hook (e.g. Shanghai's instant-win multiplier set)."""
 
     def _visit_should_end(self, player):
-        """Subclass hook: end the visit early (before 3 darts), e.g. Killer when
-        the thrower has just eliminated themselves."""
+        """Subclass hook: end the visit early (before 3 darts), e.g. when the
+        thrower is out of the game."""
         return False
 
     # ── visit review (missing-dart prompt) ──────────────────────────────────
@@ -609,7 +610,8 @@ class KillerGame(BaseGame):
           double 2, treble 3; they don't need to be consecutive).
     • As a killer, hitting an opponent's number removes lives equal to the
       multiplier (single 1, double 2, treble 3).
-    • Careful — once armed, hitting your OWN number costs YOU that many lives.
+    • Once armed, hitting your OWN number heals you by the multiplier, up to the
+      lives you started with.
     • Drop to 0 lives and you're eliminated. Last player alive wins.
     """
 
@@ -626,8 +628,8 @@ class KillerGame(BaseGame):
         for i, p in enumerate(self.players):
             # Numbers drawn on the wheel last the whole match.
             num = p.state.get("number") or self.NUMBER_POOL[i % len(self.NUMBER_POOL)]
-            p.state = {"number": num, "lives": self.lives0, "killer": False,
-                       "out": False, "arm": 0}
+            p.state = {"number": num, "spun": p.state.get("spun", False),
+                       "lives": self.lives0, "killer": False, "out": False, "arm": 0}
             p.score = self.lives0
 
     def _seg_mult(self, hit):
@@ -688,14 +690,12 @@ class KillerGame(BaseGame):
 
         # Phase 2 — armed killer.
         if seg == own:
-            # Self-harm: hitting your own number now costs you lives.
-            p.state["lives"] = max(0, p.state["lives"] - mult)
+            healed = min(mult, self.lives0 - p.state["lives"])
+            if not healed:
+                return 0, f"{p.name} hit their own {own} — already on full lives"
+            p.state["lives"] += healed
             p.score = p.state["lives"]
-            if p.state["lives"] == 0:
-                self._eliminate(p)
-                self._check_win()
-                return 0, f"{p.name} hit their OWN {own} and is OUT!"
-            return 0, f"{p.name} hit their own {own} — lost {mult} (now {p.state['lives']})"
+            return 0, f"{p.name} heals {healed} (now {p.state['lives']})"
 
         victim = self._owner_of(seg)
         if victim is None:
@@ -709,8 +709,34 @@ class KillerGame(BaseGame):
             return 0, f"{p.name} KNOCKS OUT {victim.name} ({victim.state['number']})!"
         return 0, f"{p.name} takes {mult} off {victim.name} (now {victim.state['lives']})"
 
+    def spin_number(self, name):
+        """Draw this player's number on the wheel, once each and only before the
+        first dart. Returns whether it did. Nobody ever shares a number: if it was
+        dealt to someone who hasn't spun yet, they swap."""
+        p = next((q for q in self.players if q.name == name), None)
+        if p is None or p.state["spun"] or self.dart_seq:
+            return False
+        drawn = {q.state["number"] for q in self.players if q.state["spun"]}
+        number = random.choice([n for n in self.NUMBER_POOL if n not in drawn])
+        for q in self.players:
+            if q.state["number"] == number:
+                q.state["number"] = p.state["number"]
+        p.state.update(number=number, spun=True)
+        return True
+
+    def spin_again(self):
+        """Let everyone draw a new number, if nobody has thrown yet."""
+        if self.dart_seq:
+            return False
+        for p in self.players:
+            p.state["spun"] = False
+        return True
+
+    def all_spun(self):
+        return all(p.state["spun"] for p in self.players)
+
     def assign_numbers(self, numbers):
-        """Set players' numbers (from the spin-the-wheel pre-game). `numbers` is a
+        """Set players' numbers, to play a saved match again. `numbers` is a
         list aligned to players, or a {name: number} dict. Only valid before play
         (resets arm/killer just in case). Returns True on success."""
         if isinstance(numbers, dict):
@@ -723,10 +749,6 @@ class KillerGame(BaseGame):
             p.state["arm"] = 0
             p.state["killer"] = False
         return True
-
-    def _visit_should_end(self, p):
-        # If the thrower eliminated themselves, end their visit immediately.
-        return p.state["out"]
 
     def _advance_player(self):
         self._close_visit()

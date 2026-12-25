@@ -81,6 +81,7 @@ def new_game(**overrides):
             )
     STATUS["game_gen"] += 1
     STATUS["paused"] = False   # a pause belongs to the game it was pressed in
+    STATUS["ai_waits_until"] = 0
     # Start a fresh debug recording for the new match (or stop any running one).
     if GAME_CONFIG.get("debug"):
         names = [p["name"] if isinstance(p, dict) else str(p)

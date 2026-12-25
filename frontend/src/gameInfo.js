@@ -64,6 +64,9 @@ export function panelSub(game, p) {
   }
 }
 
+// Killer: whether everyone has drawn a number on the wheel.
+export const allSpun = (game) => game.players.every((p) => p.state?.spun)
+
 // Board segments the active player should aim for (25 = bull).
 export function boardTargets(game) {
   const players = game?.players ?? []
@@ -82,7 +85,8 @@ export function boardTargets(game) {
     case 'Killer':
       if (!ap.state) return []
       if (!ap.state.killer) return [ap.state.number]   // arm on your own number
-      return players.filter((p, i) => i !== game.current && !p.state?.out)
+      // Rivals' numbers, and your own when it would heal you.
+      return players.filter((p, i) => !p.state?.out && (i !== game.current || p.state?.lives < game.lives))
         .map((p) => p.state?.number).filter(Boolean)
     case 'Halve It':
     case "Bob's 27":

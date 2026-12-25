@@ -49,6 +49,7 @@ MAX_PLAYERS = 6
 MAX_BODY = 16 * 1024
 JIBE_LENGTH = 60
 JIBE_SHOWN = 6.0        # seconds a jibe stays on the main screen
+AI_WAIT = 180           # the longest the computer waits for Killer's numbers
 JIBE_COOLDOWN = 3.0     # seconds before the same phone may send another
 WRONG_CODES = 10        # wrong codes allowed a minute, over all phones
 
@@ -165,6 +166,8 @@ class Party:
         self.starts = 0             # goes up whenever a phone starts a game
         self.last_start = None      # its new_game() values, for a rematch
         self.phone_game = None      # the game object a phone started
+        self.intro = (None, None)   # (game, what the main screen shows before it)
+        self.go = 0                 # goes up when a phone moves the intro on
         self.mac_characters = {}    # player name → character chosen on the main screen
         self.decor = {"art": "ink", "gear": []}
         self._wrong = []
@@ -389,6 +392,36 @@ class Party:
         self.jibe = None
         self.starts += 1
 
+    def set_intro(self, stage):
+        """What the main screen shows before the first dart: "cards" (walk-ons
+        and rules), "spin" (Killer's wheel) or None once play has begun."""
+        game = detect.GAME
+        self.intro = (game, stage)
+        waits = stage and getattr(game, "mode", None) == "Killer"
+        detect.STATUS["ai_waits_until"] = time.monotonic() + AI_WAIT if waits else 0
+
+    def intro_stage(self):
+        game, stage = self.intro
+        return stage if game and game is detect.GAME and not game.dart_seq else None
+
+    def move_on(self, stage):
+        """A phone presses on from `stage`. If the main screen got there first,
+        there is nothing to do."""
+        if stage is None or stage != self.intro_stage():
+            return
+        killer = getattr(detect.GAME, "mode", None) == "Killer"
+        if stage == "spin" and not detect.GAME.all_spun():
+            raise HTTPException(409, "Not everyone has a number yet.")
+        self.set_intro("spin" if killer and stage == "cards" else None)
+        self.go += 1
+
+    def spin(self, name):
+        if self.intro_stage() == "spin":
+            with detect.GAME_LOCK:
+                if detect.GAME.spin_number(name):
+                    return
+        raise HTTPException(409, "You can’t spin right now.")
+
     async def practise(self, name, step):
         """Start a drill for whoever holds this phone."""
         if not coach.board_is_free():
@@ -425,7 +458,7 @@ class Party:
         if jibe and time.monotonic() - jibe["at"] > JIBE_SHOWN:
             jibe = None
         return {"rules": self.rules, "setup": self.setup, "people": self._people(),
-                "starts": self.starts,
+                "starts": self.starts, "intro": self.intro_stage(), "go": self.go,
                 "jibe": jibe and {k: jibe[k] for k in ("n", "name", "text", "cheer")}}
 
     def add_to_main_state(self, state):
@@ -579,6 +612,20 @@ async def change_setup(request: Request, phone=Depends(_starter)):
 @app.post("/api/start")
 async def start(phone=Depends(_starter)):
     party.start()
+    return {"ok": True}
+
+
+@app.post("/api/go")
+async def go(request: Request, phone=Depends(_player)):
+    """Move the main screen on from its introductions, or from Killer's wheel."""
+    party.move_on((await _body(request)).get("stage"))
+    return {"ok": True}
+
+
+@app.post("/api/spin")
+async def spin(phone=Depends(_me)):
+    """Draw this player's own number for Killer."""
+    party.spin(phone.name)
     return {"ok": True}
 
 

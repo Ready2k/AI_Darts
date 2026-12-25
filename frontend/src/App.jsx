@@ -227,7 +227,6 @@ function App() {
             cameraSrc={config.source !== 'autodarts' && config.cameras_present ? `${API_URL}/stream/detect` : null}
             onExit={() => chooseView(false)}
             onNavigate={leaveMatch}
-            onAssignNumbers={(numbers) => post('/game/killer/numbers', { numbers })}
             onPause={(paused) => post('/game/pause', { paused })}
           />
         ) : (

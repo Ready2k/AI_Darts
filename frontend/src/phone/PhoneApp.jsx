@@ -3,6 +3,7 @@ import Caricature from '../art/Caricature'
 import { AVATARS, NEMESIS_NAME, getAvatar, withGuests } from '../config/avatars'
 import Join from './Join'
 import PhoneLobby from './PhoneLobby'
+import PhoneIntro from './PhoneIntro'
 import PhoneCoach from './PhoneCoach'
 import PhonePractice from './PhonePractice'
 import PhoneMatch from './PhoneMatch'
@@ -43,7 +44,8 @@ export default function PhoneApp() {
   const { moment, winning } = useMoment(game)
 
   // Start, end and result all happen on the Game tab, so go there for them.
-  const stage = !game ? 'lobby' : game.practice ? 'practice' : game.over && !winning ? 'result' : 'match'
+  const stage = !game ? 'lobby' : game.practice ? 'practice' : game.over && !winning ? 'result'
+    : state.party.intro ? 'intro' : 'match'
   const [seenStage, setSeenStage] = useState(stage)
   if (stage !== seenStage) { setSeenStage(stage); setTab(seenStage === 'practice' && stage === 'lobby' ? 'Coach' : 'Game') }
 
@@ -76,7 +78,7 @@ export default function PhoneApp() {
     mayStart: party.rules.start === 'anyone' || !!me?.host,
     mayControl: !!me?.host || !!game?.players.some((p) => p.name === name),
   }
-  const Stage = { lobby: PhoneLobby, practice: PhonePractice, match: PhoneMatch, result: PhoneResult }[stage]
+  const Stage = { lobby: PhoneLobby, practice: PhonePractice, intro: PhoneIntro, match: PhoneMatch, result: PhoneResult }[stage]
 
   return (
     <div className="h-dvh flex flex-col max-w-xl mx-auto">

@@ -10,13 +10,15 @@ import ModeBoard from '../components/ModeBoard'
 import StreamViewer from '../components/StreamViewer'
 import Winner from '../components/Winner'
 import BroadcastBoard from '../cinematic/BroadcastBoard'
+import KillerSpin from '../cinematic/KillerSpin'
 import { toBoardDarts } from '../cinematic/geometry'
 import { getAvatar } from '../config/avatars'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useFinishCall } from '../hooks/useFinishCall'
+import { useIntroStage } from '../hooks/useIntroStage'
 import { useReaction } from '../hooks/useReaction'
 import { post } from '../config/api'
-import { boardTargets, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, panelScore, panelSub, shortLabel, lastThrower } from '../gameInfo'
+import { allSpun, boardTargets, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, panelScore, panelSub, shortLabel, lastThrower } from '../gameInfo'
 
 function DartSlots({ darts, active }) {
   return (
@@ -87,7 +89,21 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
   const reaction = useReaction(game)
   useFinishCall(game)
 
+  // Killer with phones: everyone draws a number first, in this view too.
+  const [drawn, setDrawn] = useState(() => allSpun(game))
+  if (game.over && drawn) setDrawn(false)        // a rematch draws again
+  const spinning = !!game.party && game.mode === 'Killer' && !game.over && !game.dart_seq && !drawn
+  useIntroStage(spinning ? 'spin' : null, game.party?.go, () => setDrawn(true))
+
   if (game.over) return <Winner game={game} avatarMap={avatarMap} onNavigate={onNavigate} />
+
+  if (spinning) {
+    return (
+      <div className="relative h-dvh">
+        <KillerSpin game={game} auto onConfirm={() => setDrawn(true)} />
+      </div>
+    )
+  }
 
   const { players, current } = game
   const midVisit = throwing ?? (game.turn?.length ? game.turn : null)
