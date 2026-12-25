@@ -603,17 +603,25 @@ def get_h2h(a: str, b: str):
 
 @app.post("/api/game/correct")
 async def correct_game(request: Request):
-    """Relocate/re-score the last dart from a board click. Body: {x_mm, y_mm}."""
+    """Re-score a misread dart from a board click, or take it away. Body:
+    {x_mm, y_mm} or {remove: true}, plus `seq`, the dart's number in the game
+    state's `visits` (the last dart if left out)."""
     import dartboard
     data = await _json_object(request)
-    x_mm, y_mm = _finite(data, "x_mm"), _finite(data, "y_mm")
-    hit = dartboard.score_detail(x_mm, y_mm)
+    seq = data.get("seq")
+    if seq is not None and type(seq) is not int:
+        raise HTTPException(400, "seq must be a whole number")
+    hit = position = None
+    if data.get("remove") is not True:
+        position = _finite(data, "x_mm"), _finite(data, "y_mm")
+        hit = dartboard.score_detail(*position)
     with detect.GAME_LOCK:
-        ev = detect.GAME.correct_last(hit, (x_mm, y_mm)) if detect.GAME else None
+        game = detect.GAME
+        ev = game.correct_dart(game.dart_seq if seq is None else seq, hit, position) if game else None
+    label = hit.label if hit else None
     if ev is not None:
-        detect.dbg.event("correct", label=hit.label, ring=hit.ring,
-                         segment=hit.segment, x_mm=x_mm, y_mm=y_mm)
-    return {"ok": ev is not None, "label": hit.label, "game": detect.game_state()}
+        detect.dbg.event("correct", seq=seq, label=label, position=position)
+    return {"ok": ev is not None, "label": label, "game": detect.game_state()}
 
 
 @app.post("/api/game/review/add")

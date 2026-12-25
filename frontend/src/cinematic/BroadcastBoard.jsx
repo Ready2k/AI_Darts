@@ -43,8 +43,9 @@ function Dart({ d }) {
   const y = C - d.y * SCALE
   const dur = (d.slow ? 1500 : 560) + 'ms'
   return (
-    <g transform={`translate(${x} ${y})`} style={{ '--dur': dur }}>
+    <g transform={`translate(${x} ${y})`} style={{ '--dur': dur }} opacity={d.picked === false ? 0.35 : 1}>
       <ellipse cx="3" cy="2.5" rx="8" ry="3" fill="rgba(0,0,0,0.45)" className="bb-shadow-in" />
+      {d.picked && <circle r="15" fill="none" stroke="#f2e6c6" strokeWidth="3.5" className="bb-winglow" />}
       {d.win && <circle r="15" fill="none" stroke={d.color} strokeWidth="2.5" className="bb-winglow" />}
       <circle r="11" fill="none" stroke={d.color} strokeWidth="2" className="bb-impact" />
       <g transform={`rotate(${d.rot})`}>

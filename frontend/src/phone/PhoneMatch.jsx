@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Avatar from '../components/Avatar'
+import DartChoice from '../components/DartChoice'
 import Dialog from '../components/Dialog'
 import ModeBoard from '../components/ModeBoard'
 import { checkoutText, gameTitle, hasModeBoard, lastThrower, panelScore, panelSub, shortLabel } from '../gameInfo'
@@ -65,12 +66,15 @@ export default function PhoneMatch({ ask, name, party, game, avatars, mayControl
   const total = visit.reduce((sum, d) => sum + (d.points || 0), 0)
   const bust = /BUST(?!S)/.test(game.message || '')
   const isX01 = (game.mode ?? 'X01') === 'X01'
-  const lastDart = visit.length ? shortLabel(visit[visit.length - 1].label) : null
   const jibeKind = !visit.length || by.name === name ? 'waiting' : bust ? 'bust' : total >= 60 ? 'good' : 'poor'
   const finish = current === index && checkoutText(game)
   const { review } = game
 
-  const fix = async (body) => { if (await send('fix', body)) setDialog(null) }
+  // The dart being fixed. It closes the sheet if somebody undoes that dart.
+  const visits = game.visits ?? []
+  const [seq, setSeq] = useState(null)
+  const wrong = visits.flatMap((v) => v.darts).find((d) => d.seq === seq)
+  const fix = async (body) => { if (await send('fix', { seq, ...body })) setDialog(null) }
 
   return (
     <div className="flex flex-col gap-4 flex-1">
@@ -108,16 +112,19 @@ export default function PhoneMatch({ ask, name, party, game, avatars, mayControl
             {by.name === name ? 'You' : by.name}: <strong className="font-semibold">{visit.map((d) => shortLabel(d.label)).join(', ')}</strong>
             {bust ? ' bust' : isX01 ? ` for ${total}` : ''}
           </p>
-          {mayControl && !by.is_ai && <button type="button" className="btn" onClick={() => setDialog('fix')}>Fix</button>}
+          {mayControl && visits.length > 0 && (
+            <button type="button" className="btn" onClick={() => { setSeq(visits.at(-1).darts.at(-1).seq); setDialog('fix') }}>Fix a dart</button>
+          )}
         </div>
       )}
 
       <Jibes ask={ask} party={party} kind={jibeKind} />
       {mayControl && <button type="button" className="btn bg-transparent mt-auto" onClick={() => setDialog('end')}>End game</button>}
 
-      {dialog === 'fix' && lastDart && (
-        <Dialog title="What was it really?" onClose={() => setDialog(null)}>
-          <p className="text-mute">The last dart was read as {lastDart}.</p>
+      {dialog === 'fix' && wrong && (
+        <Dialog title="Which dart was wrong?" onClose={() => setDialog(null)}>
+          <DartChoice visits={visits} players={players} seq={seq} onChoose={setSeq} className="flex-col" />
+          <h3 className="font-semibold text-lg -mb-2">{shortLabel(wrong.label)} was really</h3>
           <DartPicker busy={busy} onPick={(dart) => fix({ dart })} />
           <button type="button" className="btn" disabled={busy} onClick={() => fix({ remove: true })}>There was no dart, take it off</button>
           {error && <p role="alert" className="font-semibold">{error}</p>}
