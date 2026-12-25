@@ -25,7 +25,7 @@ jobs:
           python-version: "3.13"
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: lts/*     # what the guide has people install
       - name: Install, start, play and stop
         run: python tests/test_windows_start.py
       - name: The other tests
