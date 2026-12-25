@@ -43,7 +43,8 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 - **Walk-on cards** and flanking **caricature art** for every player.
 - Themed, mode-specific **rules cards**, accent colours, emblems, and confetti palettes.
 - Live **throw animations**, target highlighting on the board, dedicated Cricket & Killer lower-thirds.
-- **Audio**: spoken score announcements (macOS `say`), event sound effects, and X01 "180!" / ton calls.
+- **Audio**: spoken score announcements (browser speech/Kokoro, plus optional
+  `say` or `espeak` backend prompts), event sound effects, and X01 "180!" / ton calls.
 - Non-X01 modes launch straight into cinematic mode; a fully scripted demo final is available with no cameras needed.
 
 ### 📊 Stats & history
@@ -64,7 +65,7 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 ### Prerequisites
 - Python 3 with `opencv-python`, `numpy`, `fastapi`, `uvicorn`
 - Node.js & npm (for the frontend)
-- macOS (the `say` command is used for audio announcements)
+- macOS, or Linux with optional `espeak-ng`/`espeak` for backend audio prompts
 - 3 USB cameras for live detection (or use the Autodarts source / mock)
 
 ### Run the web app
@@ -79,6 +80,23 @@ This checks the cameras, then starts the FastAPI backend and the Vite frontend:
 - **Backend API**: `http://localhost:8000`
 
 Stop everything with `Ctrl+C` or `./stop.sh`.
+
+#### Low-power devices
+
+The scoring loop always processes every camera frame. The diagnostic MJPEG feed
+is rendered separately at 15 fps so its resizing, perspective warps, and JPEG
+encoding do not slow scoring. On a Raspberry Pi-class host you can reduce only
+the preview rate further without changing detection cadence:
+
+```bash
+DARTS_STREAM_FPS=10 ./start.sh --production
+```
+
+Kokoro neural speech is loaded only when a Kokoro voice is selected. Choosing a
+system/browser voice avoids loading its ONNX runtime and model, which is the
+lighter option when the browser also runs on the low-power host. The
+`--production` launcher builds the optimized frontend and serves its static build
+instead of keeping Vite's development transforms and hot-reload watcher active.
 
 #### Run manually (two terminals)
 

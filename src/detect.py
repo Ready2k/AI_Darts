@@ -9,6 +9,7 @@ Runtime: diffs each frame against reference, finds dart contours,
 
 import sys
 import math
+import os
 import time
 import threading
 import json
@@ -23,6 +24,7 @@ import game
 import games
 import history
 import line_tips
+from platform_speech import command as speech_command
 from debug_recorder import recorder as dbg
 
 CAMERAS = [0, 1, 2]
@@ -121,6 +123,12 @@ _last_camera_check_time = 0.0
 def are_cameras_present():
     global _cameras_present_cache, _last_camera_check_time
     import time
+    # Do not repeatedly reopen USB devices just to answer the settings/status
+    # poll while the detection worker already owns and is reading them.
+    if detection_running():
+        _cameras_present_cache = True
+        _last_camera_check_time = time.time()
+        return True
     now = time.time()
     if _cameras_present_cache is not None and (now - _last_camera_check_time < 5.0):
         return _cameras_present_cache
@@ -363,6 +371,21 @@ COLLECT_DROP_FRACTION = 0.7   # after a spike, clear once settled max_fg < darts
 # offline footage to validate the trigger against yet — needs a live recording.
 REVIEW_SHORT_VISITS = False
 
+# Reuse the morphology kernel in the per-camera hot path. Constructing the same
+# OpenCV matrix for every camera on every frame adds allocator churn on small
+# systems and provides no benefit.
+_DART_MORPH_KERNEL = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+
+# Detection still examines every captured frame. Only the diagnostic MJPEG
+# composite is capped; 15 fps remains smooth in the UI while avoiding redundant
+# resize/warp/JPEG work when cameras deliver 30+ fps. This can be lowered on a
+# Raspberry Pi without changing scoring cadence.
+try:
+    STREAM_FPS = max(1.0, min(30.0, float(os.environ.get("DARTS_STREAM_FPS", "15"))))
+except ValueError:
+    STREAM_FPS = 15.0
+STREAM_INTERVAL = 1.0 / STREAM_FPS
+
 
 # ── Camera reader (threaded) ───────────────────────────────────────────────────
 
@@ -429,8 +452,11 @@ class CameraReader:
 # ── Audio ──────────────────────────────────────────────────────────────────────
 
 def say(text):
+    cmd = speech_command(text)
+    if cmd is None:
+        return
     threading.Thread(
-        target=lambda: subprocess.run(["say", text]),
+        target=lambda: subprocess.run(cmd),
         daemon=True,
     ).start()
 
@@ -552,7 +578,7 @@ def capture_background(readers, n_frames=20, warmup_frames=30, homographies=None
 # ── Dart detection ─────────────────────────────────────────────────────────────
 
 def detect_all_darts(frame, background, roi=None, min_aspect=1.8,
-                     empty_background=None):
+                     empty_background=None, gray=None):
     """Returns (list of (p1, p2, contour), foreground_pixel_count).
 
     `background` is the *detection* reference: the last settled frame, with all
@@ -566,7 +592,11 @@ def detect_all_darts(frame, background, roi=None, min_aspect=1.8,
     foreground count: a stable board-occupancy metric used for the arrival
     gate and board-cleared detection, which must keep seeing the scored darts.
     Falls back to `background` when not given."""
-    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    # The live loop also needs grayscale for arrival isolation and background
+    # healing, so let it supply the already-converted frame. Standalone callers
+    # retain the original API and behaviour.
+    if gray is None:
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     diff = cv2.absdiff(gray, background)
     _, mask = cv2.threshold(diff, DIFF_THRESH, 255, cv2.THRESH_BINARY)
     if roi is not None:
@@ -580,19 +610,18 @@ def detect_all_darts(frame, background, roi=None, min_aspect=1.8,
     # match_20260614_110606: a stale-ref empty board 7844px → 0; a 3-dart board
     # stays ~6500.) The detection/contour `mask` below is left untouched, so this
     # does not change which shafts are detected — only the occupancy magnitude.
-    fg_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
-    if empty_background is None:
+    if empty_background is None or empty_background is background:
         fg_mask = mask
     else:
         ediff = cv2.absdiff(gray, empty_background)
         _, fg_mask = cv2.threshold(ediff, DIFF_THRESH, 255, cv2.THRESH_BINARY)
         if roi is not None:
             fg_mask = cv2.bitwise_and(fg_mask, roi)
-    fg_area = int(cv2.countNonZero(cv2.morphologyEx(fg_mask, cv2.MORPH_OPEN, fg_kernel)))
+    fg_area = int(cv2.countNonZero(
+        cv2.morphologyEx(fg_mask, cv2.MORPH_OPEN, _DART_MORPH_KERNEL)))
 
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
-    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
-    mask = cv2.dilate(mask, kernel, iterations=1)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, _DART_MORPH_KERNEL)
+    mask = cv2.dilate(mask, _DART_MORPH_KERNEL, iterations=1)
 
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     results = []
@@ -759,7 +788,7 @@ def find_consensus_tips(all_tips_by_cam, homographies, min_cams=1):
 # ── Overlay drawing ────────────────────────────────────────────────────────────
 
 def draw_tile(frame, background, roi, cam_idx, scored_tips=None, is_candidate_cam=False,
-              empty_background=None):
+              empty_background=None, gray=None):
     """
     Draw camera tile with all detected darts highlighted.
     scored_tips:     list of (x,y) for darts already scored this turn (orange).
@@ -768,7 +797,7 @@ def draw_tile(frame, background, roi, cam_idx, scored_tips=None, is_candidate_ca
     """
     min_aspect = CAM_MIN_ASPECT.get(cam_idx, 1.6)
     darts, fg_area = detect_all_darts(frame, background, roi, min_aspect=min_aspect,
-                                      empty_background=empty_background)
+                                      empty_background=empty_background, gray=gray)
     tile  = cv2.resize(frame, (TILE_W, TILE_H))
     sx    = TILE_W / frame.shape[1]
     sy    = TILE_H / frame.shape[0]
@@ -1101,6 +1130,7 @@ _cameras_free.set()
 DETECT_EVENTS  = []                     # web input events (keydown, etc.)
 _latest_jpeg   = None                   # most recent annotated frame (JPEG bytes)
 _latest_lock   = threading.Lock()
+_stream_viewers = 0                     # connected /api/stream/detect consumers
 _worker_thread = None
 _worker_stop   = threading.Event()      # set to ask the worker loop to exit
 _worker_lock   = threading.Lock()       # guards start/stop
@@ -1115,6 +1145,10 @@ def _publish_jpeg(data):
 def _publish(display):
     """Record (if debugging) and store an annotated BGR frame for the stream."""
     dbg.frame(display)
+    # A debug recording still needs the composite frame, but JPEG encoding is
+    # pure waste after the last MJPEG viewer disconnects.
+    if not _has_stream_viewers():
+        return
     ok, buf = cv2.imencode('.jpg', display, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
     if ok:
         _publish_jpeg(buf.tobytes())
@@ -1122,6 +1156,11 @@ def _publish(display):
 
 def detection_running():
     return _worker_thread is not None and _worker_thread.is_alive()
+
+
+def _has_stream_viewers():
+    with _latest_lock:
+        return _stream_viewers > 0
 
 
 def start_detection():
@@ -1153,21 +1192,28 @@ def stream_frames(event_queue=None):
     Does NOT own the cameras or stop the worker on disconnect — closing the
     browser tab just detaches this viewer; the detection worker keeps running.
     """
-    start_detection()
-    blank = None
-    while True:
+    global _stream_viewers
+    with _latest_lock:
+        _stream_viewers += 1
+    try:
+        start_detection()
+        blank = None
+        while True:
+            with _latest_lock:
+                data = _latest_jpeg
+            if data is None:
+                if blank is None:
+                    img = np.zeros((TILE_H, TILE_W, 3), dtype=np.uint8)
+                    cv2.putText(img, "Starting detection...", (40, TILE_H // 2),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.9, (180, 180, 180), 2)
+                    ok, b = cv2.imencode('.jpg', img, [int(cv2.IMWRITE_JPEG_QUALITY), 60])
+                    blank = b.tobytes() if ok else b""
+                data = blank
+            yield (b'--frame\r\nContent-Type: image/jpeg\r\n\r\n' + data + b'\r\n')
+            time.sleep(STREAM_INTERVAL)
+    finally:
         with _latest_lock:
-            data = _latest_jpeg
-        if data is None:
-            if blank is None:
-                img = np.zeros((TILE_H, TILE_W, 3), dtype=np.uint8)
-                cv2.putText(img, "Starting detection...", (40, TILE_H // 2),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.9, (180, 180, 180), 2)
-                ok, b = cv2.imencode('.jpg', img, [int(cv2.IMWRITE_JPEG_QUALITY), 60])
-                blank = b.tobytes() if ok else b""
-            data = blank
-        yield (b'--frame\r\nContent-Type: image/jpeg\r\n\r\n' + data + b'\r\n')
-        time.sleep(0.03)
+            _stream_viewers = max(0, _stream_viewers - 1)
 
 
 class TrackerState:
@@ -1797,6 +1843,7 @@ def _run_detection(event_queue):
     # scored; a new dart is diffed against this so a dart touching an existing one
     # still isolates as its own foreground. See step_tracker(new_shafts_by_cam=).
     settle_ref                = None
+    last_visual_t             = 0.0
 
     try:
         while True:
@@ -1819,9 +1866,16 @@ def _run_detection(event_queue):
 
             tiles           = []
             now             = time.monotonic()
-            all_tips_by_cam = {}
+            # Keep scoring at camera cadence, but build the much more expensive
+            # diagnostic composite only while somebody is viewing it (or a
+            # debug match is recording), and no faster than STREAM_FPS.
+            visual_needed = _has_stream_viewers() or dbg.active
+            render_visual = visual_needed and now - last_visual_t >= STREAM_INTERVAL
+            if render_visual:
+                last_visual_t = now
             shafts_by_cam   = {}
             frames_by_cam   = {}
+            gray_by_cam     = {}
             darts_by_cam    = {}
             fg_by_cam       = {}
             max_fg          = 0
@@ -1829,19 +1883,31 @@ def _run_detection(event_queue):
             for reader in readers:
                 frame = reader.get_frame()
                 if frame is None:
-                    tiles.append(np.zeros((TILE_H, TILE_W, 3), dtype=np.uint8))
+                    if render_visual:
+                        tiles.append(np.zeros((TILE_H, TILE_W, 3), dtype=np.uint8))
                     continue
 
                 frames_by_cam[reader.index] = frame
-                # Detect against bg_detect (scored darts absorbed); measure fg
-                # against the empty board (so it still counts all darts present).
-                tile, detected_tips, fg, darts = draw_tile(
-                    frame, bg_detect[reader.index], rois[reader.index],
-                    reader.index, is_candidate_cam=bool(st.pendings),
-                    empty_background=backgrounds[reader.index],
-                )
-                tiles.append(tile)
-                all_tips_by_cam[reader.index] = detected_tips
+                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                gray_by_cam[reader.index] = gray
+                # Detect and measure occupancy against the healed empty-board
+                # reference. Arrival isolation below uses settle_ref separately.
+                if render_visual:
+                    tile, _detected_tips, fg, darts = draw_tile(
+                        frame, bg_detect[reader.index], rois[reader.index],
+                        reader.index, is_candidate_cam=bool(st.pendings),
+                        # bg_detect is kept as a pixel-identical copy of the
+                        # empty reference; passing the same object lets the hot
+                        # path reuse its already-thresholded foreground mask.
+                        empty_background=bg_detect[reader.index], gray=gray,
+                    )
+                    tiles.append(tile)
+                else:
+                    darts, fg = detect_all_darts(
+                        frame, bg_detect[reader.index], rois[reader.index],
+                        min_aspect=CAM_MIN_ASPECT.get(reader.index, 1.6),
+                        empty_background=bg_detect[reader.index], gray=gray,
+                    )
                 # Full shaft lines (not split endpoints) for the line-intersection
                 # tip finder — it warps each shaft to canonical and meets them at the
                 # board plane, which the flight end can't fake.
@@ -1868,9 +1934,8 @@ def _run_detection(event_queue):
                 # Blend current frames into the empty-board references for
                 # lighting drift, keeping bg_detect tracking the healed board.
                 for r in readers:
-                    f = r.get_frame()
-                    if f is not None:
-                        g = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY)
+                    g = gray_by_cam.get(r.index)
+                    if g is not None:
                         backgrounds[r.index] = cv2.addWeighted(
                             backgrounds[r.index], 0.95, g, 0.05, 0)
                         bg_detect[r.index] = backgrounds[r.index].copy()
@@ -1893,7 +1958,7 @@ def _run_detection(event_queue):
                     nd, _ = detect_all_darts(
                         f, ref, rois[reader.index],
                         min_aspect=CAM_MIN_ASPECT.get(reader.index, 1.6),
-                        empty_background=ref)
+                        empty_background=ref, gray=gray_by_cam[reader.index])
                     new_shafts_by_cam[reader.index] = [(p1, p2) for p1, p2, _c in nd]
 
             with GAME_LOCK:
@@ -1915,38 +1980,40 @@ def _run_detection(event_queue):
             # History saving has been moved to server.py to ensure it saves even if the stream is not actively being viewed.
             game_was_over = GAME.over if GAME else False
 
-            grid = np.hstack(tiles)
-            for i, reader in enumerate(readers):
-                if reader.index in bull_ref:
-                    bx, by = bull_ref[reader.index]
-                    sx, sy = TILE_W / 1280, TILE_H / 720
-                    cv2.drawMarker(grid, (i * TILE_W + int(bx * sx), int(by * sy)), (0, 255, 255), cv2.MARKER_STAR, 16, 2)
+            if render_visual:
+                grid = np.hstack(tiles)
+                for i, reader in enumerate(readers):
+                    if reader.index in bull_ref:
+                        bx, by = bull_ref[reader.index]
+                        sx, sy = TILE_W / 1280, TILE_H / 720
+                        cv2.drawMarker(grid, (i * TILE_W + int(bx * sx), int(by * sy)), (0, 255, 255), cv2.MARKER_STAR, 16, 2)
 
-            # Best in-flight candidate (most-tracked pending) drives the overlay.
-            track_pos  = (max(st.pendings, key=lambda p: p["seen"])["pos"]
-                          if st.pendings else None)
-            confidence = max((p["max_cams"] for p in st.pendings), default=0)
+                # Best in-flight candidate (most-tracked pending) drives the overlay.
+                track_pos = (max(st.pendings, key=lambda p: p["seen"])["pos"]
+                             if st.pendings else None)
+                confidence = max((p["max_cams"] for p in st.pendings), default=0)
 
-            # Bottom panel: merged board view (all cameras warped into board space
-            # — a live alignment check: the rings should overlap cleanly) beside
-            # the scoreboard strip.
-            PANEL_H = 300
-            if homographies:
-                merged = make_merged_view(frames_by_cam, homographies,
-                                          st.scored_canonical, track_pos)
-                merged_small = cv2.resize(merged, (PANEL_H, PANEL_H))
-                cv2.putText(merged_small, "Board (cameras overlaid)", (8, 16),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.4, (200, 200, 200), 1)
-            else:
-                merged_small = np.zeros((PANEL_H, PANEL_H, 3), dtype=np.uint8)
-                cv2.putText(merged_small, "no alignment", (20, PANEL_H // 2),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (120, 120, 120), 1)
+                # Bottom panel: merged board view (all cameras warped into board space
+                # — a live alignment check: the rings should overlap cleanly) beside
+                # the scoreboard strip.
+                PANEL_H = 300
+                if homographies:
+                    merged = make_merged_view(frames_by_cam, homographies,
+                                              st.scored_canonical, track_pos)
+                    merged_small = cv2.resize(merged, (PANEL_H, PANEL_H))
+                    cv2.putText(merged_small, "Board (cameras overlaid)", (8, 16),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.4, (200, 200, 200), 1)
+                else:
+                    merged_small = np.zeros((PANEL_H, PANEL_H, 3), dtype=np.uint8)
+                    cv2.putText(merged_small, "no alignment", (20, PANEL_H // 2),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.6, (120, 120, 120), 1)
 
-            sb     = draw_score_bar(grid.shape[1] - PANEL_H, GAME, st.dart_state, confidence)
-            panel  = np.zeros((PANEL_H, grid.shape[1] - PANEL_H, 3), dtype=np.uint8)
-            panel[:min(PANEL_H, sb.shape[0])] = sb[:min(PANEL_H, sb.shape[0])]
-            bottom = np.hstack([merged_small, panel])
-            display = np.vstack([grid, bottom])
+                sb = draw_score_bar(grid.shape[1] - PANEL_H, GAME,
+                                    st.dart_state, confidence)
+                panel = np.zeros((PANEL_H, grid.shape[1] - PANEL_H, 3), dtype=np.uint8)
+                panel[:min(PANEL_H, sb.shape[0])] = sb[:min(PANEL_H, sb.shape[0])]
+                bottom = np.hstack([merged_small, panel])
+                display = np.vstack([grid, bottom])
 
             # Process Web Events
             while event_queue:
@@ -1990,7 +2057,8 @@ def _run_detection(event_queue):
                             bull_ref.update(tips_now)
                             bull_path.write_text(json.dumps(bull_ref))
 
-            _publish(display)
+            if render_visual:
+                _publish(display)
 
             time.sleep(0.03)
 

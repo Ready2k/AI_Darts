@@ -18,6 +18,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from platform_speech import command as speech_command
+
 # Checkerboard config — must match generate_checkerboard.py
 CORNERS   = (7, 5)    # inner corners: 8x6 squares → 7x5 inner corners
 SQUARE_MM = 20.0      # physical size of each square in mm
@@ -53,14 +55,17 @@ _say_lock   = threading.Lock()
 _say_proc   = None
 
 def say(text):
-    """Non-blocking macOS text-to-speech. Cancels any currently speaking phrase."""
+    """Non-blocking local text-to-speech. Cancels the current phrase."""
     global _say_proc
+    cmd = speech_command(text)
+    if cmd is None:
+        return
     def _run():
         global _say_proc
         with _say_lock:
             if _say_proc and _say_proc.poll() is None:
                 _say_proc.terminate()
-            _say_proc = subprocess.Popen(["say", text])
+            _say_proc = subprocess.Popen(cmd)
             _say_proc.wait()
     threading.Thread(target=_run, daemon=True).start()
 

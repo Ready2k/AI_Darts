@@ -2,6 +2,10 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+FRONTEND_MODE="dev"
+if [[ "${1:-}" == "--production" || "${DARTS_FRONTEND_MODE:-}" == "production" ]]; then
+    FRONTEND_MODE="production"
+fi
 
 echo "Checking for old processes..."
 "$SCRIPT_DIR/stop.sh"
@@ -23,14 +27,23 @@ if ! "$SCRIPT_DIR/scripts/check_cameras.sh"; then
     fi
 fi
 
+if [[ "$FRONTEND_MODE" == "production" ]]; then
+    echo "Building optimized Frontend..."
+    (cd "$SCRIPT_DIR/frontend" && npm run build)
+fi
+
 echo "Starting Backend (FastAPI)..."
 cd "$SCRIPT_DIR"
 python3 src/server.py &
 BACKEND_PID=$!
 
-echo "Starting Frontend (Vite)..."
+echo "Starting Frontend ($FRONTEND_MODE)..."
 cd "$SCRIPT_DIR/frontend"
-npm run dev &
+if [[ "$FRONTEND_MODE" == "production" ]]; then
+    npm run preview -- --port 5173 --strictPort &
+else
+    npm run dev &
+fi
 FRONTEND_PID=$!
 
 echo ""
