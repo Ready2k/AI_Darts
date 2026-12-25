@@ -19,7 +19,7 @@ All application Python lives in **`src/`** (a flat module set — `import detect
 | `scripts/` | Standalone utilities not imported by the app: `check_cameras.sh`, `reactivate_cameras.sh`, `generate_checkerboard.py`, `fix_rotation.py`, `make_caller_pack.py`. |
 | `docs/` | `getting-started.md` (hardware to buy, install, first run), `player-manual.md` (for players, not developers) with its screenshots in `manual/`, and printable checkerboard PDFs. |
 | `frontend/` | React 19 + Vite web UI. |
-| repo root | `start.sh` / `stop.sh` entry points, `README`/`LICENSE`/`CLAUDE.md`, and runtime state/config JSON. |
+| repo root | `start.sh` / `stop.sh` entry points (`start.bat` / `stop.bat` on Windows), `README`/`LICENSE`/`CLAUDE.md`, and runtime state/config JSON. |
 
 ## Commands
 
@@ -28,6 +28,7 @@ All application Python lives in **`src/`** (a flat module set — `import detect
 ./start.sh                               # check cameras → phone pages built → backend :8000 + frontend :5173
                                          # (runs `npm install` first when package-lock.json is newer)
 ./start.sh --production                  # same, but serve an optimised frontend build
+start.bat / stop.bat                     # the same on Windows (see "Windows" below)
 ./stop.sh                                # stop all app processes (SIGTERM, then SIGKILL after 8s)
 
 # Web UI manual (two terminals)
@@ -56,6 +57,7 @@ python3 tests/test_autodarts_adapter.py  # Autodarts adapter notation + event pa
 python3 tests/test_capture_background.py # background averages distinct frames; stop/stall handling
 python3 tests/test_server_security.py    # origin/host checks, shutdown, input validation (needs `httpx`)
 python3 tests/test_party.py              # phone multiplayer: joining, permissions, each phone route (needs `httpx`)
+python tests/test_windows_start.py       # Windows only: start, play, phones, stop (GitHub runs it)
 bash tests/test_check_cameras.sh         # start-up camera check, with made-up camera lists
 node tests/test_caller.mjs                # what the caller says; recordings match the wording
 python3 tests/test_replay_state.py       # state-machine replay harness (needs debug_recordings/)
@@ -218,6 +220,14 @@ Everything is free and stays on this computer: no text goes to a voice service. 
 ## Getting started guide (`docs/getting-started.md`)
 
 For people who buy the hardware and install the app for the first time. Update it when the install, `start.sh` or the camera screens change. James's rig, which it describes: three GXIVISION OV9732 100° cameras, bought-in printed holders, and a Target Corona Vision light ring. James plays with Autodarts and says our own camera calibration is nowhere near as good, so the guide and README recommend Autodarts and call our engine experimental. The cameras sit at 2, 6 and 10 o'clock (worked out from `alignment.json`). A fresh clone starts with `server_config.json` set to Autodarts and with James's `alignment.json`, so someone using our own cameras must line them up first. The camera indices are fixed at 0, 1, 2 in several modules, so a built-in webcam that takes one of them can't be skipped yet. `check_cameras.sh` looks for the name James's cameras report ("Autodarts DIY Cam") and otherwise counts external cameras; outside macOS it doesn't check. `tests/test_check_cameras.sh` covers it.
+
+## Windows
+
+Added 2026-12-25 so other people can use the app; James has no Windows computer. Tested only on GitHub's Windows machine (`.github/workflows/windows.yml`, on every pull request), never with a real board, phones or the firewall prompt. Autodarts reads the darts there; our own camera engine on Windows is out of scope and untried.
+
+- `start.bat` only finds Python and makes `.venv`; `scripts/start_windows.py` does the rest (packages, phone pages, both servers, stopping). It starts everything with full paths, because that is how `ours()` recognises this copy's processes. Keep the two launchers in step: a new step in `start.sh` belongs there too. Batch files need CRLF line endings (`.gitattributes`).
+- Things that differ there: text files default to cp1252, so pass `encoding="utf-8"` unless the text is plain ASCII (`json.dumps` is); a file that is open can't be replaced, so save through `files.replace_text()`; `SO_REUSEADDR` would share a port with another program (`Party._bind`); `.js` files can get the wrong type from the registry (`mimetypes` in `party.py`); no `darts.log` symlink without developer mode, so use `detect.LOG_PATH`; addresses come from `route print`, not `ifconfig`.
+- The backend's own `say()` is silent on Windows. The caller's voices are in the browser, so they aren't affected.
 
 ## Player manual (`docs/player-manual.md`)
 

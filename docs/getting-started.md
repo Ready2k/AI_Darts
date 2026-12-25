@@ -26,7 +26,7 @@ cost in the UK around the start of 2026.
 | **Light ring** | Target Corona Vision, 360° LED ([Amazon](https://www.amazon.co.uk/dp/B06Y3J4WMX)) | £62 |
 | **Dartboard** | Winmau Blade 360 Triple Core Carbon ([Amazon](https://www.amazon.co.uk/dp/B0FT31NJBN)). Any standard steel-tip board should do. | £90 |
 | **Surround** | Winmau, black ([Amazon](https://www.amazon.co.uk/dp/B0018D9D4M)). Optional, but it saves your wall. | £40 |
-| **Computer** | A Mac. Linux starts too, but hasn't been tried with real cameras. Windows isn't supported: the start script doesn't run there. | |
+| **Computer** | A Mac or a Windows PC. We play on a Mac; Windows is new and needs Autodarts to read the darts. Linux starts too, but hasn't been tried with real cameras. | |
 
 So the cameras, holders and light come to about £114 if you already have a board. Listings
 come and go, so search for the name if a link is dead.
@@ -69,7 +69,7 @@ Always play with the ring switched on. Even light, without shadows, helps the ca
 
 ## 3. Install Big Stage Darts
 
-You need three free programs first:
+On a Windows PC, go to [On Windows](#on-windows). On a Mac, you need three free programs first:
 
 | Program | Version | On a Mac with [Homebrew](https://brew.sh) |
 |---|---|---|
@@ -103,8 +103,50 @@ source .venv/bin/activate
 
 Press `Ctrl+C` to stop it. To get the newest version, run `git pull` before you start.
 
+### On Windows
+
+> **Windows is new.** It has been tested on a Windows computer in the cloud, but not yet
+> with a real board and phones. [Tell us](https://github.com/Ready2k/big-stage-darts/issues)
+> how you get on, good or bad.
+
+1. Right-click the Start button and choose **Terminal** (**Windows PowerShell** on some
+   computers). Paste this to get the three free programs, and say yes when Windows asks:
+
+   ```powershell
+   winget install Git.Git Python.Python.3.13 OpenJS.NodeJS.LTS
+   ```
+
+   If it doesn't know `winget`, get them from [git-scm.com](https://git-scm.com/downloads/win),
+   [python.org](https://www.python.org/downloads/) and [nodejs.org](https://nodejs.org).
+2. **Close that window and open a new one**, so that it can find the new programs. Then
+   paste this, one line at a time:
+
+   ```powershell
+   git clone https://github.com/Ready2k/big-stage-darts.git
+   cd big-stage-darts
+   .\start.bat
+   ```
+
+The first start takes a few minutes, because it fetches everything it needs. Then the game
+opens in your browser. Pick a game, type a name and press **Start**. Without cameras, click
+the board to score a dart.
+
+**Next time**, open the `big-stage-darts` folder, which is inside your user folder, and
+double-click **start.bat**. (Windows may show it as **start**, a *Windows Batch File*.) To
+stop, close its black window. To get the newest version, open Terminal in the folder and run
+`git pull`.
+
+**Playing with phones:** the first time, Windows asks whether Python may use the network.
+Choose **Allow**. If you missed it, see [below](#if-something-doesnt-work).
+
+Then carry on with [step 4](#4-connect-the-cameras-with-autodarts). On Windows, use Autodarts
+to read the darts: our own way of reading the cameras hasn't been tried there.
+
+### Start with a clean sheet
+
 The download includes a few of the author's own matches, so **Stats** isn't empty on day
-one. To start with a clean sheet, stop the program and run `echo "[]" > match_history.json`.
+one. To clear them, stop the program, open `match_history.json` in a text editor, replace
+everything in it with `[]` and save it.
 
 ## 4. Connect the cameras, with Autodarts
 
@@ -161,6 +203,10 @@ All good? Head for [your first game](player-manual.md#your-first-game).
 | Autodarts says **Not connected** | Check that Autodarts is running, and that the address in Settings is `ws://localhost:3180/api/events`. |
 | `No module named …` when it starts | Run `source .venv/bin/activate` first. |
 | `pip` can't find a version that fits | Your Python is too old. Check with `python3 --version`. |
+| Windows: a blue **Windows protected your PC** box | This can happen when you downloaded a ZIP file instead of using `git clone`. Choose **More info**, then **Run anyway**. |
+| Windows: Python or Node.js "is needed", but you just installed it | Close the window and start again. |
+| Windows: phones can't open the page | Under **Settings › Network & internet**, open your network's properties and choose **Private network**. Then search the Start menu for **Allow an app through Windows Firewall** and tick **Private** for each Python in the list. |
+| Windows: it won't stop, or says another program is using port 8000 or 5173 | Double-click **stop.bat**. |
 | Anything while playing | See [the manual](player-manual.md#if-something-goes-wrong). |
 
 Still stuck? [Open an issue](https://github.com/Ready2k/big-stage-darts/issues) and say which

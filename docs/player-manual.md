@@ -446,7 +446,7 @@ stopping the program at the end of the night (**Stop the server**).
 | … with our own cameras | With the board empty, open **Settings**, press **Check the picture**, close it and go back to the match. The cameras start afresh, so wait about fifteen seconds before you throw. The score is kept. |
 | Many darts are wrong | A camera has probably moved. Line it up again in **Settings**, or in Autodarts if that watches your board. |
 | No sound | Look for the speaker button in the broadcast view, and check the computer's volume |
-| "The server isn’t running" | Start the program again with `./start.sh` |
+| "The server isn’t running" | Start the program again with `./start.sh`, or `start.bat` on Windows |
 | A phone can't open the page | Check it is on the same Wi-Fi, not on mobile data or a guest network. The [README](../README.md#play-with-phones) has more. |
 
 ## Darts words
