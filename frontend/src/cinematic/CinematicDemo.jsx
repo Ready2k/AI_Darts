@@ -338,9 +338,9 @@ export default function CinematicDemo({ onExit, script = SCRIPTS[0] }) {
       {/* Match stage */}
       {inMatch && (
         <div className="absolute inset-0 z-10 flex flex-col pt-16">
-          <div className="flex-1 relative flex items-center justify-center min-h-0 py-2">
+          <div className="cin-stage flex-1 relative flex items-center justify-center min-h-0">
             <div className="cin-board-glow" />
-            <div className="cin-zoom h-full max-h-[64vh] max-w-full aspect-square" style={zoom || {}}>
+            <div className="cin-zoom cin-board" style={zoom || {}}>
               <div ref={shakeRef} className="w-full h-full">
                 <BroadcastBoard darts={boardDarts} pops={pops} />
               </div>

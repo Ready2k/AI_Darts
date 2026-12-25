@@ -100,23 +100,24 @@ export default function Play({ config, onStarted, onPhones }) {
 
   return (
     // wrap-reverse: on a narrow screen the setup (and Start) comes first.
-    <div className="flex flex-wrap-reverse gap-8">
-      <section className="flex-[999_1_560px] min-w-0 flex flex-col gap-4">
+    <div className="flex-1 flex flex-wrap-reverse lg:flex-nowrap gap-8">
+      <section className="flex-[999_1_35rem] min-w-0 flex flex-col gap-4 short:gap-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="title">Tonight’s games</h1>
           <button type="button" className="btn" onClick={async () => setNoPhones(!await onPhones())}><Smartphone className="w-4 h-4" /> Play with phones</button>
         </div>
         {noPhones && <p role="alert" className="font-semibold">Phones can’t connect right now. Restart the server, then try again.</p>}
         {GAMES.map(([section, items]) => (
-          <div key={section} className="flex flex-col gap-2.5">
+          <div key={section} className="flex flex-col gap-2.5 short:gap-1.5"
+            style={{ flexGrow: Math.ceil(items.length / 3), maxHeight: `${4 + 9 * Math.ceil(items.length / 3)}rem` }}>
             <h2 className="text-lg font-semibold text-mute border-b-2 border-dashed border-line pb-1.5">{section}</h2>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(210px,100%),1fr))] gap-2">
+            <div className="flex-1 grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(13.125rem,100%),1fr))] lg:grid-cols-3 gap-2 short:gap-1.5">
               {items.map(([id, desc]) => (
                 <button key={id} type="button" onClick={() => pickGame(id)} aria-pressed={game === id}
-                  className={`text-left min-h-[76px] px-3.5 py-2.5 rounded-md border transition-colors ${
+                  className={`text-left min-h-[4.75rem] short:min-h-0 px-3.5 py-2.5 short:py-1 rounded-md border transition-colors ${
                     game === id ? 'bg-sisal border-sisal text-ink' : 'border-line hover:border-mute'}`}>
                   <span className="block heading">{id}</span>
-                  <span className="block text-[15px] leading-tight">{desc}</span>
+                  <span className="block text-[0.9375rem] leading-tight short:text-sm short:leading-tight">{desc}</span>
                 </button>
               ))}
             </div>
@@ -125,8 +126,8 @@ export default function Play({ config, onStarted, onPhones }) {
       </section>
 
       <section aria-label="Players and rules"
-        className="flex-[1_1_400px] min-w-0 self-end rounded-lg bg-panel p-5 sm:p-6 flex flex-col gap-5">
-        <h2 className="font-score font-bold text-[34px] leading-none">{game}</h2>
+        className="flex-[1_1_25rem] lg:flex-[0_0_32rem] min-w-0 self-end lg:self-start rounded-lg bg-panel p-5 sm:p-6 short:p-4 flex flex-col gap-5 short:gap-3.5">
+        <h2 className="font-score font-bold text-[2.125rem] leading-none">{game}</h2>
 
         <div className="flex flex-col gap-2">
           {players.map((p, i) => (
@@ -134,11 +135,11 @@ export default function Play({ config, onStarted, onPhones }) {
               <AvatarPicker selectedId={p.avatar} playerName={p.name} onChange={(id) => pickAvatar(i, id)} />
               <div className="flex-1 min-w-0 flex flex-wrap gap-2">
                 <input value={p.name} onChange={(e) => setPlayer(i, { name: e.target.value })}
-                  aria-label={`Name of player ${i + 1}`} className="field flex-[1_1_120px] font-semibold" />
+                  aria-label={`Name of player ${i + 1}`} className="field flex-[1_1_7.5rem] font-semibold" />
                 <select value={p.is_ai ? p.ai_level : 'Human'} aria-label={`Who plays as ${p.name}`}
                   onChange={(e) => setPlayer(i, e.target.value === 'Human'
                     ? { is_ai: false } : { is_ai: true, ai_level: e.target.value })}
-                  className="field flex-[1_1_120px]">
+                  className="field flex-[1_1_7.5rem]">
                   <option value="Human">Human</option>
                   <option value="Beginner">AI, Beginner</option>
                   <option value="Semi Pro">AI, Semi Pro</option>

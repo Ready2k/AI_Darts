@@ -59,7 +59,7 @@ export default function KillerSpin({ game, accent, auto = false, onConfirm }) {
   return (
     <div className="absolute inset-0 z-20 flex flex-col items-center justify-center px-6 gap-5">
       <h2 className="title cin-rise">Spin for your number</h2>
-      <Wheel rot={rot} rolling={rolling} accent={accent} className="w-[min(46vh,360px)]"
+      <Wheel rot={rot} rolling={rolling} accent={accent} className="w-[min(46vh,22.5rem)]"
         taken={players.filter((_, i) => shown[i]).map((p) => p.state.number)} />
 
       {/* Player chips with their drawn number */}

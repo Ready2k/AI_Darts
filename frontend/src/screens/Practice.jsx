@@ -42,14 +42,14 @@ export default function Practice({ game, config, avatarMap, throwing, onNavigate
         <button type="button" className="btn" onClick={() => setSwitching(true)}>Switch player</button>
       </header>
 
-      <main className="flex-1 min-h-0 grid lg:grid-cols-[auto_minmax(0,1fr)] gap-6 lg:gap-12 items-center lg:px-6">
-        <div className={`w-full max-w-[560px] mx-auto lg:max-w-none lg:w-[min(52vw,calc(100dvh-120px))] ${input.correcting ? 'rounded-full ring-4 ring-treble' : ''}`}>
+      <main className="flex-1 min-h-0 lg:[container-type:size] grid lg:grid-cols-[auto_minmax(0,1fr)] gap-6 lg:gap-12 items-center lg:px-6">
+        <div className={`w-full max-w-[35rem] mx-auto lg:max-w-none lg:w-[min(52cqw,100cqh)] ${input.correcting ? 'rounded-full ring-4 ring-treble' : ''}`}>
           <DrillBoard practice={practice} darts={darts} onPick={input.onPick} />
         </div>
-        <div className="flex flex-col gap-5 max-w-xl">
+        <div className="flex flex-col gap-5 lg:gap-7 short:gap-4 max-w-2xl">
           <div>
             <p className="text-mute text-lg">Drill {practice.step + 1} of {practice.titles.length}: {practice.title}</p>
-            <h2 className="font-score font-bold text-[clamp(44px,5vw,76px)] leading-none">{targetText(practice)}</h2>
+            <h2 className="font-score font-bold text-[clamp(2.75rem,6vw,7rem)] leading-none">{targetText(practice)}</h2>
           </div>
           <CoachSays text={practice.say.text} />
           {input.correcting ? <CorrectBar input={input} players={players} className="rounded-lg bg-panel p-4" /> : (

@@ -19,7 +19,7 @@ export default function JibeBubble({ jibe, spoken, game, avatars }) {
   const place = index === 0 ? 'justify-start' : index === 1 ? 'justify-end' : 'justify-center'
   return (
     <div role="status" className={`fixed z-[70] inset-x-0 top-20 px-4 sm:px-8 flex pointer-events-none ${place}`}>
-      <div key={n} className={`animate-pop max-w-[min(640px,100%)] flex items-center gap-4 rounded-2xl text-ink border-4 border-ink ${cheer ? 'bg-sisal' : 'bg-white'} pl-3 pr-6 py-3`}>
+      <div key={n} className={`animate-pop max-w-[min(40rem,100%)] flex items-center gap-4 rounded-2xl text-ink border-4 border-ink ${cheer ? 'bg-sisal' : 'bg-white'} pl-3 pr-6 py-3`}>
         <Avatar id={avatars[name]} className="w-20 h-20" />
         <div className="min-w-0">
           <p className="text-dim font-semibold">{name}</p>

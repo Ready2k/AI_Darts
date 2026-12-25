@@ -25,7 +25,7 @@ function Facts({ facts }) {
         <div key={label}>
           <dt className="text-mute">{label}</dt>
           <dd className="font-score font-bold text-4xl leading-tight">{value}</dd>
-          <dd className="text-mute text-[15px]">{note}</dd>
+          <dd className="text-mute text-[0.9375rem]">{note}</dd>
         </div>
       ))}
     </dl>
@@ -130,7 +130,7 @@ function Hero({ stats }) {
 
   return (
     <section className="grid gap-8 lg:gap-10 items-center lg:grid-cols-[1.15fr_1fr]">
-      <div className="w-full max-w-[600px] mx-auto">
+      <div className="w-full max-w-[37.5rem] lg:max-w-[max(28rem,min(46rem,100dvh-15rem))] mx-auto">
         <PlainBoard dim label={title} onPointerMove={onMove} onPointerLeave={() => setTip(null)}
           layer={picture && <image href={picture} x={-half} y={-half} width={2 * half} height={2 * half} />}>
           {view === 'dots' && darts.map((d, i) => <circle key={i} cx={d[0]} cy={-d[1]} r="2.6" fill={d[4] ? '#f2e6c6' : '#e4606a'} stroke="#0a1a13" strokeWidth="0.6" />)}
@@ -145,7 +145,7 @@ function Hero({ stats }) {
         </PlainBoard>
       </div>
       <div className="flex flex-col gap-5">
-        <h1 className="title text-balance max-sm:text-[34px]">{title}</h1>
+        <h1 className="title text-balance max-sm:text-[2.125rem]">{title}</h1>
         <Segmented label="What the board shows" options={VIEWS} value={view} onChange={setView} className="self-start" />
         {!aiming && <Segmented label="Which darts" options={TARGETS} value={target} onChange={setTarget} className="self-start" />}
         <Facts facts={facts} />
@@ -206,10 +206,10 @@ function Bars({ rows }) {
   return (
     <ul className="flex flex-col gap-2.5">
       {rows.map(([name, share, text, low]) => (
-        <li key={name} className="grid grid-cols-[46px_1fr_132px] gap-2.5 items-center">
+        <li key={name} className="grid grid-cols-[2.875rem_1fr_8.25rem] gap-2.5 items-center">
           <span className="font-score font-bold text-xl leading-none">{name}</span>
           <span className="h-3.5 bg-panel rounded-r"><span className="block h-full rounded-r min-w-0.5" style={{ width: `${100 * share}%`, background: low ? '#e4606a' : 'var(--color-sisal)' }} /></span>
-          <span className="text-mute text-[15px] tabular-nums">{text}</span>
+          <span className="text-mute text-[0.9375rem] tabular-nums">{text}</span>
         </li>
       ))}
     </ul>
@@ -266,7 +266,7 @@ function Moments({ title, note, kinds, cards }) {
                   return [d.x * k, d.y * k]
                 }).map(([x, y], i) => <circle key={i} cx={x} cy={-y} r="7" fill="#ffd34d" stroke="#0a1a13" strokeWidth="1.5" />)}
               </PlainBoard>
-              <span className="font-score font-bold text-[34px] leading-tight mt-1">{big}</span>
+              <span className="font-score font-bold text-[2.125rem] leading-tight mt-1">{big}</span>
               <span>{text}</span>
               <span className="text-mute">{day(c.when)}</span>
             </li>

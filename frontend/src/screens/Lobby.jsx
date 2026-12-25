@@ -53,7 +53,7 @@ export default function Lobby({ party, avatars, live, onNavigate }) {
         <button type="button" className="btn" onClick={() => setClosing(true)}>Close to phones</button>
       </header>
 
-      <main className="flex-1 min-h-0 grid lg:grid-cols-[minmax(300px,30%)_minmax(0,1fr)] gap-4">
+      <main className="flex-1 min-h-0 grid lg:grid-cols-[minmax(18.75rem,30%)_minmax(0,1fr)] gap-4">
         <section className="rounded-lg bg-sisal text-ink p-5 sm:p-6 flex flex-col gap-4 min-h-0 overflow-auto">
           <h2 className="title">Scan to play</h2>
           {urls.length ? (
@@ -91,11 +91,11 @@ export default function Lobby({ party, avatars, live, onNavigate }) {
             </span>
           </p>
           <div className="flex flex-wrap gap-x-8 gap-y-3 rounded-lg bg-panel p-4">
-            <div className="flex-[1_1_260px]">
+            <div className="flex-[1_1_16.25rem]">
               <p className="text-mute mb-1.5">Who can start a game?</p>
               <Segmented label="Who can start a game?" value={rules.start} onChange={setRule('start')} options={[['anyone', 'Anyone'], ['host', 'Only the host']]} />
             </div>
-            <div className="flex-[1.4_1_320px]">
+            <div className="flex-[1.4_1_20rem]">
               <p className="text-mute mb-1.5">Cheers and jibes from phones</p>
               <Segmented label="Cheers and jibes from phones" value={rules.jibes} onChange={setRule('jibes')} options={[['spoken', 'Read aloud'], ['shown', 'Shown'], ['off', 'Off']]} />
             </div>
@@ -107,7 +107,7 @@ export default function Lobby({ party, avatars, live, onNavigate }) {
         <Dialog title="Close to phones?" onClose={() => setClosing(false)}>
           <p className="text-mute">Everyone’s phone is disconnected.{live ? ' The match carries on here.' : ''} Characters and results are kept.</p>
           <div className="flex flex-wrap gap-3">
-            <button type="button" className="btn-go text-[22px]" onClick={() => { post('/party/close'); onNavigate(live ? 'match' : 'play') }}>Close to phones</button>
+            <button type="button" className="btn-go text-[1.375rem]" onClick={() => { post('/party/close'); onNavigate(live ? 'match' : 'play') }}>Close to phones</button>
             <button type="button" className="btn" onClick={() => setClosing(false)}>Keep it open</button>
           </div>
         </Dialog>

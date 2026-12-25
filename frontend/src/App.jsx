@@ -236,9 +236,9 @@ function App() {
       ) : onLobby ? (
         <Lobby party={party} avatars={avatars} live={live && !game.over} onNavigate={setScreen} />
       ) : (
-        <div className="min-h-dvh">
+        <div className="min-h-dvh flex flex-col">
           <header className="bg-pit">
-            <div className="max-w-[1320px] mx-auto px-4 sm:px-8 flex flex-wrap items-center gap-x-6 gap-y-1 py-2">
+            <div className="max-w-[120rem] mx-auto px-4 sm:px-8 flex flex-wrap items-center gap-x-6 gap-y-1 py-2">
               <span className="font-score font-bold text-3xl">Chalky AI</span>
               <nav aria-label="Main" className="flex gap-1 max-sm:order-last max-sm:w-full">
                 {NAV.map(([id, label]) => (
@@ -260,7 +260,7 @@ function App() {
               The server isn’t running. Start it with ./start.sh and this page will reconnect.
             </p>
           )}
-          <main className="max-w-[1320px] mx-auto px-4 sm:px-8 py-6 sm:py-8">
+          <main className="flex-1 w-full max-w-[120rem] mx-auto px-4 sm:px-8 py-6 sm:py-8 short:py-4 flex flex-col">
             {shownScreen === 'play' && (
               <Play config={config} onPhones={openParty} onStarted={(avatars) => { rememberAvatars(avatars); goToMatch() }} />
             )}

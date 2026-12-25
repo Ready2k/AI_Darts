@@ -23,7 +23,13 @@
   --font-score: 'Barlow Condensed', 'Arial Narrow', sans-serif;
 }
 
+/* A laptop with little height to spare, so menus tighten up instead of scrolling. */
+@custom-variant short (@media (min-width: 64rem) and (max-height: 46rem));
+
 @layer base {
+  /* Everything is sized in rem, so the whole app grows with the window from about
+     1440 by 800 up. Below that it stays at the browser's own text size. */
+  html { font-size: clamp(100%, min(1.11vw, 2vh), 200%); }
   body { margin: 0; background-color: var(--color-baize); color: var(--color-sisal); }
   button:not(:disabled), select { cursor: pointer; }
   dialog::backdrop { background: rgb(10 26 19 / 0.8); }
@@ -36,18 +42,18 @@
       bg-panel text-sisal font-semibold transition-colors hover:border-mute disabled:opacity-45;
   }
   .btn-go {
-    @apply flex items-center justify-center gap-2 min-h-[60px] px-7 rounded-md bg-treble text-white
-      font-score font-bold text-[26px] leading-tight transition-colors hover:bg-[#a91b26] disabled:opacity-45;
+    @apply flex items-center justify-center gap-2 min-h-[3.75rem] px-7 rounded-md bg-treble text-white
+      font-score font-bold text-[1.625rem] leading-tight transition-colors hover:bg-[#a91b26] disabled:opacity-45;
   }
   .btn-quiet {
-    @apply inline-flex items-center justify-center min-h-[60px] px-6 rounded-md border-2 border-current
+    @apply inline-flex items-center justify-center min-h-[3.75rem] px-6 rounded-md border-2 border-current
       font-semibold text-lg hover:bg-black/5;
   }
   .field {
     @apply min-h-11 px-3 rounded-md border border-line bg-baize text-sisal text-base min-w-0;
   }
-  .title { @apply font-score font-bold text-[44px] leading-[1.05]; }
-  .heading { @apply font-score font-bold text-[26px] leading-[1.1]; }
+  .title { @apply font-score font-bold text-[2.75rem] leading-[1.05]; }
+  .heading { @apply font-score font-bold text-[1.625rem] leading-[1.1]; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -69,3 +75,30 @@
 /* A jibe or a big moment arriving. */
 @keyframes pop { from { transform: scale(0.92); opacity: 0; } }
 .animate-pop { animation: pop 0.25s ease-out; }
+
+/* A player's panel on the scoreboard. On a wide screen the panels share out the
+   height, so everything in one is sized from the panel itself: cqw and cqh are 1%
+   of its width and height. --chars is how many digits the longest score has. */
+.score-panel { container-type: inline-size; }
+.score-panel .score { font-size: min(4.5rem, 80cqw / var(--chars)); }
+.score-duel .score { font-size: min(13.75rem, 14vw, 170cqw / var(--chars)); }
+@media (min-width: 64rem) {
+  .score-panel { container-type: size; }
+  .score-panel .name { font-size: clamp(1.25rem, min(9cqw, 20cqh), 3rem); }
+  .score-panel .sub { font-size: clamp(0.9375rem, min(4.5cqw, 11cqh), 1.375rem); }
+  .score-panel .score { font-size: min(90cqw / var(--chars), 80cqh); }
+  .score-panel .slot { min-height: min(2.75rem, 34cqh); font-size: min(1.5rem, 26cqh, 7cqw); }
+  .score-duel .name { font-size: clamp(1.75rem, min(12cqw, 11cqh), 4.5rem); }
+  .score-duel .sub { font-size: clamp(1rem, min(6cqw, 5cqh), 2rem); }
+  .score-duel .score { font-size: min(200cqw / var(--chars), 50cqh); }
+  .score-duel .slot { min-height: clamp(2.25rem, 13cqh, 5.5rem); font-size: clamp(1.25rem, min(9cqw, 8cqh), 3rem); }
+  @container (min-height: 14rem) {
+    .score-row { flex-direction: column; align-items: stretch; justify-content: space-evenly; }
+    .score-info { display: contents; }
+    .score-info > :nth-child(n + 2) { order: 2; }
+    .score-row .score { font-size: min(180cqw / var(--chars), 40cqh); }
+  }
+  @container (max-width: 16rem) { .score-panel .face { display: none; } }
+  /* Too shallow for everything: the score and the darts matter most. */
+  @container (max-height: 7.5rem) { .score-panel .sub { display: none; } }
+}

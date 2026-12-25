@@ -153,9 +153,10 @@ export function Panel({ pl, score, sub, legs = 0, legsToWin = 1, stat, active, v
   const hot = active || won
   return (
     <section aria-label={pl.name} aria-current={active ? 'true' : undefined}
-      className={`flex-1 min-w-0 max-sm:basis-[45%] flex items-center gap-3 max-sm:flex-col-reverse max-sm:items-start max-sm:gap-1 rounded-lg px-4 py-3 transition-colors duration-300 ${
-        mirror ? 'sm:flex-row-reverse sm:text-right' : ''} ${hot ? 'bg-sisal text-ink' : 'bg-panel'}`}>
-      <div className="w-14 h-14 rounded-full overflow-hidden shrink-0 max-lg:hidden" style={{ background: pl.cardBg }}>
+      className={`@container flex-1 min-w-0 max-sm:basis-[45%] rounded-lg transition-colors duration-300 ${hot ? 'bg-sisal text-ink' : 'bg-panel'}`}>
+      <div className={`h-full flex items-center gap-3 max-sm:flex-col-reverse max-sm:items-start max-sm:gap-1 px-4 @max-2xs:px-2.5 py-3 ${
+        mirror ? 'sm:flex-row-reverse sm:text-right' : ''}`}>
+      <div className="w-14 h-14 rounded-full overflow-hidden shrink-0 max-lg:hidden @max-xs:hidden" style={{ background: pl.cardBg }}>
         <Caricature look={pl.look} variant={pl.variant} pose={won ? 'celebrate' : 'idle'} framing="bust" className="w-full h-full" />
       </div>
       <div className="min-w-0 max-w-full sm:flex-1">
@@ -169,7 +170,7 @@ export function Panel({ pl, score, sub, legs = 0, legsToWin = 1, stat, active, v
             const unsure = d?.confidence && d.confidence !== 'confirmed'
             return (
               <span key={i} title={unsure ? 'Not every camera saw this dart' : undefined}
-                className={`min-w-9 sm:min-w-11 h-8 px-1 rounded grid place-items-center border-2 font-score font-bold text-lg leading-none ${
+                className={`min-w-9 sm:min-w-11 sm:@max-sm:min-w-0 sm:@max-sm:flex-1 h-8 px-1 sm:@max-sm:px-0 rounded grid place-items-center border-2 font-score font-bold text-lg sm:@max-2xs:text-base leading-none ${
                   !d ? 'border-dashed border-current opacity-25' : unsure ? 'border-treble' : 'border-current'}`}>
                 {d ? shortLabel(d.label) + (unsure ? '?' : '') : ''}
               </span>
@@ -178,7 +179,7 @@ export function Panel({ pl, score, sub, legs = 0, legsToWin = 1, stat, active, v
         </div>
       </div>
       <div className="flex sm:flex-col items-center gap-2 sm:gap-1 shrink-0">
-        <div className="font-score font-bold text-5xl sm:text-7xl leading-[0.85] tabular-nums">{score}</div>
+        <div className="font-score font-bold text-5xl sm:text-7xl @max-2xs:text-5xl leading-[0.85] tabular-nums">{score}</div>
         {legsToWin > 1 && (
           <div className="flex gap-1" role="img" aria-label={`${legs} of ${legsToWin} legs`}>
             {Array.from({ length: legsToWin }, (_, k) => (
@@ -186,6 +187,7 @@ export function Panel({ pl, score, sub, legs = 0, legsToWin = 1, stat, active, v
             ))}
           </div>
         )}
+      </div>
       </div>
     </section>
   )
@@ -325,7 +327,7 @@ export const CSS = `
 .cin-rise3 { animation: cin-up .7s .55s both ease-out; }
 @keyframes cin-up { from { opacity:0; transform:translateY(26px); } to { opacity:1; transform:translateY(0); } }
 
-.cin-card { width:min(340px, 80vw); height:min(560px, 78vh); background:var(--color-sisal); border-radius:12px;
+.cin-card { width:min(21.25rem, 80vw); height:min(35rem, 78vh); background:var(--color-sisal); border-radius:12px;
   position:relative; display:flex; flex-direction:column;
   box-shadow: 0 30px 90px rgba(0,0,0,.5);
   animation: cin-card-in 1s cubic-bezier(.2,1.3,.3,1) both, cin-card-float 4.5s 1s ease-in-out infinite alternate; }
@@ -347,11 +349,11 @@ export const CSS = `
   background:linear-gradient(105deg, transparent 40%, rgba(255,255,255,.22) 50%, transparent 60%);
   mix-blend-mode:screen; animation: cin-walkon-strobe 2.6s ease-in-out infinite; }
 @keyframes cin-walkon-strobe { 0% { transform:translateX(-120%); } 55%,100% { transform:translateX(120%); } }
-.cin-card-tab { width:64px; height:16px; background:#d9cdb0; border-radius:0 0 12px 12px;
+.cin-card-tab { width:4rem; height:1rem; background:#d9cdb0; border-radius:0 0 12px 12px;
   margin:0 auto 6px; box-shadow:inset 0 -2px 4px rgba(0,0,0,.15); }
-.cin-card-tab::after { content:''; display:block; width:26px; height:7px; border-radius:999px;
+.cin-card-tab::after { content:''; display:block; width:1.625rem; height:7px; border-radius:62.4375rem;
   background:var(--color-pit); margin:4px auto 0; }
-.cin-card-heart { position:absolute; top:14px; right:16px; width:26px; height:26px; }
+.cin-card-heart { position:absolute; top:0.875rem; right:1rem; width:1.625rem; height:1.625rem; }
 .cin-blister { border-radius:18px; position:relative; overflow:hidden; padding:10px;
   box-shadow: inset 0 0 0 4px rgba(255,255,255,.55), inset 0 12px 34px rgba(255,255,255,.35), 0 4px 12px rgba(0,0,0,.18); }
 .cin-blister-shine { position:absolute; inset:0; pointer-events:none;
@@ -361,12 +363,17 @@ export const CSS = `
 .cin-acc { background:#f6efdd; border-radius:12px; padding:5px; aspect-ratio:1;
   box-shadow: inset 0 0 0 3px rgba(255,255,255,.6), 0 2px 6px rgba(0,0,0,.12); }
 
-.cin-board-glow { position:absolute; width:62vmin; height:62vmin; border-radius:50%;
+.cin-board-glow { position:absolute; width:100cqh; height:100cqh; border-radius:50%;
   background:radial-gradient(circle, rgba(242,230,198,.1), transparent 65%); filter:blur(10px); }
 .cin-zoom { transition: transform .95s cubic-bezier(.5,0,.2,1); will-change: transform;
   filter: drop-shadow(0 26px 60px rgba(0,0,0,.7)); }
 
-.cin-sidechar { position:absolute; bottom:0; width:clamp(100px, 12vw, 180px);
+/* The match stage. Its board and the players beside it are sized from it (cqw and
+   cqh), so they take whatever the bar above and the scores below leave. */
+.cin-stage { container-type:size; }
+.cin-board { width:min(100cqw, 100cqh - 1rem); aspect-ratio:1; }
+.cin-sidechar { position:absolute; bottom:0;
+  width:max(100px, min((100cqw - 100cqh) * .42, (100cqh - 3rem) * .66));
   transition: opacity .4s, filter .4s; z-index:5; }
 .cin-bob { animation: cin-bob 2.6s ease-in-out infinite; }
 @keyframes cin-bob { 0%, 100% { transform:translateY(0); } 50% { transform:translateY(-6px); } }
@@ -381,29 +388,29 @@ export const CSS = `
 
 .cin-replay-badge { position:absolute; top:16%; left:50%; transform:translateX(-50%);
   padding:4px 18px; border-radius:6px; background:var(--color-treble); color:#fff;
-  font-family:var(--font-score); font-weight:700; font-size:24px; animation: cin-blink 1s infinite; z-index:20; }
+  font-family:var(--font-score); font-weight:700; font-size:1.5rem; animation: cin-blink 1s infinite; z-index:20; }
 .cin-winscene-headline { position:absolute; bottom:9%; left:50%; transform:translateX(-50%);
   font-family:var(--font-score); font-weight:700; font-size:clamp(32px, 6vw, 80px); line-height:1; text-align:center;
-  white-space:nowrap; color:var(--color-sisal); text-shadow:0 6px 30px rgba(0,0,0,.7);
+  white-space:nowrap; color:var(--color-sisal); text-shadow:0 6px 1.875rem rgba(0,0,0,.7);
   animation: cin-up .5s .3s both; z-index:21; }
 .cin-banner { position:absolute; bottom:5%; left:50%; transform:translateX(-50%);
   padding:6px 24px; border-radius:6px; background:var(--color-pit);
-  font-family:var(--font-score); font-weight:600; font-size:26px;
+  font-family:var(--font-score); font-weight:600; font-size:1.625rem;
   white-space:nowrap; animation: cin-up .45s both; z-index:20; }
 .cin-drama { position:absolute; top:13%; left:50%;
   padding:0 .4em; border-radius:6px; background:var(--color-treble); color:#fff;
-  font-family:var(--font-score); font-size:clamp(28px, 4.4vw, 56px); font-weight:700; white-space:nowrap;
+  font-family:var(--font-score); font-size:clamp(1.75rem, 4.4vw, 3.5rem); font-weight:700; white-space:nowrap;
   animation: cin-drama-in .5s cubic-bezier(.2,1.4,.3,1) both; z-index:20; }
 @keyframes cin-drama-in { 0% { opacity:0; transform:translateX(-50%) scale(2.4); }
   100% { opacity:1; transform:translateX(-50%) scale(1); } }
 
-.cin-hint { margin-bottom:6px; padding:4px 24px; border-radius:6px; background:var(--color-sisal); color:var(--color-ink);
-  font-family:var(--font-score); font-weight:700; font-size:30px; line-height:1.2; white-space:pre-wrap; text-align:center;
+.cin-hint { margin-bottom:6px; padding:4px 1.5rem; border-radius:6px; background:var(--color-sisal); color:var(--color-ink);
+  font-family:var(--font-score); font-weight:700; font-size:1.875rem; line-height:1.2; white-space:pre-wrap; text-align:center;
   animation: cin-up .4s both; z-index:30; }
 
 .cin-bigcall { font-family:var(--font-score); font-size:clamp(90px, 22vw, 300px); font-weight:700; line-height:.85; text-align:center;
   color:var(--color-sisal); text-shadow:0 10px 44px rgba(0,0,0,.6); animation: cin-call-in .55s cubic-bezier(.2,1.5,.3,1) both; }
-.cin-bigcall-sub { margin-top:14px; padding:0 .5em; border-radius:6px; background:var(--color-treble); color:#fff; text-align:center;
+.cin-bigcall-sub { margin-top:0.875rem; padding:0 .5em; border-radius:6px; background:var(--color-treble); color:#fff; text-align:center;
   font-family:var(--font-score); font-weight:700; font-size:clamp(24px, 4vw, 56px); animation: cin-up .5s .15s both; }
 @keyframes cin-call-in { 0% { opacity:0; transform:scale(2.6); } 60% { opacity:1; transform:scale(.96); }
   100% { transform:scale(1); } }
@@ -426,13 +433,23 @@ export const CSS = `
 @keyframes cin-fall { 0% { transform:translateY(-6vh) rotate(0) translateX(0); }
   100% { transform:translateY(115vh) rotate(680deg) translateX(var(--sway, 0px)); } }
 
-.cin-rules { width:min(680px, 92vw); max-height:calc(100dvh - 150px); overflow:auto; border-radius:12px; padding:30px 36px; text-align:center;
+.cin-rules { width:min(42.5rem, 92vw); max-height:calc(100dvh - 9.375rem); overflow:auto; border-radius:12px; padding:1.875rem 2.25rem; text-align:center;
   background:var(--color-sisal); color:var(--color-ink); animation: cin-pop-in .6s cubic-bezier(.2,1.4,.3,1) both; }
-.cin-h2h { width:min(640px, 92vw); border-radius:12px; padding:30px 34px 28px; text-align:center;
+/* A small laptop: keep the button that starts the match in sight. */
+@media (min-width:64rem) and (max-height:46rem) {
+  .cin-rules { padding:1rem 2.25rem 1.25rem; }
+  .cin-rules .th-emblem { font-size:2.75rem; margin:0; }
+  .cin-rules .cin-rules-title { font-size:3.5rem; }
+  .cin-rules .text-xl { margin-bottom:1rem; }
+  .cin-rules li + li { margin-top:.5rem; }
+  .cin-rules p { margin-top:.75rem; }
+  .cin-rules .btn-go { margin-top:.75rem; min-height:3.25rem; }
+}
+.cin-h2h { width:min(40rem, 92vw); border-radius:12px; padding:1.875rem 2.125rem 1.75rem; text-align:center;
   background:var(--color-sisal); color:var(--color-ink); animation: cin-pop-in .6s cubic-bezier(.2,1.4,.3,1) both; }
-.cin-h2h-tale { font-family:var(--font-score); font-size:clamp(32px, 5vw, 52px); font-weight:700; line-height:1; }
-.cin-rules-title { font-family:var(--font-score); font-size:clamp(56px, 9vw, 104px); line-height:.9; font-weight:700; }
-.cin-winner { width:min(560px, 94vw); border-radius:12px; padding:30px 28px; text-align:center;
+.cin-h2h-tale { font-family:var(--font-score); font-size:clamp(2rem, 5vw, 3.25rem); font-weight:700; line-height:1; }
+.cin-rules-title { font-family:var(--font-score); font-size:clamp(3.5rem, 9vw, 6.5rem); line-height:.9; font-weight:700; }
+.cin-winner { width:min(35rem, 94vw); border-radius:12px; padding:1.875rem 1.75rem; text-align:center;
   background:var(--color-sisal); color:var(--color-ink); animation: cin-pop-in .6s cubic-bezier(.2,1.4,.3,1) both; }
 
 /* ── Losing / elimination: SideChar slump + trudge off-frame ──────────────── */

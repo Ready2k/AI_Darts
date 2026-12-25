@@ -101,12 +101,12 @@ function Results({ picked, onPick, onNavigate }) {
       </div>
 
       <div className="flex flex-wrap gap-8">
-        <section className="flex-[2_1_460px] min-w-0 rounded-lg bg-panel p-5">
+        <section className="flex-[2_1_28.75rem] min-w-0 rounded-lg bg-panel p-5">
           <h2 className="heading mb-3">Average in recent X01 matches</h2>
           {averages.length ? <AverageChart points={averages.slice(-10)} />
             : <p className="text-mute">Play 301, 501 or 701 to start the chart.</p>}
         </section>
-        <dl className="flex-[1_1_260px] rounded-lg bg-panel p-5 flex flex-col justify-between gap-2">
+        <dl className="flex-[1_1_16.25rem] rounded-lg bg-panel p-5 flex flex-col justify-between gap-2">
           {tiles.map(([label, value]) => (
             <div key={label} className="flex items-baseline justify-between gap-4">
               <dt className="text-mute">{label}</dt>
@@ -117,7 +117,7 @@ function Results({ picked, onPick, onNavigate }) {
       </div>
 
       <div className="flex flex-wrap gap-8">
-        <section className="flex-[1_1_420px] min-w-0">
+        <section className="flex-[1_1_26.25rem] min-w-0">
           <h2 className="heading mb-3">Leaderboard</h2>
           <div className="overflow-x-auto rounded-lg bg-panel">
             <table className="w-full text-left tabular-nums">
@@ -141,7 +141,7 @@ function Results({ picked, onPick, onNavigate }) {
             </table>
           </div>
         </section>
-        <section className="flex-[1_1_420px] min-w-0">
+        <section className="flex-[1_1_26.25rem] min-w-0">
           <h2 className="heading mb-3">Recent matches</h2>
           <ul className="rounded-lg bg-panel divide-y divide-line">
             {history.data.slice(0, 12).map((m, i) => (
