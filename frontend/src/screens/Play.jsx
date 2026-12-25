@@ -4,7 +4,7 @@ import AvatarPicker from '../components/AvatarPicker'
 import Segmented from '../components/Segmented'
 import { post } from '../config/api'
 import { load, store } from '../config/storage'
-import { GAMES } from '../config/games'
+import { GAMES, LENGTHS } from '../config/games'
 import { NEMESIS_AVATAR_ID, NEMESIS_NAME } from '../config/avatars'
 import { unlockAudio } from '../cinematic/audio'
 
@@ -194,8 +194,8 @@ export default function Play({ config, onStarted, onPhones }) {
               <Segmented label="Race to" value={setup.gotchaTarget} onChange={(v) => set({ gotchaTarget: v })} options={numbers([201, 301, 501])} />
             </Rule>
           )}
-          <Rule label="Best of">
-            <Segmented label="Best of, in legs" value={setup.legs} onChange={(v) => set({ legs: v })} options={numbers([1, 3, 5])} />
+          <Rule label="Match">
+            <Segmented label="Match length" value={setup.legs} onChange={(v) => set({ legs: v })} options={LENGTHS} className="[&>button]:px-1" />
           </Rule>
         </div>
 

@@ -3,7 +3,7 @@
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 
-from dartboard import Hit
+from dartboard import Hit, score_detail
 import games
 import game as x01
 
@@ -17,6 +17,7 @@ def double(n):  return H(f"D{n}", 2 * n, "DOUBLE", n, 2)
 def treble(n):  return H(f"T{n}", 3 * n, "TRIPLE", n, 3)
 INNER_BULL = H("DBull", 50, "INNER_BULL", 25, 1)
 OUTER_BULL = H("Bull", 25, "OUTER_BULL", 25, 1)
+MISS = H("Miss", 0, "MISS", 0, 1)
 
 
 def test_count_up():
@@ -401,6 +402,87 @@ def test_to_dict_shape():
     print("to_dict_shape OK")
 
 
+def _play_out(g, darts, legs):
+    """Throw `darts` over and over until `legs` legs have been won."""
+    i = 0
+    while g.leg_no <= legs and not g.over:
+        g.record_hit(darts(g, i))
+        i += 1
+        assert i < 5000, g.mode
+    return g
+
+
+def test_legs_every_mode():
+    """Best of 3: a won leg starts a fresh one, and two of them win the match."""
+    import ai
+    import random
+    random.seed(7)
+    for mode in ("Cricket", "Around the Clock", "Shanghai", "Count Up", "Killer", "Halve It",
+                 "Gotcha", "Baseball", "Bob's 27", "Scram"):
+        def make(legs):
+            return games.create_game(mode, ["A", "B"], legs_to_win=legs)
+
+        def darts(g, i):
+            x, y = ai.decide_target(g)
+            return score_detail(x + random.gauss(0, 6), y + random.gauss(0, 6))
+
+        fresh = make(2)
+        g = _play_out(make(2), darts, 1)
+        assert not g.over and "wins the leg" in g.message, (mode, g.message)
+        assert sorted(p.legs for p in g.players) == [0, 1], mode
+        assert (g.current, g.leg_starter, g.round_no, g.turn) == (1, 1, 1, []), mode
+        if mode != "Scram":         # its roles swap with the starter
+            assert [(p.score, p.state) for p in g.players] == \
+                [(p.score, p.state) for p in fresh.players], mode
+        assert g.last_thrower() in (0, 1) and g.to_dict()["display_turn"], mode
+
+        # Undo goes back into the leg that was won, and the dart wins it again.
+        won = g.to_dict()
+        hit = g._undo_stack[-1]["action"][0]
+        assert g.undo() and g.leg_no == 1 and not any(p.legs for p in g.players), mode
+        g.record_hit(hit)
+        assert g.to_dict()["players"] == won["players"] and g.leg_no == 2, mode
+
+        _play_out(g, darts, 99)
+        assert g.over and g.winner.sets == 1, mode
+        assert not _play_out(make(1), darts, 99).leg_no > 1, mode     # one game stays one
+    print("legs_every_mode OK")
+
+
+def test_legs_details():
+    g = games.create_game("Killer", ["A", "B"], lives=1, legs_to_win=2)
+    g.assign_numbers([7, 12])
+    ev = [g.record_hit(h) for h in (treble(7), single(12))][-1]
+    assert ev["leg_won"] and ev["turn_over"] and not ev["match_won"]
+    assert [p.state["number"] for p in g.players] == [7, 12]    # kept from the wheel
+    assert g.last_thrower() == 0 and g.current == 1 and g.visit_no == 1
+
+    g = games.create_game("Baseball", ["A", "B"], rounds=1, legs_to_win=2)
+    for _ in range(6):
+        g.record_hit(MISS)
+    assert g.rounds == 2                                        # extra inning
+    for h in (single(2), MISS, MISS, MISS, MISS, MISS):
+        g.record_hit(h)
+    assert g.players[0].legs == 1 and g.rounds == 1
+
+    g = games.create_game("Scram", ["A", "B"], legs_to_win=2)
+    kill = [single(n) for n in (20, 19, 18, 17, 16, 15)] + [OUTER_BULL]
+    while g.leg_no == 1:
+        blocker = g.players[g.blocker_idx] is g.player
+        g.record_hit(next(h for h in kill if g._target_of(h) not in g.killed) if blocker
+                     else MISS if g.current == 0 else single(20))
+    assert [p.state["role"] for p in g.players] == ["scorer", "blocker"] and g.current == 1
+
+    # Misread: the dart that won the leg was really a miss.
+    g = games.create_game("Count Up", ["A", "B"], rounds=1, legs_to_win=2)
+    for h in (single(20), single(20), single(20), single(20), single(20), treble(20)):
+        g.record_hit(h)
+    assert g.players[1].legs == 1
+    g.correct_dart(6, MISS)
+    assert [p.legs for p in g.players] == [1, 0] and g.leg_no == 2
+    print("legs_details OK")
+
+
 if __name__ == "__main__":
     test_count_up()
     test_around_the_clock()
@@ -424,4 +506,6 @@ if __name__ == "__main__":
     test_new_modes_ai()
     test_undo_alt()
     test_to_dict_shape()
+    test_legs_every_mode()
+    test_legs_details()
     print("\nAll games tests passed.")
