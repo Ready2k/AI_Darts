@@ -22,11 +22,11 @@ function Section({ title, children }) {
 function Row({ label, hint, children }) {
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-      <div className="flex-[1_1_180px]">
+      <div className="flex-[1_1_11.25rem]">
         <div className="font-semibold">{label}</div>
-        {hint && <div className="text-mute text-[15px]">{hint}</div>}
+        {hint && <div className="text-mute text-[0.9375rem]">{hint}</div>}
       </div>
-      <div className="flex-[2_1_240px] min-w-0">{children}</div>
+      <div className="flex-[2_1_15rem] min-w-0">{children}</div>
     </div>
   )
 }
@@ -61,7 +61,7 @@ function Scoring({ config, onSave }) {
             placeholder="ws://localhost:3180/api/events" className="field w-full" />
         </Row>
       )}
-      {dirty && <button type="button" disabled={state === 'busy'} onClick={save} className="btn-go text-[22px]">{state === 'busy' ? 'Saving…' : 'Save'}</button>}
+      {dirty && <button type="button" disabled={state === 'busy'} onClick={save} className="btn-go text-[1.375rem]">{state === 'busy' ? 'Saving…' : 'Save'}</button>}
       {state && state !== 'busy' && <p role="alert" className="font-semibold">{state}</p>}
       {config.source === 'autodarts' ? (
         <p className="text-mute">Autodarts looks after the cameras. Line them up in its own board manager, usually at http://localhost:3180.</p>
@@ -106,8 +106,9 @@ export default function SettingsScreen({ config, onSaveConfig, hasLiveGame, broa
   const [recording, setRecording] = useState(() => load('debugRecording', false))
 
   return (
-    <div className="max-w-3xl flex flex-col gap-5">
+    <div className="flex flex-col gap-5 max-lg:max-w-3xl">
       <h1 className="title">Settings</h1>
+      <div className="grid lg:grid-cols-2 gap-5 items-start">
 
       <Section title="Match night">
         <Row label="Match screen" hint="You can switch during a match too">
@@ -129,6 +130,7 @@ export default function SettingsScreen({ config, onSaveConfig, hasLiveGame, broa
         </Row>
       </Section>
 
+      <div className="flex flex-col gap-5">
       <Scoring config={config} onSave={onSaveConfig} />
 
       <Section title="Fixing problems">
@@ -144,6 +146,8 @@ export default function SettingsScreen({ config, onSaveConfig, hasLiveGame, broa
         </Row>
         <Row label="Finished for the night"><StopServer /></Row>
       </Section>
+      </div>
+      </div>
     </div>
   )
 }

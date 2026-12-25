@@ -24,14 +24,14 @@ function Session({ name, avatarMap, blocked, onStart, onSwitch }) {
   }
   return (
     <div className="flex flex-col gap-10">
-      <section className="rounded-lg bg-panel grid md:grid-cols-[minmax(0,280px)_minmax(0,1fr)] gap-x-9 items-end px-6 sm:px-9 pt-6 sm:pt-8">
+      <section className="rounded-lg bg-panel grid md:grid-cols-[minmax(0,17.5rem)_minmax(0,1fr)] gap-x-9 items-end px-6 sm:px-9 pt-6 sm:pt-8">
         <Caricature look={COACH_LOOK} pose={session.done ? 'proud' : 'idle'} framing="0 -22 200 222" className="w-full max-h-80 max-md:order-2 max-md:max-h-52" />
         <div className="flex flex-col items-start gap-4 self-center pb-6 sm:pb-8">
           <p className="flex items-center gap-3 font-semibold text-lg">
             <Avatar id={avatarMap[name]} className="w-11 h-11" />{name}
             <button type="button" className="btn" onClick={onSwitch}>Switch player</button>
           </p>
-          <h1 className="title text-balance max-sm:text-[34px]">{session.title}</h1>
+          <h1 className="title text-balance max-sm:text-[2.125rem]">{session.title}</h1>
           <p className="text-lg max-w-[62ch]">{session.text}</p>
           <button type="button" className="btn-go" disabled={busy || blocked} onClick={() => start()}>
             {session.done ? 'Start another session' : session.begun ? 'Carry on' : 'Start today’s session'}
@@ -56,12 +56,12 @@ function Session({ name, avatarMap, blocked, onStart, onSwitch }) {
 export default function Coach({ avatarMap, picked, onPick, blocked, onStart }) {
   if (picked) return <Session key={picked} name={picked} avatarMap={avatarMap} blocked={blocked} onStart={onStart} onSwitch={() => onPick(null)} />
   return (
-    <div className="flex flex-col gap-6 max-w-4xl">
+    <div className="flex flex-col gap-6">
       <div>
         <h1 className="title">Who’s practising?</h1>
         <p className="text-lg text-mute mt-2">The coach learns from each player’s own darts, in matches and in practice.</p>
       </div>
-      <PlayerPicker avatarMap={avatarMap} onPick={onPick} />
+      <PlayerPicker large avatarMap={avatarMap} onPick={onPick} />
     </div>
   )
 }

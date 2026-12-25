@@ -27,7 +27,7 @@ export function DrillBoard({ practice, darts, onPick, className }) {
 
 export function CoachSays({ text, className = '' }) {
   return (
-    <div className={`grid grid-cols-[76px_minmax(0,1fr)] sm:grid-cols-[104px_minmax(0,1fr)] gap-3.5 items-center ${className}`}>
+    <div className={`grid grid-cols-[4.75rem_minmax(0,1fr)] sm:grid-cols-[6.5rem_minmax(0,1fr)] gap-3.5 items-center ${className}`}>
       <span className="rounded-full overflow-hidden aspect-square" style={{ background: COACH_COLOUR }}>
         <Caricature look={COACH_LOOK} framing="bust" className="w-full h-full" />
       </span>
@@ -41,7 +41,7 @@ export function Pips({ pips }) {
   return (
     <div role="img" aria-label={`${hit} hit, ${pips.filter(Boolean).length} of ${pips.length} done`} className="flex flex-wrap gap-1.5">
       {pips.map((p, i) => (
-        <span key={i} className={`w-[18px] h-[18px] rounded-full border-2 ${p === 'hit' ? 'bg-sisal border-sisal' : p === 'miss' ? 'bg-line border-line' : 'border-line'}`} />
+        <span key={i} className={`w-[1.125rem] h-[1.125rem] rounded-full border-2 ${p === 'hit' ? 'bg-sisal border-sisal' : p === 'miss' ? 'bg-line border-line' : 'border-line'}`} />
       ))}
     </div>
   )
@@ -54,7 +54,7 @@ export function DrillFacts({ facts }) {
         <div key={label}>
           <dt className="text-mute">{label}</dt>
           <dd className="font-score font-bold text-4xl leading-tight">{value}</dd>
-          <dd className="text-mute text-[15px] min-h-6">{note}</dd>
+          <dd className="text-mute text-[0.9375rem] min-h-6">{note}</dd>
         </div>
       ))}
     </dl>

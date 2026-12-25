@@ -40,8 +40,8 @@ export function Costs({ costs }) {
       <h2 className="heading mb-4">What’s costing you</h2>
       <ul className="flex flex-col gap-3.5">
         {costs.map(([n, text]) => (
-          <li key={text} className="grid grid-cols-[84px_minmax(0,1fr)] gap-4 items-baseline">
-            <span className="font-score font-bold text-[38px] leading-none">{n}</span><span>{text}</span>
+          <li key={text} className="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-4 items-baseline">
+            <span className="font-score font-bold text-[2.375rem] leading-none">{n}</span><span>{text}</span>
           </li>
         ))}
       </ul>

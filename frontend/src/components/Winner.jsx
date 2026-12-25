@@ -28,14 +28,14 @@ export default function Winner({ game, avatarMap, onNavigate, onReplay }) {
 
   return (
     <section aria-label="Result"
-      className="absolute inset-0 overflow-auto grid lg:grid-cols-[minmax(300px,1fr)_minmax(0,1.5fr)] bg-sisal text-ink">
+      className="absolute inset-0 overflow-auto grid lg:grid-cols-[minmax(18.75rem,1fr)_minmax(0,1.5fr)] bg-sisal text-ink">
       <div className="bg-treble flex items-end justify-center overflow-hidden min-h-0 max-lg:h-[32vh]">
         <Caricature look={wearKit(persona.look, cupKit(game, player.name))} pose="celebrate" className="h-full max-h-[86vh] w-auto max-w-full" />
       </div>
       <div className="flex flex-col justify-center gap-6 p-6 sm:p-10 lg:p-14">
         <div>
           <p className="text-lg text-dim font-medium">{gameTitle(game)}</p>
-          <h1 className="font-score font-bold text-[clamp(56px,9vw,128px)] leading-[0.9] break-words">
+          <h1 className="font-score font-bold text-[clamp(3.5rem,9vw,8rem)] leading-[0.9] break-words">
             {player.name} wins
           </h1>
           {lastDart && <p className="text-xl mt-3">Won it with {shortLabel(lastDart.label)}.</p>}

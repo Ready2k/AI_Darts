@@ -56,7 +56,7 @@ export default function VoicePicker() {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
-        <select value={selected} onChange={(e) => choose(e.target.value)} aria-label="Caller voice" className="field flex-[1_1_220px]">
+        <select value={selected} onChange={(e) => choose(e.target.value)} aria-label="Caller voice" className="field flex-[1_1_13.75rem]">
           <option value="">Best voice on this computer</option>
           <optgroup label="Match callers (recommended)">{KOKORO_VOICES.filter((v) => v.pack).map(caller)}</optgroup>
           <optgroup label="More callers, slower to answer">{KOKORO_VOICES.filter((v) => !v.pack).map(caller)}</optgroup>

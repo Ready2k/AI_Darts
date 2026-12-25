@@ -1020,9 +1020,9 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       {/* Match stage */}
       {phase === 'match' && (
         <div className="absolute inset-0 z-10 flex flex-col pt-16 max-sm:pt-32">
-          <div className="flex-1 relative flex items-center justify-center min-h-0 py-2">
+          <div className="cin-stage flex-1 relative flex items-center justify-center min-h-0">
             <div className="cin-board-glow" />
-            <div className="cin-zoom h-full max-h-[64vh] max-w-full aspect-square">
+            <div className="cin-zoom cin-board">
               <BroadcastBoard darts={darts} targets={boardTargets(game)} targetColor={activeColor} onPick={input.onPick} />
             </div>
             {/* Flanking caricatures. For 1-2 players, left=P1 / right=P2. For 3+

@@ -26,7 +26,7 @@ export default function AvatarPicker({ selectedId, onChange, playerName, kit }) 
       </button>
       {open && (
         <Dialog title="Choose a character" onClose={() => setOpen(false)}>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(110px,1fr))] gap-2">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(6.875rem,1fr))] gap-2">
             {getAllPersonas().map((p) => (
               <button key={p.id} type="button" onClick={() => { onChange(p.id); setOpen(false) }}
                 aria-pressed={p.id === selected.id}

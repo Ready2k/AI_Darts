@@ -61,7 +61,7 @@ function Options({ part, look, bg, onPick, lockFor }) {
   return (
     <fieldset className="min-w-0">
       <legend className="text-mute font-semibold mb-1.5">{label}</legend>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-2">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
         {Object.entries(options).map(([id, name]) => {
           const on = look[part] === id
           const lock = lockFor(id)
@@ -116,10 +116,10 @@ export default function PersonaEditor({ persona, onSave, onClose, save: keep }) 
 
   return (
     <Dialog title={keep ? 'Your player' : editingCustom ? 'Edit character' : 'New character'} wide onClose={onClose}>
-      <div className="grid md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] gap-5 items-start">
+      <div className="grid md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] gap-5 items-start">
         <div>
           <div className="rounded-lg overflow-hidden" style={{ background: bg }}>
-            <Caricature look={look} pose={pose} className="block w-full h-[min(46vh,380px)] max-md:h-60 pt-3" />
+            <Caricature look={look} pose={pose} className="block w-full h-[min(46vh,23.75rem)] max-md:h-60 pt-3" />
             <div className="bg-sisal text-ink px-4 py-3 break-words">
               <div className="heading">{name || 'Nickname'}</div>
               {catchphrase && <div className="text-dim">“{catchphrase}”</div>}
@@ -145,7 +145,7 @@ export default function PersonaEditor({ persona, onSave, onClose, save: keep }) 
             ))}
           </div>
           {/* A fixed height, so the dialog doesn't jump between tabs. */}
-          <div className="flex flex-col gap-4 md:h-[min(58vh,560px)] md:overflow-y-auto p-1 -m-1">
+          <div className="flex flex-col gap-4 md:h-[min(58vh,35rem)] md:overflow-y-auto p-1 -m-1">
             {keys.map((key) => (COLOURS[key]
               ? <Swatches key={key} label={COLOURS[key][0]} colours={COLOURS[key][1]} value={look[key]} onPick={pick(key)} lockFor={lockFor(key)} />
               : <Options key={key} part={key} look={look} bg={bg} onPick={pick(key)} lockFor={lockFor(key)} />))}
