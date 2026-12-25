@@ -4,12 +4,12 @@ full server + adapter + cinematic frontend can be developed and demoed WITHOUT a
 board. Streams a scripted 501 game that ends on a D12 checkout, using the exact
 message shape captured live from board manager v1.0.7.
 
-    python3 mock_autodarts.py                      # ws://0.0.0.0:3180/api/events (loops)
-    python3 mock_autodarts.py --port 13180 --once --delay 0.4
+    python3 src/mock_autodarts.py                      # ws://127.0.0.1:3180/api/events (loops)
+    python3 src/mock_autodarts.py --port 13180 --once --delay 0.4
 
 Drive the app with it (separate terminals):
-    python3 mock_autodarts.py
-    DETECTION_SOURCE=autodarts AUTODARTS_URL=ws://localhost:3180/api/events python3 server.py
+    python3 src/mock_autodarts.py
+    DETECTION_SOURCE=autodarts AUTODARTS_URL=ws://localhost:3180/api/events python3 src/server.py
     (start a 501 game in the frontend and watch it score + check out)
 
 The message builders are importable so tests can exercise the full adapter→game
@@ -117,7 +117,7 @@ async def _serve_client(ws, delay, once):
 async def main(argv=None):
     import websockets
     ap = argparse.ArgumentParser(description="Mock Autodarts board manager (/api/events).")
-    ap.add_argument("--host", default="0.0.0.0")
+    ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=3180)
     ap.add_argument("--delay", type=float, default=1.2, help="seconds between darts")
     ap.add_argument("--once", action="store_true", help="play one game then idle")

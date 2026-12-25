@@ -29,9 +29,9 @@ deliberately out of scope — this rig is for understanding what each camera and
 the triangulation produce on a given recorded frame.
 
 Usage:
-    python3 replay.py debug_recordings/match_20260613_221200          # all frames
-    python3 replay.py <dir> --frames 660-708                          # a range
-    python3 replay.py <dir> --frames 708 --canonical out.png          # dump warp
+    python3 src/replay.py debug_recordings/match_20260613_221200          # all frames
+    python3 src/replay.py <dir> --frames 660-708                          # a range
+    python3 src/replay.py <dir> --frames 708 --canonical out.png          # dump warp
 
 Importable:
     rec = Recording("debug_recordings/match_20260613_221200")

@@ -445,8 +445,12 @@ class CameraReader:
                         break
 
     def get_frame(self):
+        """Latest frame, or None. The SAME array object is returned until the
+        camera delivers another, so callers can detect a new frame with `is not`.
+        It is shared: treat it as read-only. (cap.read() allocates a new array for
+        every frame, so a returned frame is never overwritten.)"""
         with self._lock:
-            return self._frame.copy() if self._frame is not None else None
+            return self._frame
 
 
 # ── Audio ──────────────────────────────────────────────────────────────────────
@@ -508,7 +512,12 @@ def roi_from_homography(H, shape):
 
 
 def capture_background(readers, n_frames=20, warmup_frames=30, homographies=None,
-                       per_cam_timeout=10.0):
+                       per_cam_timeout=10.0, stop=None):
+    """Average `n_frames` DISTINCT frames per camera into an empty-board reference,
+    after discarding `warmup_frames` distinct frames. `stop` (a threading.Event)
+    abandons the capture so the cameras can be handed over promptly. Cameras that
+    deliver nothing are missing from the result."""
+    stop = stop or threading.Event()
     print("Capturing background - keep board empty...")
     backgrounds = {}
     rois        = {}
@@ -528,20 +537,18 @@ def capture_background(readers, n_frames=20, warmup_frames=30, homographies=None
         drained = 0
         last_frame = None
         deadline = time.time() + per_cam_timeout
-        while drained < warmup_frames and time.time() < deadline:
+        while drained < warmup_frames and time.time() < deadline and not stop.is_set():
             frame = reader.get_frame()
-            if frame is None:
+            if frame is None or frame is last_frame:
                 time.sleep(0.005)
                 continue
-            if frame is not last_frame:
-                drained += 1
-                last_frame = frame
+            drained += 1
+            last_frame = frame
 
         accum = None
         count = 0
-        last_frame = None
         deadline = time.time() + per_cam_timeout
-        while count < n_frames and time.time() < deadline:
+        while count < n_frames and time.time() < deadline and not stop.is_set():
             frame = reader.get_frame()
             if frame is None or frame is last_frame:
                 time.sleep(0.005)
@@ -1170,6 +1177,8 @@ def start_detection():
         if _worker_thread is not None and _worker_thread.is_alive():
             return
         _worker_stop.clear()
+        # Key presses left over from before this start must not act on the new run.
+        DETECT_EVENTS.clear()
         _worker_thread = threading.Thread(
             target=_run_detection, args=(DETECT_EVENTS,), daemon=True)
         _worker_thread.start()
@@ -1767,9 +1776,10 @@ def _run_detection(event_queue):
     if homographies:
         print(f"Alignment loaded for cameras: {sorted(homographies.keys())} — board view enabled")
     else:
-        print("No alignment.json found — run './start.sh align' to enable merged board view")
+        print("No alignment.json found — use the Align tab to enable merged board view")
 
-    backgrounds, rois, board_info = capture_background(readers, homographies=homographies)
+    backgrounds, rois, board_info = capture_background(
+        readers, homographies=homographies, stop=_worker_stop)
     # Drop any camera that produced no background (skipped on timeout) so the
     # detection loop below — which indexes backgrounds[reader.index] — only ever
     # sees cameras that are actually delivering frames.
@@ -1938,7 +1948,8 @@ def _run_detection(event_queue):
                     if g is not None:
                         backgrounds[r.index] = cv2.addWeighted(
                             backgrounds[r.index], 0.95, g, 0.05, 0)
-                        bg_detect[r.index] = backgrounds[r.index].copy()
+                        # A new array each time and never written to: share it.
+                        bg_detect[r.index] = backgrounds[r.index]
 
             def _reset_bg_detect():
                 nonlocal bg_detect
@@ -2022,8 +2033,14 @@ def _run_detection(event_queue):
                 if evt_type == 'keydown':
                     key = ev.get('key', '').lower()
                     if key == 'r':
-                        backgrounds, rois, board_info = capture_background(
-                            readers, homographies=homographies)
+                        # Exposure settled long ago, so no warm-up is needed. A
+                        # camera that has stalled keeps its previous reference.
+                        new_bg, new_rois, new_info = capture_background(
+                            readers, warmup_frames=0,
+                            homographies=homographies, stop=_worker_stop)
+                        backgrounds.update(new_bg)
+                        rois.update(new_rois)
+                        board_info.update(new_info)
                         bg_detect = {i: b.copy() for i, b in backgrounds.items()}
                         st.pendings = []
                     elif key == 'n':
@@ -2038,7 +2055,7 @@ def _run_detection(event_queue):
                     elif key == 'u':
                         # Undo the last scored dart (misread correction).
                         with GAME_LOCK:
-                            undone = GAME.undo()
+                            undone = GAME.undo() if GAME else False
                         if undone:
                             if st.scored_canonical:
                                 st.scored_canonical.pop()

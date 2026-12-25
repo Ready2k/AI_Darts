@@ -11,13 +11,13 @@ DARTS.AI uses a **3-camera computer-vision pipeline** to detect exactly where ea
 ### 🎯 Multi-camera computer-vision detection
 - **Three USB cameras** fused into a single **canonical board space** (a 500×500 board image where every camera's pixels are mapped through a homography), so scoring is perspective-correct.
 - **Line-based tip localisation** — each camera's dart is fit to a shaft line, warped into board space, and the intersection of all cameras' lines is the true tip. Because a flight sits ~10 cm off the board plane, false "flight-end" points scatter and are rejected, while the real tip is pinpoint.
-- **Multi-dart tracker** with layered anti-phantom gates: cross-camera consensus, scene-settle, contamination (arm-in-frame) rejection, and full-camera-agreement confirmation. Darts thrown in quick succession are each scored independently.
+- **Multi-dart tracker** with layered anti-phantom gates: cross-camera consensus, scene-settle, contamination (arm-in-frame) rejection, and multi-camera confirmation. Darts thrown in quick succession are each scored independently.
 - **Automatic board-clear detection** — recognises when you pull the darts and resets for the next visit, even through arm motion.
 - **Live corrections**: undo a misread (`U`), click the on-screen board to re-score the last dart, recapture the background (`R`), or set the bull reference (`B`).
-- **Confidence badges** and a **missing-dart review modal** surface low-certainty reads for quick confirmation.
+- **Confidence badges** flag low-certainty reads. A **missing-dart review modal** also exists, but its automatic trigger is switched off (`REVIEW_SHORT_VISITS` in `src/detect.py`).
 
 ### 🕹️ Game modes
-A shared engine powers six modes, each with its own scoreboard and cinematic theme:
+A shared engine powers eleven modes, each with its own scoreboard and cinematic theme:
 
 | Mode | Description |
 |---|---|
@@ -27,6 +27,11 @@ A shared engine powers six modes, each with its own scoreboard and cinematic the
 | **Shanghai** | Hit single/double/treble of the round's number; a "Shanghai" wins instantly. |
 | **Count Up** | Pure points race over a set number of rounds. |
 | **Killer** | Claim a number via a pre-game **spin-the-wheel**, arm yourself (Standard = 3 marks on your number, Hard = your double), then knock out rivals' lives. |
+| **Halve It** | Score on each round's task or your total is halved. |
+| **Gotcha** | Race to an exact target score. |
+| **Baseball** | Nine innings; hit the inning's number to score runs. |
+| **Bob's 27** | Doubles practice from a starting score of 27. |
+| **Scram** | Two players: a blocker closes numbers while the scorer scores on what is left. |
 
 ### 🤖 AI opponents
 Play any mode against the computer at three skill levels, modelled with realistic Gaussian throw spread:
@@ -49,6 +54,7 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 
 ### 📊 Stats & history
 - Live **3-dart averages** chart, per-match history, and a cross-match **leaderboard** (wins, win-rate, average).
+- Single-elimination **cups** for 2 or more players.
 
 ### 🔌 Pluggable detection source
 - Switch between our **native CV engine** and an **Autodarts** local board manager via the `DETECTION_SOURCE` env var — the game engine, UI, and cinematic layer are identical either way.
@@ -63,7 +69,7 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 ## Getting started
 
 ### Prerequisites
-- Python 3 with `opencv-python`, `numpy`, `fastapi`, `uvicorn`
+- Python 3 with `opencv-python`, `numpy`, `fastapi`, `uvicorn`, `websockets`
 - Node.js & npm (for the frontend)
 - macOS, or Linux with optional `espeak-ng`/`espeak` for backend audio prompts
 - 3 USB cameras for live detection (or use the Autodarts source / mock)
@@ -81,12 +87,14 @@ This checks the cameras, then starts the FastAPI backend and the Vite frontend:
 
 Stop everything with `Ctrl+C` or `./stop.sh`.
 
+The backend has no login. It listens only on this computer and refuses requests
+from web pages that aren't served from it, so open the UI on the same machine.
+
 #### Low-power devices
 
-The scoring loop always processes every camera frame. The diagnostic MJPEG feed
-is rendered separately at 15 fps so its resizing, perspective warps, and JPEG
-encoding do not slow scoring. On a Raspberry Pi-class host you can reduce only
-the preview rate further without changing detection cadence:
+The scoring loop reads the latest frame from each camera about 30 times a second.
+The diagnostic MJPEG feed is rendered at most 15 times a second, and only while
+someone is viewing it. To lower the preview rate without changing scoring:
 
 ```bash
 DARTS_STREAM_FPS=10 ./start.sh --production
@@ -118,7 +126,7 @@ python3 src/mock_autodarts.py
 ```
 
 ### Web UI tabs
-**Live Track** (stream + live scoreboard + click-to-correct) · **Align** (auto-detect + drag handles) · **Cameras** (feed check) · **Stats** (averages + history) · **Settings** (game setup + detection source).
+**Dashboard** (overview) · **Live Track** (stream + live scoreboard + click-to-correct) · **Align** (auto-detect + drag handles) · **Cameras** (feed check) · **Cups** (tournaments) · **Stats** (averages + history) · **Leaderboard** · **Settings** (game setup + detection source).
 
 ---
 
@@ -145,11 +153,13 @@ Run everything from the repo root so state files resolve correctly. See [CLAUDE.
 
 ```bash
 python3 tests/test_game.py               # X01 engine + checkout + hit detail
-python3 tests/test_games.py              # Cricket / ATC / Shanghai / Count Up / Killer + AI
+python3 tests/test_games.py              # Cricket / ATC / Shanghai / Killer and the other modes + AI
 python3 tests/test_autocal.py            # ellipse auto-calibration
 python3 tests/test_consensus.py          # multi-dart cross-camera clustering
 python3 tests/test_line_tips.py          # shaft-line tip localisation
 python3 tests/test_autodarts_adapter.py  # Autodarts adapter parsing
+python3 tests/test_capture_background.py # empty-board capture
+python3 tests/test_server_security.py    # API access and input checks (needs httpx)
 python3 tests/test_replay_state.py       # state-machine replay (needs debug_recordings/)
 python3 tests/test_board_clear.py        # board-clear detection (needs debug_recordings/)
 ```

@@ -6,7 +6,7 @@ producing on real recordings, so a future change to detect.step_tracker /
 line_tips that breaks them fails here instead of in a live match. Windows are
 kept SMALL (a couple of seconds of footage) so the suite stays fast.
 
-    python3 test_replay_state.py
+    python3 tests/test_replay_state.py
 """
 
 import os

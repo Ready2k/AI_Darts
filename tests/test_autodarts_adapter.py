@@ -2,7 +2,7 @@
 """Tests for the Autodarts adapter against the REAL local board-manager schema
 (captured live from board manager v1.0.7 via ws://localhost:3180/api/events).
 
-Run:  python3 test_autodarts_adapter.py
+Run:  python3 tests/test_autodarts_adapter.py
 """
 
 import sys, pathlib

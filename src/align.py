@@ -6,7 +6,7 @@ For each camera, drag the 5 coloured handles to align the dartboard mesh
 overlay with the physical board visible in the feed. When the rings and
 segment numbers sit on the board, press Enter to confirm.
 
-Run once:  ./start.sh align
+Run once from the web UI's Align tab (this module has no standalone window)
 Then detect.py uses the saved alignment for scoring.
 
 Controls (per camera):

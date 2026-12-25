@@ -1,10 +1,12 @@
 import asyncio
 import json
+import math
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.concurrency import run_in_threadpool
@@ -21,6 +23,7 @@ import leaderboard
 import ai
 import autodarts_adapter
 import tournament
+import request_guard
 
 # ── Persistent detection config ─────────────────────────────────────────────────
 # Precedence: env var > server_config.json > hardcoded default.
@@ -156,6 +159,8 @@ async def lifespan(app):
         ai_task.cancel()
         if _autodarts_task is not None:
             _autodarts_task.cancel()
+        # Let the worker release the cameras.
+        await run_in_threadpool(detect.stop_detection)
         # Finalise any in-progress debug recording so the video is playable.
         detect.dbg.stop()
 
@@ -197,19 +202,65 @@ class CORPMiddleware:
 
 app.add_middleware(CORPMiddleware)
 
-# Enable CORS for the local Vite dev server
+# CORS lets trusted pages read our responses; RequestGuard refuses everyone else
+# outright (CORS alone doesn't stop a hostile page *sending* a POST). The guard is
+# added last so it runs first.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origin_regex=request_guard.LOOPBACK_ORIGIN_REGEX,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(request_guard.RequestGuard)
 
 ALIGN_EVENTS = []
 # Detect input events live on the detect module so the background detection
 # worker (which the stream just observes) can drain them.
 DETECT_EVENTS = detect.DETECT_EVENTS
+
+
+# Input events waiting for a worker. Nothing drains the lists while no worker is
+# running, so stop accepting events rather than growing without limit.
+MAX_QUEUED_EVENTS = 200
+_MOUSE_EVENTS = {"mousedown", "mousemove"}
+
+
+async def _json_object(request: Request):
+    """The request body as a dict, or a 400."""
+    try:
+        data = await request.json()
+    except ValueError:
+        raise HTTPException(400, "body must be JSON")
+    if not isinstance(data, dict):
+        raise HTTPException(400, "body must be a JSON object")
+    return data
+
+
+def _finite(data, key):
+    """data[key] as a finite float, or a 400. Python's JSON parser accepts NaN,
+    which would then be broadcast as JSON that browsers can't parse."""
+    try:
+        value = float(data[key])
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(400, f"{key} must be a number")
+    if not math.isfinite(value):
+        raise HTTPException(400, f"{key} must be finite")
+    return value
+
+
+async def _queue_event(request: Request, queue):
+    """Validate and queue a stream input event. The workers trust the shape, and
+    a malformed event would end the detection or alignment loop."""
+    data = await _json_object(request)
+    event = {"type": str(data.get("type", ""))}
+    if event["type"] == "keydown":
+        event["key"] = str(data.get("key", ""))
+    elif event["type"] in _MOUSE_EVENTS:
+        event["x"], event["y"] = _finite(data, "x"), _finite(data, "y")
+    if len(queue) >= MAX_QUEUED_EVENTS:
+        raise HTTPException(503, "no worker is reading events")
+    queue.append(event)
+    return {"status": "ok"}
 
 
 async def _guarded_stream(gen, request: Request):
@@ -253,9 +304,18 @@ async def set_config_endpoint(request: Request):
     (no restart): starts/cancels the autodarts WS task and stops our detect worker
     when switching to autodarts. Persisted to server_config.json."""
     global DETECTION_SOURCE, AUTODARTS_URL, _autodarts_task
-    data = await request.json()
+    data = await _json_object(request)
     new_source = str(data.get("source", DETECTION_SOURCE)).lower()
-    new_url = str(data.get("autodarts_url", AUTODARTS_URL))
+    new_url = str(data.get("autodarts_url", AUTODARTS_URL)).strip()
+    if new_source not in ("native", "autodarts"):
+        raise HTTPException(400, "source must be native or autodarts")
+    try:
+        parsed = urlsplit(new_url)
+        valid_url = parsed.scheme in ("ws", "wss") and bool(parsed.hostname)
+    except ValueError:
+        valid_url = False
+    if not valid_url:
+        raise HTTPException(400, "autodarts_url must be a ws:// or wss:// URL")
 
     _save_config({"detection_source": new_source, "autodarts_url": new_url})
     DETECTION_SOURCE = new_source
@@ -431,8 +491,13 @@ def end_game():
 
 
 @app.post("/api/shutdown")
-async def shutdown():
-    """Abandon the current game and stop the server process entirely."""
+async def shutdown(request: Request):
+    """Abandon the current game and stop the server process entirely.
+
+    Only this machine may do it, whatever address the server is bound to.
+    RequestGuard has already refused untrusted web pages."""
+    if not request_guard.is_loopback_client(request.scope):
+        raise HTTPException(403, "shutdown is only allowed from this machine")
     with detect.GAME_LOCK:
         detect.GAME = None
     detect.STATUS["game_gen"] += 1
@@ -494,14 +559,14 @@ def get_h2h(a: str, b: str):
 async def correct_game(request: Request):
     """Relocate/re-score the last dart from a board click. Body: {x_mm, y_mm}."""
     import dartboard
-    data = await request.json()
-    hit = dartboard.score_detail(float(data["x_mm"]), float(data["y_mm"]))
+    data = await _json_object(request)
+    x_mm, y_mm = _finite(data, "x_mm"), _finite(data, "y_mm")
+    hit = dartboard.score_detail(x_mm, y_mm)
     with detect.GAME_LOCK:
-        ev = detect.GAME.correct_last(hit, (float(data["x_mm"]), float(data["y_mm"]))) if detect.GAME else None
+        ev = detect.GAME.correct_last(hit, (x_mm, y_mm)) if detect.GAME else None
     if ev is not None:
         detect.dbg.event("correct", label=hit.label, ring=hit.ring,
-                         segment=hit.segment, x_mm=float(data["x_mm"]),
-                         y_mm=float(data["y_mm"]))
+                         segment=hit.segment, x_mm=x_mm, y_mm=y_mm)
     return {"ok": ev is not None, "label": hit.label, "game": detect.game_state()}
 
 
@@ -510,15 +575,15 @@ async def review_add(request: Request):
     """Add a manually-entered missing dart during a short-visit review. Body:
     {x_mm, y_mm} (board click). Completing the visit advances the player."""
     import dartboard
-    data = await request.json()
-    hit = dartboard.score_detail(float(data["x_mm"]), float(data["y_mm"]))
+    data = await _json_object(request)
+    x_mm, y_mm = _finite(data, "x_mm"), _finite(data, "y_mm")
+    hit = dartboard.score_detail(x_mm, y_mm)
     with detect.GAME_LOCK:
-        ev = (detect.GAME.add_review_dart(hit, (float(data["x_mm"]), float(data["y_mm"])))
+        ev = (detect.GAME.add_review_dart(hit, (x_mm, y_mm))
               if detect.GAME else None)
     if ev is not None:
         detect.dbg.event("review_add", label=hit.label, ring=hit.ring,
-                         segment=hit.segment, x_mm=float(data["x_mm"]),
-                         y_mm=float(data["y_mm"]))
+                         segment=hit.segment, x_mm=x_mm, y_mm=y_mm)
     return {"ok": ev is not None, "label": hit.label, "game": detect.game_state()}
 
 
@@ -548,7 +613,7 @@ def debug_enter_review():
 async def simulate_hit(request: Request):
     """Simulates a hit on the dartboard for testing UI animations."""
     import dartboard
-    data = await request.json()
+    data = await _json_object(request)
     
     # Calculate a valid (x,y) for Treble 20 to drive the UI. T20 is at angle=0, radius=103
     # 0 angle is straight up, so x=0, y=103
@@ -556,8 +621,7 @@ async def simulate_hit(request: Request):
     
     # Override if explicitly passed
     if "x_mm" in data and "y_mm" in data:
-        x_mm = float(data["x_mm"])
-        y_mm = float(data["y_mm"])
+        x_mm, y_mm = _finite(data, "x_mm"), _finite(data, "y_mm")
 
     hit = dartboard.score_detail(x_mm, y_mm)
     with detect.GAME_LOCK:
@@ -568,9 +632,7 @@ async def simulate_hit(request: Request):
 
 @app.post("/api/event/detect")
 async def detect_event(request: Request):
-    data = await request.json()
-    DETECT_EVENTS.append(data)
-    return {"status": "ok"}
+    return await _queue_event(request, DETECT_EVENTS)
 
 @app.get("/api/stream/detect")
 async def stream_detect(request: Request):
@@ -581,9 +643,7 @@ async def stream_detect(request: Request):
 
 @app.post("/api/event/align")
 async def align_event(request: Request):
-    data = await request.json()
-    ALIGN_EVENTS.append(data)
-    return {"status": "ok"}
+    return await _queue_event(request, ALIGN_EVENTS)
 
 @app.get("/api/stream/align")
 async def stream_align(request: Request):
@@ -605,7 +665,7 @@ async def stream_check(request: Request):
     )
 
 @app.post("/api/debug/snapshot")
-async def debug_snapshot():
+def debug_snapshot():   # sync: camera reads must not block the event loop
     """
     Save a debug bundle: last 300 log lines + live camera frames + alignment views.
     Writes to debug_snapshots/<timestamp>/ so you can share the folder for review.
@@ -678,4 +738,5 @@ async def debug_snapshot():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    # Open MJPEG streams never finish by themselves, so bound the graceful wait.
+    uvicorn.run(app, host="127.0.0.1", port=8000, timeout_graceful_shutdown=2)

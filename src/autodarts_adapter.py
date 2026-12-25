@@ -19,7 +19,7 @@ Two clean wins from using Autodarts as the engine:
 SCHEMA NOTE: the local board-manager WS path + exact message JSON are not cleanly
 documented publicly and can vary by board-manager version, so capture them live:
 
-    python3 autodarts_adapter.py --capture --url ws://localhost:3180/<path>
+    python3 src/autodarts_adapter.py --capture --url ws://localhost:3180/<path>
 
 connects and pretty-prints every raw frame — run it, throw a dart and take out,
 then paste the real JSON to finalise _parse_message(). EVERYTHING downstream of
