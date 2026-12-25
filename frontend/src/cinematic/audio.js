@@ -547,7 +547,7 @@ export function getSelectedVoiceURI() {
 
 // ── Kokoro neural TTS backend ────────────────────────────────────────────────
 // The model runs in a worker (kokoro.worker.js) and hands back plain samples;
-// shapeVoice() and the hall below turn those into a performance.
+// shapeVoice() turns those into a performance.
 const KOKORO_MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX'
 let _worker = null
 let _kokoroReady = false
@@ -693,43 +693,21 @@ async function _cacheLookup(key) {
 }
 
 // ── Playing a line ───────────────────────────────────────────────────────────
-// Every voice goes through the arena: a little warmth and presence as the voice
-// is pushed, evened out like a PA system, with the hall coming back behind it.
-let _pa = null
+// Kept clean on purpose. An echo and a distorting loudness push were tried here
+// and made the voice sound cheap, so this only evens out loud and quiet.
+let _voiceOut = null
 
-function _paSystem(c) {
-  if (_pa) return _pa
-  const input = c.createGain()
+function _voiceChain(c) {
+  if (_voiceOut) return _voiceOut
   const rumble = c.createBiquadFilter()
-  rumble.type = 'highpass'; rumble.frequency.value = 90
-  const presence = c.createBiquadFilter()
-  presence.type = 'peaking'; presence.frequency.value = 2800; presence.Q.value = 0.8; presence.gain.value = 4
+  rumble.type = 'highpass'; rumble.frequency.value = 70
   const even = c.createDynamicsCompressor()
-  even.threshold.value = -22; even.ratio.value = 4; even.attack.value = 0.004; even.release.value = 0.18
+  even.threshold.value = -18; even.ratio.value = 2.5; even.attack.value = 0.01; even.release.value = 0.2
   const out = c.createGain()
-  out.gain.value = 0.7   // room for a shout and its echo together
-  out.connect(c.destination)
-  input.connect(rumble).connect(presence).connect(even).connect(out)
-
-  // A hall made of fading noise, duller the longer it rings.
-  const secs = 1.8, buf = c.createBuffer(2, c.sampleRate * secs, c.sampleRate)
-  for (let ch = 0; ch < 2; ch++) {
-    const d = buf.getChannelData(ch)
-    let smooth = 0
-    for (let i = 0; i < d.length; i++) {
-      const x = i / d.length
-      const soft = 0.35 + 0.6 * x
-      smooth = smooth * soft + (Math.random() * 2 - 1) * (1 - soft)
-      d[i] = smooth * Math.exp(-6 * x)
-    }
-  }
-  const hall = c.createConvolver()
-  hall.buffer = buf
-  const early = c.createDelay(0.2)
-  early.delayTime.value = 0.045
-  early.connect(hall).connect(out)
-  _pa = { input, hallIn: early }
-  return _pa
+  out.gain.value = 0.8   // the loudest voice on a 180 stays under full scale
+  rumble.connect(even).connect(out).connect(c.destination)
+  _voiceOut = rumble
+  return _voiceOut
 }
 
 let _current = null   // the voice playing now, so it can be cut off
@@ -745,16 +723,9 @@ function _playVoice(clip, item) {
   const src = c.createBufferSource()
   src.buffer = buf
 
-  const push = c.createWaveShaper()
-  const k = 1 + how.drive * 3
-  push.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh(k * (i / 512 - 1)) / Math.tanh(k))
   const level = c.createGain()
-  level.gain.value = Math.min(1, Math.max(0, item.volume ?? 1)) * (0.75 + 0.25 * how.drive)
-  const back = c.createGain()
-  back.gain.value = how.hall
-  const pa = _paSystem(c)
-  src.connect(push).connect(level).connect(pa.input)
-  level.connect(back).connect(pa.hallIn)
+  level.gain.value = Math.min(1, Math.max(0, item.volume ?? 1)) * how.loud
+  src.connect(level).connect(_voiceChain(c))
   return new Promise((resolve) => {
     _current = src
     src.onended = () => { if (_current === src) _current = null; resolve() }

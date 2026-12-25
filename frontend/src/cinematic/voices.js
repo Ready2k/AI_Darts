@@ -31,17 +31,17 @@ export function voiceFor(who, callerId) {
 }
 
 // How a line is performed. speed: how fast it is read. pitch, hold, grip: see
-// shapeVoice.js. drive: 0 (chatting) to 1 (bellowing). hall: how much of the
-// arena comes back.
+// shapeVoice.js. loud: 1 is ordinary speech. Bend gently: the further from the
+// recording, the more artificial it sounds.
 export const DELIVERY = {
-  plain:   { speed: 1,    pitch: [1],                    hold: 1,   grip: 0,    drive: 0.25, hall: 0.16 },
-  low:     { speed: 0.9,  pitch: [0.97, 0.92],           hold: 1,   grip: 0,    drive: 0.15, hall: 0.14 },
-  lift:    { speed: 1,    pitch: [1.05, 1.12, 1.16],     hold: 1.2, grip: 0.2,  drive: 0.45, hall: 0.22 },
-  big:     { speed: 0.95, pitch: [1.1, 1.2, 1.3],        hold: 1.5, grip: 0.45, drive: 0.7,  hall: 0.28 },
-  roar:    { speed: 0.85, pitch: [1.15, 1.25, 1.5, 1.6], hold: 2.4, grip: 0.7,  drive: 1,    hall: 0.36 },
-  tense:   { speed: 0.94, pitch: [1, 1.04, 1.02],        hold: 1,   grip: 0.1,  drive: 0.3,  hall: 0.24 },
-  warm:    { speed: 1,    pitch: [1.03, 1.02],           hold: 1,   grip: 0,    drive: 0.15, hall: 0.06 },
-  excited: { speed: 1.08, pitch: [1.1, 1.18, 1.14],      hold: 1.1, grip: 0.15, drive: 0.5,  hall: 0.08 },
+  plain:   { speed: 1,    pitch: [1],                     hold: 1,   grip: 0,    loud: 1 },
+  low:     { speed: 0.9,  pitch: [0.98, 0.95],            hold: 1,   grip: 0,    loud: 0.9 },
+  lift:    { speed: 1,    pitch: [1.03, 1.08, 1.1],       hold: 1.1, grip: 0.15, loud: 1.15 },
+  big:     { speed: 0.95, pitch: [1.06, 1.12, 1.18],      hold: 1.3, grip: 0.3,  loud: 1.3 },
+  roar:    { speed: 0.85, pitch: [1.08, 1.14, 1.28, 1.32], hold: 1.7, grip: 0.5,  loud: 1.45 },
+  tense:   { speed: 0.94, pitch: [1, 1.03, 1.01],         hold: 1,   grip: 0,    loud: 1 },
+  warm:    { speed: 1,    pitch: [1.02, 1.01],            hold: 1,   grip: 0,    loud: 0.95 },
+  excited: { speed: 1.08, pitch: [1.06, 1.12, 1.08],      hold: 1,   grip: 0.1,  loud: 1.15 },
 }
 
 // The caller's energy follows the score.
