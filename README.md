@@ -1,8 +1,8 @@
 # Big Stage Darts
 
-A pro-grade vision system for automatically scoring darts.
+A TV-style darts show for your own dartboard, with automatic scoring.
 
-Big Stage Darts uses a **3-camera computer-vision pipeline** to detect exactly where each dart lands on a real dartboard, drives a full multi-mode game engine, and presents it through a **cinematic, broadcast-style React UI** — complete with AI opponents, walk-on cards, live stats, and audio commentary. Detection can run on our own CV engine or be sourced from an Autodarts board.
+Big Stage Darts follows every dart you throw at a real dartboard, runs a full multi-mode game engine, and presents it through a **cinematic, broadcast-style React UI** — complete with AI opponents, walk-on cards, live stats, and audio commentary. Three cameras watch the board, and [Autodarts](https://autodarts.com/downloads) reads the darts: that is the setup we play with and recommend. There is also an experimental detection engine of our own.
 
 **Setting it up?** The [getting started guide](docs/getting-started.md) covers what to buy (no 3D printer needed), how it fits together and the first run.
 
@@ -20,7 +20,9 @@ Big Stage Darts uses a **3-camera computer-vision pipeline** to detect exactly w
 
 ## Features
 
-### 🎯 Multi-camera computer-vision detection
+### 🎯 Our own detection engine (experimental)
+Autodarts calibrates the cameras better than this does, so use Autodarts to play. This is for tinkering, or for going without it.
+
 - **Three USB cameras** fused into a single **canonical board space** (a 500×500 board image where every camera's pixels are mapped through a homography), so scoring is perspective-correct.
 - **Line-based tip localisation** — each camera's dart is fit to a shaft line, warped into board space, and the intersection of all cameras' lines is the true tip. Because a flight sits ~10 cm off the board plane, false "flight-end" points scatter and are rejected, while the real tip is pinpoint.
 - **Multi-dart tracker** with layered anti-phantom gates: cross-camera consensus, scene-settle, contamination (arm-in-frame) rejection, and multi-camera confirmation. Darts thrown in quick succession are each scored independently.
@@ -80,7 +82,7 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 - Single-elimination **cups** for 2 or more players, with matching **team kits**.
 
 ### 🔌 Pluggable detection source
-- Switch between our **native CV engine** and an **Autodarts** local board manager via the `DETECTION_SOURCE` env var — the game engine, UI, and cinematic layer are identical either way.
+- Uses the **Autodarts** local board manager by default. Switch to our **native CV engine** in Settings or with the `DETECTION_SOURCE` env var — the game engine, UI, and cinematic layer are identical either way.
 - Board-manager status (connected / take-out in progress / stuck) is surfaced live in the UI.
 
 ### 🛠️ Calibration & alignment
@@ -98,7 +100,7 @@ install step by step. This is the short version.
 - Python 3.11 or newer, with the packages in `requirements.txt`
 - Node.js 22.12 or newer, with npm (for the frontend)
 - macOS, or Linux with optional `espeak-ng`/`espeak` for backend audio prompts
-- 3 USB cameras for live detection, such as OV9732 modules with a 100° lens (or use the Autodarts source / mock)
+- 3 USB cameras, such as OV9732 modules with a 100° lens, and Autodarts to read them
 
 ### Run the web app
 
@@ -163,7 +165,10 @@ cd frontend && npm run dev     # frontend on :5173
 cd frontend && npm run build:phone   # the page phones open (start.sh does this)
 ```
 
-#### Use an Autodarts board instead of the native CV engine
+#### Choose what reads the darts
+
+Autodarts is the default. These variables override what is chosen in Settings; use
+`DETECTION_SOURCE=native` for our own engine.
 
 ```bash
 DETECTION_SOURCE=autodarts AUTODARTS_URL=ws://localhost:3180/api/events python3 src/server.py

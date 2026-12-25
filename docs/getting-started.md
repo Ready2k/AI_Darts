@@ -10,7 +10,7 @@ don't need to be a programmer, or own a 3D printer. When it runs, the
 1. [What to buy](#1-what-to-buy)
 2. [Put it together](#2-put-it-together)
 3. [Install Big Stage Darts](#3-install-big-stage-darts)
-4. [Connect the cameras](#4-connect-the-cameras)
+4. [Connect the cameras, with Autodarts](#4-connect-the-cameras-with-autodarts)
 5. [Check it with a few darts](#5-check-it-with-a-few-darts)
 6. [If something doesn't work](#if-something-doesnt-work)
 
@@ -106,22 +106,19 @@ Press `Ctrl+C` to stop it. To get the newest version, run `git pull` before you 
 The download includes a few of the author's own matches, so **Stats** isn't empty on day
 one. To start with a clean sheet, stop the program and run `echo "[]" > match_history.json`.
 
-## 4. Connect the cameras
+## 4. Connect the cameras, with Autodarts
 
-Something has to watch the board and work out where each dart landed. You can choose, and
-change your mind later in **Settings › Scoring › Who watches the board**.
+Something has to watch the board and work out where each dart landed. **Use
+[Autodarts](https://autodarts.com/downloads) for that.** It is a separate program that reads
+the darts, while Big Stage Darts runs the game and puts on the show. It's what we play with,
+because it lines up the cameras far better than our own version does.
 
-| | Autodarts | Our cameras |
-|---|---|---|
-| **What it is** | A separate program that reads the darts. Big Stage Darts runs the game. | Built into Big Stage Darts |
-| **Choose it if** | You're starting out. It's what we play with. | You'd rather not install or sign in to anything else |
-| **You also need** | [Autodarts Desktop](https://autodarts.com/downloads) and an Autodarts account | Nothing |
+Big Stage Darts can also read the cameras by itself. Treat that as an experiment, for people
+who like to tinker. Only one program can use the cameras at a time, so close Autodarts
+before you try it.
 
-Only one program can use the cameras at a time, so close Autodarts before you try our own.
-
-### With Autodarts
-
-1. Install and open Autodarts Desktop, sign in and create a board.
+1. Install and open [Autodarts Desktop](https://autodarts.com/downloads), sign in with an
+   Autodarts account and create a board.
 2. Choose your three cameras and let it calibrate. Its
    [setup guide](https://autodarts.diy/Autodarts-Desktop/Setup/) shows each step.
 3. Throw a few darts and check that Autodarts reads them.
@@ -130,7 +127,9 @@ Only one program can use the cameras at a time, so close Autodarts before you tr
 
 Leave Autodarts running while you play, but start your games in Big Stage Darts.
 
-### With our cameras
+### Without Autodarts (experimental)
+
+Expect more misread darts than with Autodarts.
 
 1. In **Settings**, choose **Our cameras** and press **Save**.
 2. Press **Check the picture**. You should see all three board cameras. If you see yourself
@@ -149,7 +148,7 @@ match yours.
 
 Start a **Count Up** game and throw at different parts of the board: some trebles, some
 doubles, and all the way round. If a dart is read wrongly now and then, press **Correct a
-dart**. If one side of the board is often wrong, line the cameras up again.
+dart**. If one side of the board is often wrong, calibrate the cameras again in Autodarts.
 
 All good? Head for [your first game](player-manual.md#your-first-game).
 
