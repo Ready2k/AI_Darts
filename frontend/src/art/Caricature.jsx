@@ -1,13 +1,18 @@
-// Comic-ink caricature players: big head, small body, bold outlines, dotted
-// shading and toy-style C-shaped hands. Pure SVG, assembled from the parts of a
-// look (config/looks.js).
+// Caricature players: big head, small body. Pure SVG, assembled from the parts
+// of a look (config/looks.js).
 //
 //   <Caricature look={persona.look} pose="aim" framing="full" />
 //
-// poses: idle | aim | throw | celebrate | defeated
+// poses: idle | aim | throw | celebrate | defeated, plus the reactions
+//        proud (a 180) | wince (a bust) | sulk (a missed double)
+// art: 'ink' (bold outlines, dotted shading), 'flat' (no outlines) or 'pixel'
+//      (the ink drawing shrunk onto a small canvas); by default the player's
+//      choice in config/artStyle.js. Every outline has the class `ink`, which
+//      is how index.css hides them in the flat style.
 // framing: 'full' (whole body), 'bust' (head and shoulders) or a viewBox string
 // `flip` mirrors the figure but keeps any lettering readable.
-import { useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
+import { useArtStyle } from '../config/artStyle'
 import { LOOKS, takesPrint } from '../config/looks'
 
 const INK = '#17130e'
@@ -18,7 +23,7 @@ const WOOD = '#8a5a33'
 const BLACK = '#1c1c22'
 
 // ── Drawing primitives ──────────────────────────────────────────────────────
-const inked = { stroke: INK, strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' }
+const inked = { className: 'ink', stroke: INK, strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' }
 const round = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' }
 
 // Outlined shape, plain shape, outlined tube (limbs, moustache), plain stroke.
@@ -26,7 +31,7 @@ const Shape = ({ d, fill }) => <path d={d} fill={fill} {...inked} />
 const Flat = ({ d, fill = SHADE, opacity }) => <path d={d} fill={fill} opacity={opacity} />
 const Tube = ({ d, colour, w }) => (
   <>
-    <path d={d} stroke={INK} strokeWidth={w + 6} {...round} />
+    <path d={d} className="ink" stroke={INK} strokeWidth={w + 6} {...round} />
     <path d={d} stroke={colour} strokeWidth={w} {...round} />
   </>
 )
@@ -99,7 +104,7 @@ function HeldItem({ held, flip }) {
       return (
         <g>
           <Shape d="M-15,8v-34q0,-6 6,-6v-28q0,-7 7,-7t7,7v26q12,-1 12,9v33z" fill="#c4222e" />
-          <text y="-19" transform={flip ? 'scale(-1 1)' : undefined} textAnchor="middle" fontFamily="var(--font-score)" fontWeight="700" fontSize="17" fill="#fff">180</text>
+          <text y="-19" transform={flip ? 'scale(-1 1)' : undefined} textAnchor="middle" fontFamily="var(--font-score, sans-serif)" fontWeight="700" fontSize="17" fill="#fff">180</text>
         </g>
       )
     case 'axe':
@@ -226,7 +231,6 @@ function Legs({ look }) {
 // ── Arms and hands ──────────────────────────────────────────────────────────
 const FOREARM = 14
 const SLEEVE = 22
-const HAND = 'M-6.3,-4H6.3Q14,0 14,9Q14,15 10,20L4,14.5A6,6 0 1 0 -4,14.5L-10,20Q-14,15 -14,9Q-14,0 -6.3,-4Z'
 
 // An arm is one curve from shoulder to wrist: four [x, y] points of a cubic
 // Bézier. The sleeve covers the first `cuff` (0-1) of that same curve and the
@@ -254,25 +258,60 @@ function Limb({ arm: { points, cuff, sleeve }, skin }) {
   const cut = { fill: 'none', strokeLinecap: 'butt' }
   return (
     <g>
-      <path d={curve(points)} stroke={INK} strokeWidth={FOREARM + 6} {...cut} />
+      <path d={curve(points)} className="ink" stroke={INK} strokeWidth={FOREARM + 6} {...cut} />
       <path d={curve(points)} stroke={skin} strokeWidth={FOREARM} {...cut} />
-      <path d={curve(curveUpTo(points, cuff + 0.025))} stroke={INK} strokeWidth={SLEEVE + 6} {...cut} />
+      <path d={curve(curveUpTo(points, cuff + 0.025))} className="ink" stroke={INK} strokeWidth={SLEEVE + 6} {...cut} />
       <path d={curve(curveUpTo(points, cuff))} stroke={sleeve} strokeWidth={SLEEVE} {...cut} />
       <path d={curve(curveBetween(points, cuff - 0.12, cuff))} stroke="rgba(0,0,0,0.2)" strokeWidth={SLEEVE} {...cut} />
     </g>
   )
 }
 
+// Hands, drawn with the wrist at (0,0), fingers toward +y and the grip at (0,9).
+const TOY_HAND = 'M-6.3,-4H6.3Q14,0 14,9Q14,15 10,20L4,14.5A6,6 0 1 0 -4,14.5L-10,20Q-14,15 -14,9Q-14,0 -6.3,-4Z'
+
+// Thick strokes [path, width] merged into one outlined shape.
+const Merged = ({ strokes, colour }) => (
+  <>
+    {strokes.map(([d, w]) => <path key={d} d={d} className="ink" stroke={INK} strokeWidth={w + 5.4} {...round} />)}
+    {strokes.map(([d, w]) => <path key={d} d={d} stroke={colour} strokeWidth={w} {...round} />)}
+  </>
+)
+
+// `behind` and `front` wrap around whatever is held; `open` is the empty hand.
+const HANDS = {
+  toy: {
+    front: (skin) => <Shape d={TOY_HAND} fill={skin} />,
+    open: (skin) => <Shape d={TOY_HAND} fill={skin} />,
+  },
+  fingers: {
+    behind: (skin) => <Merged colour={skin} strokes={[['M0,4V10', 19], ['M7,6L12,17', 6.5]]} />,
+    front: (skin) => ['M-10,17H4', 'M-11,10.5H6', 'M-10,4H5'].map((d) => <Merged key={d} colour={skin} strokes={[[d, 5]]} />),
+    open: (skin) => <Merged colour={skin} strokes={[['M0,3V8', 17], ['M-6,9L-9,20', 5.5], ['M0,10V24', 5.5], ['M6,9L8.5,20', 5.5], ['M6,3L15,8', 5.5]]} />,
+  },
+  mitt: {
+    behind: (skin) => <Merged colour={skin} strokes={[['M0,4V11', 20]]} />,
+    front: (skin) => <Merged colour={skin} strokes={[['M-7,10H4', 13]]} />,
+    open: (skin) => <Merged colour={skin} strokes={[['M-1,5V14', 20], ['M6,5L14,10', 8]]} />,
+  },
+}
+
 // Hand, drawn after the body. `children` is what it holds, with its gripping
 // point at (0,0).
-function Hand({ arm: { points }, skin, children }) {
+function Hand({ arm: { points }, look, children }) {
   const { angle, along } = wristOf(points)
+  const { skin } = look
+  const hand = HANDS[look.hands]
+  const place = `translate(${points[3]}) rotate(${angle}) scale(1.1)`
+  // Covers the outline between hand and forearm.
+  const wrist = <path d={`M${along(-7)} L${along(1)}`} stroke={skin} strokeWidth={FOREARM} fill="none" />
+  if (!children) return <g><g transform={place}>{hand.open(skin)}</g>{wrist}</g>
   return (
     <g>
-      {children && <g transform={`translate(${along(10)})`}>{children}</g>}
-      <g transform={`translate(${points[3]}) rotate(${angle}) scale(1.1)`}><Shape d={HAND} fill={skin} /></g>
-      {/* Covers the outline between hand and forearm. */}
-      <path d={`M${along(-7)} L${along(1)}`} stroke={skin} strokeWidth={FOREARM} fill="none" />
+      {hand.behind && <><g transform={place}>{hand.behind(skin)}</g>{wrist}</>}
+      <g transform={`translate(${along(10)})`}>{children}</g>
+      <g transform={place}>{hand.front(skin)}</g>
+      {!hand.behind && wrist}
     </g>
   )
 }
@@ -292,6 +331,9 @@ function armsFor(look, pose) {
   const aiming = [[200 - shoulder, 184], [166 + out, 208], [214, 212], [192, 146]]
   const throwing = [[200 - shoulder, 182], [156 + out, 186], [176 + out, 176], [198, 154]]
 
+  const onHip = [[200 - shoulder, 182], [132 + wide, 188], [134 + wide, 226], [109 + wide, 222]]
+  const toBrow = [[200 - shoulder, 184], [172 + out, 206], [214 + out, 176], [176, 116]]
+
   const shirt = look.top === 'vest' ? '#f3efe4' : look.shirt
   const left = pose === 'celebrate' ? { points: up, cuff: 0.62 }
     : hasHandItem(look) ? { points: holding, cuff: 0.8 }
@@ -299,7 +341,9 @@ function armsFor(look, pose) {
   const right = pose === 'celebrate' ? { points: mirror(up), cuff: 0.62 }
     : pose === 'aim' ? { points: aiming, cuff: 0.66 }
       : pose === 'throw' ? { points: throwing, cuff: 0.62 }
-        : { points: mirror(down), cuff: 0.66 }
+        : pose === 'proud' ? { points: onHip, cuff: 0.62 }
+          : pose === 'wince' ? { points: toBrow, cuff: 0.62 }
+            : { points: mirror(down), cuff: 0.66 }
   return {
     left: { ...left, sleeve: shirt },
     right: { ...right, sleeve: takesPrint(look) && look.print === 'halves' ? look.trim : shirt },
@@ -307,7 +351,7 @@ function armsFor(look, pose) {
 }
 
 const HoldingHand = ({ look, arm, pose, flip }) => (
-  <Hand arm={arm} skin={look.skin}>
+  <Hand arm={arm} look={look}>
     {hasHandItem(look) && (
       <g transform={`translate(0 -3) rotate(${pose === 'celebrate' ? -6 : 5})`}><HeldItem held={look.held} flip={flip} /></g>
     )}
@@ -316,10 +360,12 @@ const HoldingHand = ({ look, arm, pose, flip }) => (
 
 const DART_IN_HAND = { idle: { rot: 58 }, celebrate: { rot: 150 }, aim: { rot: -90, scale: 1.1 } }
 const ThrowingHand = ({ look, arm, pose }) => (
-  <Hand arm={arm} skin={look.skin}>
+  <Hand arm={arm} look={look}>
     {DART_IN_HAND[pose] && <HeldDart look={look} {...DART_IN_HAND[pose]} />}
   </Hand>
 )
+// Hands that come in front of the face; otherwise the head is on top.
+const HAND_OVER_FACE = ['aim', 'wince']
 
 // ── Head ────────────────────────────────────────────────────────────────────
 const HEADS = {
@@ -349,6 +395,14 @@ function Eyes({ eyes, brow, skin }) {
     case 'wide': return <><Eye x={77} tall={1.35} /><Eye x={123} tall={1.35} /><Stroke d="M66,66Q77,56 88,64M112,64Q123,56 134,66" w={5} colour={brow} /></>
     case 'wink': return <><Eye x={77} /><Stroke d="M112,90Q123,82 134,90" /><Stroke d="M65,70Q77,62 88,69M112,76Q123,71 135,76" w={5} colour={brow} /></>
     case 'joy': return <><Stroke d="M67,92Q77,78 87,92M113,92Q123,78 133,92" /><Stroke d="M65,70Q77,62 88,69M112,69Q123,62 135,70" w={5} colour={brow} /></>
+    case 'proud': return <><Stroke d="M67,86Q77,95 87,86M113,86Q123,95 133,86" /><Stroke d="M64,72Q76,60 89,68M111,68Q124,60 136,72" w={5.5} colour={brow} /></>
+    case 'shut': return <><Stroke d="M67,81L85,89L67,97M133,81L115,89L133,97" w={5} /><Stroke d="M64,70L88,78M136,70L112,78" w={5.5} colour={brow} /></>
+    case 'glum': return (
+      <>
+        <Eye x={77} tall={0.8} /><Eye x={123} tall={0.8} /><Shape d={EYELIDS} fill={skin} /><Flat d={EYELIDS} />
+        <Stroke d="M64,72L89,79M136,72L111,79" w={6} colour={brow} />
+      </>
+    )
     case 'sad': return <><Stroke d="M68,90Q77,96 86,90M114,90Q123,96 132,90" /><Stroke d="M64,80L86,70M136,80L114,70" w={5} colour={brow} /></>
     default: return <><Eye x={77} /><Eye x={123} /><Stroke d="M65,72Q77,65 88,71M112,71Q123,65 135,72" w={5} colour={brow} /></>
   }
@@ -364,6 +418,13 @@ function Mouth({ mouth }) {
       </>
     )
     case 'flat': return <Stroke d="M84,132H116" />
+    case 'teeth': return (
+      <>
+        <Shape d="M78,127Q100,120 122,127L119,143Q100,137 81,143Z" fill="#fff" />
+        <Stroke d="M80,134Q100,128 120,134M90,125V140M100,123V138M110,125V140" w={2} />
+      </>
+    )
+    case 'pout': return <Stroke d="M88,138Q100,127 112,138M94,145H106" />
     case 'smirk': return <Stroke d="M84,133Q104,138 118,125" />
     case 'tongue': return (
       <>
@@ -560,11 +621,16 @@ function Hat({ hat, colour, trim }) {
   }
 }
 
+// Poses with an expression of their own.
+const FACES = {
+  celebrate: ['joy', 'grin'], defeated: ['sad', 'frown'],
+  proud: ['proud', 'grin'], wince: ['shut', 'teeth'], sulk: ['glum', 'pout'],
+}
+
 function Head({ look, pose, id, dots }) {
   const { skin, hairColour, hat, beard } = look
   const [w, path] = HEADS[look.head]
-  const eyes = pose === 'defeated' ? 'sad' : pose === 'celebrate' ? 'joy' : look.eyes
-  const mouth = pose === 'defeated' ? 'frown' : pose === 'celebrate' ? 'grin' : look.mouth
+  const [eyes, mouth] = FACES[pose] || [look.eyes, look.mouth]
   const showsScalp = hat === 'none' || hat === 'band' || hat === 'crown'
   // Tall hats are narrower than the head, which would show either side of them.
   const tallHat = hat === 'wizard' || hat === 'cowboy' || hat === 'top'
@@ -612,20 +678,26 @@ function Head({ look, pose, id, dots }) {
 
 // ── The whole figure ────────────────────────────────────────────────────────
 const VIEWS = { full: '-30 -14 260 302', bust: '8 -20 184 184' }
-const TILT = { defeated: 'rotate(7 100 150) translate(0 6)', celebrate: 'rotate(-4 100 150)' }
+const TILT = {
+  defeated: 'rotate(7 100 150) translate(0 6)', celebrate: 'rotate(-4 100 150)',
+  proud: 'translate(0 -5)', wince: 'rotate(6 100 150)', sulk: 'rotate(-6 100 150) translate(0 8)',
+}
+// A proud chest swells from the hem up.
+const PUFFED = 'translate(100 236) scale(1.14 1.06) translate(-100 -236)'
 
-export default function Caricature({ look, variant, pose = 'idle', framing = 'full', flip = false, className = '', style }) {
+
+function Figure({ look, variant, pose, framing, flip, art, className, style, svgRef }) {
   const id = useSvgId()
   const l = look || LOOKS[variant] || LOOKS.pubguy
   const [a, b] = BUILDS[l.build]
   const dots = `url(#${id}h)`
   const arms = armsFor(l, pose)
   return (
-    <svg viewBox={VIEWS[framing] || framing} className={className} style={style} aria-hidden="true">
+    <svg ref={svgRef} viewBox={VIEWS[framing] || framing} className={`${className} art-${art}`} style={style} aria-hidden="true">
       <defs>
         <pattern id={`${id}h`} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
-          <rect width="5" height="5" fill="rgba(0,0,0,0.07)" />
-          <circle cx="2.5" cy="2.5" r="1.4" fill="rgba(0,0,0,0.33)" />
+          <rect width="5" height="5" fill={art === 'flat' ? SHADE : 'rgba(0,0,0,0.07)'} />
+          {art !== 'flat' && <circle cx="2.5" cy="2.5" r="1.4" fill="rgba(0,0,0,0.33)" />}
         </pattern>
       </defs>
       <g transform={flip ? 'translate(200 0) scale(-1 1)' : undefined}>
@@ -641,17 +713,70 @@ export default function Caricature({ look, variant, pose = 'idle', framing = 'fu
         <Legs look={l} />
         <Shape d="M88,140h24v28q-12,8 -24,0z" fill={l.skin} />
         <Flat d="M88,146h24v10q-12,8 -24,0z" />
-        <Torso look={l} id={id} dots={dots} />
-        {l.held === 'guitar' && <Guitar />}
+        <g transform={pose === 'proud' ? PUFFED : undefined}>
+          <Torso look={l} id={id} dots={dots} />
+          {l.held === 'guitar' && <Guitar />}
+        </g>
         <HoldingHand look={l} arm={arms.left} pose={pose} flip={flip} />
-        {/* An aiming hand comes in front of the face; otherwise the head is on top. */}
-        {pose !== 'aim' && <ThrowingHand look={l} arm={arms.right} pose={pose} />}
+        {!HAND_OVER_FACE.includes(pose) && <ThrowingHand look={l} arm={arms.right} pose={pose} />}
         {pose === 'defeated' && <g transform="translate(176 276) rotate(82) scale(0.9)"><DartShape look={l} /></g>}
         <g transform={TILT[pose]}><Head look={l} pose={pose} id={id} dots={dots} /></g>
-        {pose === 'aim' && <ThrowingHand look={l} arm={arms.right} pose={pose} />}
+        {HAND_OVER_FACE.includes(pose) && <ThrowingHand look={l} arm={arms.right} pose={pose} />}
       </g>
     </svg>
   )
+}
+
+// The arcade style: the figure drawn small, with few colours, on a canvas that
+// CSS scales back up in hard squares.
+const PIXEL = { full: 2.7, bust: 4 }   // drawing units per pixel
+function Pixelated(props) {
+  const svg = useRef(null)
+  const canvas = useRef(null)
+  const drawn = useRef(null)
+  const [, , width, height] = (VIEWS[props.framing] || props.framing).split(' ').map(Number)
+  const unit = PIXEL[props.framing] || 2.7
+  const w = Math.round(width / unit)
+  const h = Math.round(height / unit)
+
+  // Runs after every render, but only redraws when the drawing has changed.
+  useEffect(() => {
+    const copy = svg.current.cloneNode(true)
+    copy.setAttribute('width', w)
+    copy.setAttribute('height', h)
+    copy.setAttribute('shape-rendering', 'crispEdges')
+    const source = new XMLSerializer().serializeToString(copy)
+    if (source === drawn.current) return
+    drawn.current = source
+    const picture = new Image()
+    picture.onload = () => {
+      if (drawn.current !== source || !canvas.current) return
+      const pen = canvas.current.getContext('2d', { willReadFrequently: true })
+      pen.clearRect(0, 0, w, h)
+      pen.drawImage(picture, 0, 0, w, h)
+      const pixels = pen.getImageData(0, 0, w, h)
+      for (let i = 0; i < pixels.data.length; i++) {
+        const value = pixels.data[i]
+        pixels.data[i] = i % 4 === 3 ? (value > 110 ? 255 : 0) : Math.round(value / 36) * 36
+      }
+      pen.putImageData(pixels, 0, 0)
+    }
+    picture.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}`
+  })
+
+  return (
+    <>
+      <Figure {...props} className="hidden" style={undefined} svgRef={svg} />
+      <canvas ref={canvas} width={w} height={h} aria-hidden="true" className={props.className}
+        style={{ imageRendering: 'pixelated', objectFit: 'contain', ...props.style }} />
+    </>
+  )
+}
+
+export default function Caricature({ pose = 'idle', framing = 'full', flip = false, className = '', art, ...rest }) {
+  const chosen = useArtStyle()
+  const props = { ...rest, pose, framing, flip, className, art: art || chosen }
+  return props.art === 'pixel' ? <Pixelated {...props} /> : <Figure {...props} />
 }
 
 // What a character brings to the oche, for the walk-on card: their darts, then

@@ -62,3 +62,6 @@
   70% { transform: translateX(-4px); }
 }
 .animate-knockout { animation: knockout 0.6s ease-out; }
+
+/* The clean-cut drawing style: the same characters without their outlines. */
+.art-flat .ink { stroke: none; }

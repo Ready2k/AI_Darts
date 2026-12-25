@@ -1,16 +1,18 @@
 import { useState } from 'react'
-import { Check, Shuffle, Trash2, Undo2 } from 'lucide-react'
+import { Check, Lock, Shuffle, Trash2, Undo2 } from 'lucide-react'
 import Dialog from './Dialog'
 import Caricature, { DartShape } from '../art/Caricature'
 import { THEME_IDS, saveCustomPersona, deleteCustomPersona, isCustomId } from '../config/avatars'
-import { CARD_COLOURS, COLOURS, LOOKS, PARTS, randomLook, takesPrint } from '../config/looks'
+import { useArtStyle } from '../config/artStyle'
+import { lockedBy } from '../config/gear'
+import { CARD_COLOURS, COLOURS, LOOKS, PARTS, randomLook, takesPrint, withoutLocked } from '../config/looks'
 
 const TABS = [
   ['Head', ['head', 'skin', 'eyes', 'nose', 'mouth']],
   ['Hair', ['hair', 'hairColour', 'beard']],
   ['Hats and specs', ['hat', 'hatColour', 'specs']],
   ['Body', ['build', 'top', 'print', 'shirt', 'trim', 'legs']],
-  ['Extras', ['held', 'extra']],
+  ['Hands and extras', ['hands', 'held', 'extra']],
   ['Darts', ['flight', 'flightPrint', 'flightColour', 'flightDetail', 'barrel']],
   ['Walk-on', []],
 ]
@@ -19,34 +21,39 @@ const POSES = [['idle', 'Ready'], ['aim', 'Aiming'], ['celebrate', 'Winning'], [
 // The bit of the character each option's picture zooms in on.
 const CROPS = {
   eyes: '46 54 108 60', nose: '56 66 88 64', mouth: '50 96 100 68', beard: '10 60 180 180', specs: '30 44 140 80',
-  build: '-30 130 260 154', top: '20 134 160 116', print: '20 134 160 116', extra: '0 134 200 120', held: '-36 110 200 170',
+  build: '-30 130 260 154', top: '20 134 160 116', print: '20 134 160 116', extra: '0 134 200 120', hands: '6 190 76 70', held: '-36 110 200 170',
 }
 
 function OptionPicture({ part, look }) {
+  const art = useArtStyle()   // these are too small for the arcade style
   if (part === 'flight' || part === 'flightPrint') {
     return <svg viewBox="-34 -14 68 82" className="w-full h-full" aria-hidden="true"><DartShape look={look} /></svg>
   }
-  // A hat would hide the hair being chosen.
-  const shown = part === 'hair' ? { ...look, hat: 'none' } : look
-  return <Caricature look={shown} framing={CROPS[part] || '-10 -20 220 204'} className="w-full h-full" />
+  // Leave out what would hide the part being chosen.
+  const shown = part === 'hair' ? { ...look, hat: 'none' } : part === 'hands' ? { ...look, held: 'none', build: 'mid' } : look
+  return <Caricature look={shown} art={art === 'pixel' ? 'ink' : art} framing={CROPS[part] || '-10 -20 220 204'} className="w-full h-full" />
 }
 
-function Swatches({ label, colours, value, onPick }) {
+// `lockFor(option)` says how to earn an option that can't be picked yet.
+function Swatches({ label, colours, value, onPick, lockFor = () => null }) {
+  const locks = colours.map(lockFor)
   return (
     <fieldset>
       <legend className="text-mute font-semibold mb-1.5">{label}</legend>
       <div className="flex flex-wrap gap-2">
         {colours.map((c, i) => (
-          <button key={c} type="button" onClick={() => onPick(c)} aria-label={`${label} ${i + 1}`} aria-pressed={value === c}
-            className={`w-11 h-11 rounded-full border-3 border-panel ring-offset-0 ${value === c ? 'ring-3 ring-sisal' : 'ring-1 ring-line hover:ring-mute'}`}
-            style={{ background: c }} />
+          <button key={c} type="button" onClick={() => onPick(c)} aria-pressed={value === c} disabled={!!locks[i]}
+            aria-label={`${label} ${i + 1}${locks[i] ? `, locked: ${locks[i]}` : ''}`}
+            className={`w-11 h-11 grid place-items-center rounded-full border-3 border-panel ring-offset-0 ${value === c ? 'ring-3 ring-sisal' : 'ring-1 ring-line hover:ring-mute'}`}
+            style={{ background: c }}>{locks[i] && <Lock className="w-5 h-5 text-ink" />}</button>
         ))}
       </div>
+      {locks.map((how, i) => how && <p key={colours[i]} className="text-mute mt-1.5">Locked colour: {how.toLowerCase()} to earn it.</p>)}
     </fieldset>
   )
 }
 
-function Options({ part, look, bg, onPick }) {
+function Options({ part, look, bg, onPick, lockFor }) {
   const [label, options] = PARTS[part]
   if (part === 'print' && !takesPrint(look)) {
     return <p className="text-mute">Patterns go on the darts shirt, T-shirt and hoodie.</p>
@@ -57,12 +64,16 @@ function Options({ part, look, bg, onPick }) {
       <div className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-2">
         {Object.entries(options).map(([id, name]) => {
           const on = look[part] === id
+          const lock = lockFor(id)
           return (
-            <button key={id} type="button" onClick={() => onPick(id)} aria-pressed={on}
-              className={`rounded-md border-2 overflow-hidden text-sm leading-tight ${
-                on ? 'bg-sisal border-sisal text-ink font-semibold' : 'bg-baize border-transparent hover:border-mute'}`}>
-              <span className="block h-20" style={{ background: bg }}><OptionPicture part={part} look={{ ...look, [part]: id }} /></span>
-              <span className="block px-0.5 py-1.5">{name}</span>
+            <button key={id} type="button" onClick={() => onPick(id)} aria-pressed={on} disabled={!!lock}
+              className={`flex flex-col rounded-md border-2 overflow-hidden text-sm leading-tight ${
+                on ? 'bg-sisal border-sisal text-ink font-semibold' : `bg-baize border-transparent ${lock ? 'text-mute' : 'hover:border-mute'}`}`}>
+              <span className={`block h-20 ${lock ? 'opacity-45' : ''}`} style={{ background: bg }}><OptionPicture part={part} look={{ ...look, [part]: id }} /></span>
+              <span className="block w-full px-0.5 py-1.5">
+                {name}
+                {lock && <span className="block font-semibold text-sisal"><Lock className="inline w-3.5 h-3.5 -mt-0.5" /> {lock}</span>}
+              </span>
             </button>
           )
         })}
@@ -78,7 +89,7 @@ export default function PersonaEditor({ persona, onSave, onClose }) {
   const editingCustom = persona && isCustomId(persona.id)
   const [tab, setTab] = useState(0)
   const [pose, setPose] = useState('idle')
-  const [look, setLook] = useState(persona?.look || LOOKS.hammer)
+  const [look, setLook] = useState(() => (editingCustom ? persona.look : withoutLocked(persona?.look || LOOKS.hammer)))
   const [past, setPast] = useState([])
   const [name, setName] = useState(persona?.name || '')
   const [bg, setBg] = useState(persona?.bg || CARD_COLOURS[1])
@@ -87,6 +98,8 @@ export default function PersonaEditor({ persona, onSave, onClose }) {
 
   const change = (next) => { setPast((p) => [...p.slice(-59), look]); setLook(next) }
   const pick = (key) => (value) => { if (look[key] !== value) change({ ...look, [key]: value }) }
+  // A saved character keeps the gear it was saved with.
+  const lockFor = (key) => (option) => (editingCustom && persona.look[key] === option ? null : lockedBy(key, option))
   const undo = () => { setLook(past[past.length - 1]); setPast(past.slice(0, -1)) }
 
   const save = () => onSave?.(saveCustomPersona({
@@ -132,8 +145,8 @@ export default function PersonaEditor({ persona, onSave, onClose }) {
           {/* A fixed height, so the dialog doesn't jump between tabs. */}
           <div className="flex flex-col gap-4 md:h-[min(58vh,560px)] md:overflow-y-auto p-1 -m-1">
             {keys.map((key) => (COLOURS[key]
-              ? <Swatches key={key} label={COLOURS[key][0]} colours={COLOURS[key][1]} value={look[key]} onPick={pick(key)} />
-              : <Options key={key} part={key} look={look} bg={bg} onPick={pick(key)} />))}
+              ? <Swatches key={key} label={COLOURS[key][0]} colours={COLOURS[key][1]} value={look[key]} onPick={pick(key)} lockFor={lockFor(key)} />
+              : <Options key={key} part={key} look={look} bg={bg} onPick={pick(key)} lockFor={lockFor(key)} />))}
             {!keys.length && (
               <>
                 <div>

@@ -14,6 +14,7 @@ import KillerSpin from './KillerSpin'
 import { sound, crowd } from './audio'
 import { pickLine } from './commentary'
 import { getAvatar, NEMESIS_NAME } from '../config/avatars'
+import { wearKit } from '../config/looks'
 import { ThrowState } from '../config/timing'
 import { API_URL } from '../config/api'
 import { load, store } from '../config/storage'
@@ -21,7 +22,8 @@ import AutodartsStatus from '../components/AutodartsStatus'
 import ModeBoard from '../components/ModeBoard'
 import Winner from '../components/Winner'
 import { useBoardInput } from '../hooks/useBoardInput'
-import { boardTargets, checkoutText, gameTitle, hasModeBoard, lastThrower, panelScore, panelSub } from '../gameInfo'
+import { useReaction } from '../hooks/useReaction'
+import { analyzeCheckoutAttempt, boardTargets, checkoutText, cupKit, gameTitle, hasModeBoard, lastThrower, panelScore, panelSub } from '../gameInfo'
 
 // One colour per player, muted enough to sit on the green stage.
 const COLORS = ['#4fb3bf', '#e08a3c', '#a58bd6', '#7fb86b', '#e2c044', '#d9646c']
@@ -175,67 +177,13 @@ function rulesFor(game) {
   }
 }
 
-const DARTBOARD_ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5]
-
-function getAdjacentNumbers(num) {
-  if (num === 25) return []
-  const idx = DARTBOARD_ORDER.indexOf(num)
-  if (idx === -1) return []
-  const prev = DARTBOARD_ORDER[(idx - 1 + 20) % 20]
-  const next = DARTBOARD_ORDER[(idx + 1) % 20]
-  return [prev, next]
-}
-
-// Backend hit labels are human strings: "Triple 20", "Double 16", "5",
-// "Bullseye" (D-bull), "Bull" (outer), "Miss".
-function parseHitLabel(label) {
-  if (!label) return null
-  if (label === 'Bullseye') return { mult: 2, num: 25 }
-  if (label === 'Bull') return { mult: 1, num: 25 }
-  if (label === 'Miss') return { mult: 0, num: 0 }
-  const m = label.match(/^(Double|Triple)?\s*(\d+)$/)
-  if (!m) return null
-  return { mult: m[1] === 'Double' ? 2 : m[1] === 'Triple' ? 3 : 1, num: parseInt(m[2], 10) }
-}
-
-function analyzeCheckoutAttempt(disp, startScore) {
-  let score = startScore
-  let doubleShots = 0
-  let closeDoubleShots = 0
-
-  for (const d of disp) {
-    const isDoubleScore = (score >= 2 && score <= 40 && score % 2 === 0) || score === 50
-    if (isDoubleScore) {
-      doubleShots++
-      const targetNum = score === 50 ? 25 : score / 2
-      const hit = parseHitLabel(d.label)
-      if (hit) {
-        // Close = the target's own bed (single/treble of the same number, or
-        // the outer bull under D-bull), or wired into an adjacent double.
-        if (hit.num === targetNum) {
-          closeDoubleShots++
-        } else if (hit.mult === 2 && getAdjacentNumbers(targetNum).includes(hit.num)) {
-          closeDoubleShots++
-        }
-      }
-    }
-    const points = d.points || 0
-    if (score - points >= 2 || score - points === 0) {
-      score -= points
-    }
-  }
-
-  return { attempted: doubleShots > 0, close: closeDoubleShots > 0 }
-}
-
-
 // Map a live game player + chosen avatar into the broadcast `pl` shape.
-function toCinPlayer(p, idx, avatarMap) {
+function toCinPlayer(p, idx, avatarMap, kit) {
   const av = getAvatar(avatarMap[p.name])
   return {
     name: p.name,
     nick: av.name,
-    look: av.look,
+    look: wearKit(av.look, kit),
     color: COLORS[idx] || COLORS[0],
     cardBg: av.bg,
     theme: av.theme,
@@ -313,6 +261,7 @@ function activeProgress(game, i) {
 
 export default function CinematicGame({ game, avatarMap = {}, animState, throwing, config, cameraSrc, onExit, onNavigate, onAssignNumbers, onPause }) {
   const input = useBoardInput(game, config)
+  const reaction = useReaction(game)
   const [muted, setMuted] = useState(!sound.enabled)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [phase, setPhase] = useState('match') // 'walkon' | 'match'
@@ -389,7 +338,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   }, [])
 
   const players = game?.players ?? []
-  const cinPlayers = players.map((p, i) => toCinPlayer(p, i, avatarMap))
+  const cinPlayers = players.map((p, i) => toCinPlayer(p, i, avatarMap, cupKit(game, p.name)))
   const activeIdx = game?.over ? -1 : (game?.current ?? 0)
   const winnerIdx = game?.over && game?.winner != null
     ? players.findIndex((p) => p.name === game.winner)
@@ -940,16 +889,18 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
 
   const poses = cinPlayers.map((_, i) => {
     if (winnerIdx != null) return i === winnerIdx ? 'celebrate' : 'defeated'
+    if (reaction?.index === i) return reaction.pose
     return i === activeIdx ? poseForState(animState) : 'idle'
   })
 
   const stat = (p) => ({ darts: p.darts, pts: (p.avg * p.darts) / 3 })
 
   // Which players get a flanking caricature. 1-2 players → fixed P1/P2; 3+ →
-  // the active thrower on the left (everyone is listed in the panels below).
+  // the active thrower on the left (everyone is listed in the panels below),
+  // once the previous one has finished reacting.
   const sideChars = players.length <= 2
     ? { left: 0, right: players.length > 1 ? 1 : null }
-    : { left: Math.max(0, activeIdx), right: null }
+    : { left: reaction?.index ?? Math.max(0, activeIdx), right: null }
 
   return (
     <div ref={stageRef}
@@ -1037,12 +988,12 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
                 person at the oche is always on screen; everyone shows below. */}
             {sideChars.left != null && cinPlayers[sideChars.left] && (
               <SideChar pl={cinPlayers[sideChars.left]} pose={poses[sideChars.left]} side="left"
-                active={activeIdx === sideChars.left}
+                active={activeIdx === sideChars.left || reaction?.index === sideChars.left}
                 defeated={winnerIdx != null && winnerIdx !== sideChars.left} />
             )}
             {sideChars.right != null && cinPlayers[sideChars.right] && (
               <SideChar pl={cinPlayers[sideChars.right]} pose={poses[sideChars.right]} side="right"
-                active={activeIdx === sideChars.right}
+                active={activeIdx === sideChars.right || reaction?.index === sideChars.right}
                 defeated={winnerIdx != null && winnerIdx !== sideChars.right} />
             )}
           </div>

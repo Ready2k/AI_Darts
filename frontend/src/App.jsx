@@ -5,6 +5,7 @@ import { useThrowAnimation } from './hooks/useThrowAnimation'
 import { ThrowState } from './config/timing'
 import { API_URL, post } from './config/api'
 import { load, store } from './config/storage'
+import GearToast from './components/GearToast'
 import ReviewDialog from './components/ReviewDialog'
 import CinematicDemo from './cinematic/CinematicDemo'
 import CinematicGame from './cinematic/CinematicGame'
@@ -168,6 +169,11 @@ function App() {
     }
   }, [animState, currentDart])
 
+  const rememberAvatars = (avatars) => {
+    const next = { ...avatarMap, ...avatars }
+    store('avatarMap', next)
+    setAvatarMap(next)
+  }
   const goToMatch = () => { setStaleGame(game?.dart_seq ? game : null); setScreen('match') }
 
   const live = hasGame(game)
@@ -217,18 +223,11 @@ function App() {
           )}
           <main className="max-w-[1320px] mx-auto px-4 sm:px-8 py-6 sm:py-8">
             {shownScreen === 'play' && (
-              <Play config={config} onStarted={(avatars) => {
-                setAvatarMap((prev) => {
-                  const next = { ...prev, ...avatars }
-                  store('avatarMap', next)
-                  return next
-                })
-                goToMatch()
-              }} />
+              <Play config={config} onStarted={(avatars) => { rememberAvatars(avatars); goToMatch() }} />
             )}
             {shownScreen === 'cups' && (
               <Cups cup={game?.tournament} game={live ? game : null} avatarMap={avatarMap}
-                onStart={async (cup) => { unlockAudio(); await post('/tournament/new', cup); goToMatch() }}
+                onStart={async (cup, avatars) => { unlockAudio(); rememberAvatars(avatars); await post('/tournament/new', cup); goToMatch() }}
                 onPlay={async () => { unlockAudio(); await post('/tournament/next'); goToMatch() }}
                 onNavigate={setScreen} />
             )}
@@ -242,6 +241,7 @@ function App() {
       )}
 
       {demoScript && <CinematicDemo script={demoScript} onExit={() => setDemoScript(null)} />}
+      <GearToast game={uiGame} />
       {hasGame(uiGame) && uiGame.review && <ReviewDialog game={uiGame} />}
     </>
   )

@@ -2,6 +2,8 @@
 // part in PARTS and one hex colour per slot in COLOURS. art/Caricature.jsx draws
 // every option listed here, so add an option in both places.
 
+import { lockedBy } from './gear'
+
 export const PARTS = {
   head: ['Head shape', { round: 'Round', square: 'Square', long: 'Long', jowl: 'Jowly', point: 'Pointed' }],
   build: ['Build', { slim: 'Slim', mid: 'Regular', broad: 'Broad', belly: 'Belly' }],
@@ -15,6 +17,7 @@ export const PARTS = {
   top: ['Top', { polo: 'Darts shirt', tee: 'T-shirt', hoodie: 'Hoodie', vest: 'Waistcoat', jacket: 'Jacket' }],
   print: ['Pattern', { plain: 'Plain', hoops: 'Hoops', stripes: 'Stripes', halves: 'Halves', sash: 'Sash', checks: 'Checks', flames: 'Flames' }],
   extra: ['Worn', { none: 'None', chain: 'Gold chain', medal: 'Medal', scarf: 'Scarf', cape: 'Cape' }],
+  hands: ['Hands', { toy: 'Toy grip', fingers: 'Fingers', mitt: 'Mittens' }],
   held: ['In the other hand', { none: 'Nothing', pint: 'Pint', trophy: 'Trophy', finger: 'Foam finger', axe: 'Axe', guitar: 'Guitar' }],
   flight: ['Flight shape', { std: 'Standard', kite: 'Kite', slim: 'Slim', pear: 'Pear', bat: 'Bat' }],
   flightPrint: ['Flight pattern', { plain: 'Plain', split: 'Split', target: 'Target', bolt: 'Bolt' }],
@@ -43,7 +46,7 @@ export const takesPrint = (look) => look.top !== 'vest' && look.top !== 'jacket'
 
 const PLAIN = {
   head: 'round', build: 'mid', hair: 'none', eyes: 'open', mouth: 'smile', nose: 'soft', beard: 'none',
-  hat: 'none', specs: 'none', top: 'polo', print: 'plain', extra: 'none', held: 'none',
+  hat: 'none', specs: 'none', top: 'polo', print: 'plain', extra: 'none', hands: 'toy', held: 'none',
   flight: 'std', flightPrint: 'plain',
   skin: SKIN[2], hairColour: HAIR[1], hatColour: CLOTH[0], shirt: CLOTH[0], trim: CLOTH[8], legs: CLOTH[10],
   flightColour: CLOTH[0], flightDetail: CLOTH[2], barrel: METAL[0],
@@ -84,12 +87,38 @@ export function cleanLook(raw, fallback = LOOKS.pubguy) {
   return look
 }
 
+// The look without gear that hasn't been earned: a new character starts here.
+export function withoutLocked(look) {
+  const free = { ...look }
+  for (const key of Object.keys(look)) if (lockedBy(key, look[key])) free[key] = PLAIN[key]
+  return free
+}
+
+// ── Team kits, for cups ─────────────────────────────────────────────────────
+// A kit is a pattern and two colours; heads, hats and darts stay the player's.
+export const KITS = [
+  { name: 'Red sash', print: 'sash', shirt: CLOTH[0], trim: CLOTH[8] },
+  { name: 'Blue hoops', print: 'hoops', shirt: CLOTH[5], trim: CLOTH[8] },
+  { name: 'Green halves', print: 'halves', shirt: CLOTH[3], trim: CLOTH[2] },
+  { name: 'Black and gold', print: 'stripes', shirt: CLOTH[11], trim: CLOTH[2] },
+  { name: 'Purple checks', print: 'checks', shirt: CLOTH[6], trim: CLOTH[7] },
+  { name: 'Orange hoops', print: 'hoops', shirt: CLOTH[1], trim: CLOTH[11] },
+  { name: 'Teal sash', print: 'sash', shirt: CLOTH[4], trim: CLOTH[1] },
+  { name: 'Cream stripes', print: 'stripes', shirt: CLOTH[8], trim: CLOTH[0] },
+]
+
+// The look in a team kit, or unchanged when there is none (or it is damaged).
+export function wearKit(look, kit) {
+  if (!Object.hasOwn(PARTS.print[1], kit?.print) || !HEX.test(kit.shirt) || !HEX.test(kit.trim)) return look
+  return { ...look, top: takesPrint(look) ? look.top : 'polo', print: kit.print, shirt: kit.shirt, trim: kit.trim }
+}
+
 const pick = (list) => list[Math.floor(Math.random() * list.length)]
 
 export function randomLook() {
   const look = {}
-  for (const [key, [, options]] of Object.entries(PARTS)) look[key] = pick(Object.keys(options))
-  for (const [key, [, colours]] of Object.entries(COLOURS)) look[key] = pick(colours)
+  for (const [key, [, options]] of Object.entries(PARTS)) look[key] = pick(Object.keys(options).filter((id) => !lockedBy(key, id)))
+  for (const [key, [, colours]] of Object.entries(COLOURS)) look[key] = pick(colours.filter((c) => !lockedBy(key, c)))
   // Keep the pattern visible, and hats and eyewear from hiding every face.
   if (look.trim === look.shirt) look.trim = look.shirt === CLOTH[8] ? CLOTH[0] : CLOTH[8]
   if (look.flightDetail === look.flightColour) look.flightDetail = look.flightColour === CLOTH[2] ? CLOTH[11] : CLOTH[2]

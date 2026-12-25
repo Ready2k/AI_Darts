@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import ArtStylePicker from '../components/ArtStylePicker'
 import CameraDialog from '../components/CameraDialog'
 import Segmented from '../components/Segmented'
 import VoicePicker from '../components/VoicePicker'
@@ -111,6 +112,7 @@ export default function SettingsScreen({ config, onSaveConfig, hasLiveGame, broa
           <Segmented label="Match screen" value={broadcast} onChange={onBroadcast}
             options={[[false, 'Scoreboard'], [true, 'Broadcast show']]} />
         </Row>
+        <Row label="Drawing style" hint="How every character is drawn"><ArtStylePicker /></Row>
         <Row label="Caller voice"><VoicePicker /></Row>
         <Row label="Commentary" hint="Extra lines between visits in the broadcast show">
           <Segmented label="Commentary" value={commentary} options={ON_OFF}

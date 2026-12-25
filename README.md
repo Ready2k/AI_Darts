@@ -46,7 +46,8 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 
 ### 🎬 Cinematic broadcast mode
 - **Walk-on cards** and flanking **caricature art** for every player.
-- **Character creator**: build your own player from heads, hair, hats, clothes, props and darts. Your own flights show up in the board too.
+- **Character creator**: build your own player from heads, hair, hats, clothes, hands, props and darts. Your own flights show up in the board too.
+- Characters **react** to 180s, busts and missed doubles, come in **three drawing styles**, and wear **special gear** you earn by playing.
 - Themed, mode-specific **rules cards**, accent colours, emblems, and confetti palettes.
 - Live **throw animations**, target highlighting on the board, dedicated Cricket & Killer lower-thirds.
 - **Audio**: spoken score announcements (browser speech/Kokoro, plus optional
@@ -55,7 +56,7 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 
 ### 📊 Stats & history
 - **3-dart average** chart, per-match history, and a cross-match **leaderboard** (wins, win-rate, average).
-- Single-elimination **cups** for 2 or more players.
+- Single-elimination **cups** for 2 or more players, with matching **team kits**.
 
 ### 🔌 Pluggable detection source
 - Switch between our **native CV engine** and an **Autodarts** local board manager via the `DETECTION_SOURCE` env var — the game engine, UI, and cinematic layer are identical either way.

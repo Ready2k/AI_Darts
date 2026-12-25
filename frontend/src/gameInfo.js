@@ -148,3 +148,78 @@ export function lastThrower(game) {
   }
   return game.current
 }
+
+const DARTBOARD_ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5]
+
+function getAdjacentNumbers(num) {
+  if (num === 25) return []
+  const idx = DARTBOARD_ORDER.indexOf(num)
+  if (idx === -1) return []
+  const prev = DARTBOARD_ORDER[(idx - 1 + 20) % 20]
+  const next = DARTBOARD_ORDER[(idx + 1) % 20]
+  return [prev, next]
+}
+
+// Backend hit labels are human strings: "Triple 20", "Double 16", "5",
+// "Bullseye" (D-bull), "Bull" (outer), "Miss".
+function parseHitLabel(label) {
+  if (!label) return null
+  if (label === 'Bullseye') return { mult: 2, num: 25 }
+  if (label === 'Bull') return { mult: 1, num: 25 }
+  if (label === 'Miss') return { mult: 0, num: 0 }
+  const m = label.match(/^(Double|Triple)?\s*(\d+)$/)
+  if (!m) return null
+  return { mult: m[1] === 'Double' ? 2 : m[1] === 'Triple' ? 3 : 1, num: parseInt(m[2], 10) }
+}
+
+// Whether an X01 visit that began on `startScore` had a dart at a double, and
+// whether one came close.
+export function analyzeCheckoutAttempt(disp, startScore) {
+  let score = startScore
+  let doubleShots = 0
+  let closeDoubleShots = 0
+
+  for (const d of disp) {
+    const isDoubleScore = (score >= 2 && score <= 40 && score % 2 === 0) || score === 50
+    if (isDoubleScore) {
+      doubleShots++
+      const targetNum = score === 50 ? 25 : score / 2
+      const hit = parseHitLabel(d.label)
+      if (hit) {
+        // Close = the target's own bed (single/treble of the same number, or
+        // the outer bull under D-bull), or wired into an adjacent double.
+        if (hit.num === targetNum) {
+          closeDoubleShots++
+        } else if (hit.mult === 2 && getAdjacentNumbers(targetNum).includes(hit.num)) {
+          closeDoubleShots++
+        }
+      }
+    }
+    const points = d.points || 0
+    if (score - points >= 2 || score - points === 0) {
+      score -= points
+    }
+  }
+
+  return { attempted: doubleShots > 0, close: closeDoubleShots > 0 }
+}
+
+// How a player takes the visit that has just ended: { index, pose } or null.
+// `prev` is the game state before it. Poses are drawn by art/Caricature.jsx.
+export function reactionTo(prev, game) {
+  if (!prev?.players || !game?.players || game.over || !((game.dart_seq ?? 0) > (prev.dart_seq ?? 0))) return null
+  const visit = game.display_turn ?? []
+  if (game.turn?.length || !visit.length) return null
+  if (/wins the (leg|set)/.test(game.message || '')) return null
+  const index = lastThrower(game)
+  const player = game.players[index]
+  if (/BUST(?!S)/.test(game.message || '')) return { index, pose: 'wince' }
+  if (MODE(game) !== 'X01') return null
+  if (player.maxima > (prev.players[index]?.maxima ?? 0)) return { index, pose: 'proud' }
+  const startScore = player.score + visit.reduce((sum, d) => sum + (d.points || 0), 0)
+  return game.double_out && analyzeCheckoutAttempt(visit, startScore).attempted ? { index, pose: 'sulk' } : null
+}
+
+// A player's kit in the cup being played, or undefined outside a cup tie.
+export const cupKit = (game, name) =>
+  (isCupTie(game) ? game.tournament.players?.find((p) => p.name === name)?.kit : undefined)

@@ -55,7 +55,7 @@ export function SideChar({ pl, pose, side, active, defeated }) {
   const finalPose = defeated ? 'defeated' : pose
   // A defeated/eliminated player slumps and trudges off-frame toward the wings.
   const slumpCls = defeated ? `cin-slump ${side === 'left' ? 'cin-slump-left' : 'cin-slump-right'}` : ''
-  const motionCls = finalPose === 'idle' ? 'cin-bob' : ''
+  const motionCls = finalPose === 'idle' ? 'cin-bob' : ['proud', 'wince', 'sulk'].includes(finalPose) ? `cin-${finalPose}` : ''
   return (
     <div className={`cin-sidechar max-sm:hidden ${side === 'left' ? 'left-[2%]' : 'right-[2%]'} ${slumpCls}`}
       style={{
@@ -370,6 +370,14 @@ export const CSS = `
   transition: opacity .4s, filter .4s; z-index:5; }
 .cin-bob { animation: cin-bob 2.6s ease-in-out infinite; }
 @keyframes cin-bob { 0%, 100% { transform:translateY(0); } 50% { transform:translateY(-6px); } }
+
+.cin-proud, .cin-wince, .cin-sulk { transform-origin:50% 100%; }
+.cin-proud { animation: cin-proud .5s cubic-bezier(.3,1.6,.6,1) both; }
+@keyframes cin-proud { from { transform:scale(1); } to { transform:scale(1.1); } }
+.cin-wince { animation: cin-wince .4s ease-out; }
+@keyframes cin-wince { 0%, 100% { transform:translateX(0); } 25% { transform:translateX(-7px); } 60% { transform:translateX(5px); } }
+.cin-sulk { animation: cin-sulk .7s ease-out both; }
+@keyframes cin-sulk { from { transform:scaleY(1); } to { transform:scaleY(.95); } }
 
 .cin-replay-badge { position:absolute; top:16%; left:50%; transform:translateX(-50%);
   padding:4px 18px; border-radius:6px; background:var(--color-treble); color:#fff;

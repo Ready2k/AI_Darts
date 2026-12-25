@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Plus, Pencil } from 'lucide-react'
+import ArtStylePicker from './ArtStylePicker'
 import Avatar from './Avatar'
 import Dialog from './Dialog'
 import PersonaEditor from './PersonaEditor'
 import { getAllPersonas, getAvatar, isCustomId } from '../config/avatars'
 
 // The player's portrait; pressing it opens every persona to choose from.
-export default function AvatarPicker({ selectedId, onChange, playerName }) {
+export default function AvatarPicker({ selectedId, onChange, playerName, kit }) {
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)   // { persona } | null
   const selected = getAvatar(selectedId)
@@ -21,7 +22,7 @@ export default function AvatarPicker({ selectedId, onChange, playerName }) {
     <>
       <button type="button" onClick={() => setOpen(true)} className="rounded-full"
         aria-label={`Change character for ${playerName || 'player'}, now ${selected.name}`}>
-        <Avatar id={selectedId} />
+        <Avatar id={selectedId} kit={kit} />
       </button>
       {open && (
         <Dialog title="Choose a character" onClose={() => setOpen(false)}>
@@ -35,6 +36,10 @@ export default function AvatarPicker({ selectedId, onChange, playerName }) {
                 {p.name}
               </button>
             ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <span className="text-mute font-semibold">Drawing style, for everyone</span>
+            <ArtStylePicker />
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn" onClick={() => { setOpen(false); setEditing({ persona: null }) }}>

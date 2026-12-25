@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { RotateCcw, Undo2 } from 'lucide-react'
 import Caricature from '../art/Caricature'
 import { getAvatar } from '../config/avatars'
+import { wearKit } from '../config/looks'
 import { post } from '../config/api'
 import { load } from '../config/storage'
-import { gameTitle, isCupTie, rematchPayload, shortLabel, winStats } from '../gameInfo'
+import { cupKit, gameTitle, isCupTie, rematchPayload, shortLabel, winStats } from '../gameInfo'
 
 // The end of a match, in both views. `onReplay` (broadcast only) replays the
 // winning dart.
@@ -29,7 +30,7 @@ export default function Winner({ game, avatarMap, onNavigate, onReplay }) {
     <section aria-label="Result"
       className="absolute inset-0 overflow-auto grid lg:grid-cols-[minmax(300px,1fr)_minmax(0,1.5fr)] bg-sisal text-ink">
       <div className="bg-treble flex items-end justify-center overflow-hidden min-h-0 max-lg:h-[32vh]">
-        <Caricature look={persona.look} pose="celebrate" className="h-full max-h-[86vh] w-auto max-w-full" />
+        <Caricature look={wearKit(persona.look, cupKit(game, player.name))} pose="celebrate" className="h-full max-h-[86vh] w-auto max-w-full" />
       </div>
       <div className="flex flex-col justify-center gap-6 p-6 sm:p-10 lg:p-14">
         <div>
