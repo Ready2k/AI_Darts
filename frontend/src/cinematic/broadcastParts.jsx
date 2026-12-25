@@ -4,17 +4,19 @@
 // the confetti burst, and the full cin-* stylesheet.
 import { useMemo, useRef, useState, useEffect } from 'react'
 import { Trophy, RotateCcw } from 'lucide-react'
-import Caricature, { Accessory } from '../art/Caricature'
+import Caricature, { KitIcon } from '../art/Caricature'
 import BroadcastBoard from './BroadcastBoard'
 import { mmToPct } from './geometry'
 import { THEME_CSS, themeFor } from './modeThemes'
 import { shortLabel } from '../gameInfo'
+import { LOOKS } from '../config/looks'
 
 export const HEART = 'M12,21 C5,16 2,11 2,7.5 C2,4.5 4.5,2.5 7,2.5 C9,2.5 10.8,3.6 12,5.4 ' +
   'C13.2,3.6 15,2.5 17,2.5 C19.5,2.5 22,4.5 22,7.5 C22,11 19,16 12,21 Z'
 
 // ── Walk-on: blister-pack player card ───────────────────────────────────────
 export function WalkOnCard({ pl }) {
+  const look = pl.look || LOOKS[pl.variant] || LOOKS.pubguy
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center gap-10 px-6">
       {/* Entrance spotlight + strobe sweep behind the blister-pack card. */}
@@ -29,12 +31,12 @@ export function WalkOnCard({ pl }) {
         </div>
         <div className="flex gap-3 px-5 pb-4 pt-4 flex-1 min-h-0">
           <div className="cin-blister flex-1" style={{ background: pl.cardBg }}>
-            <Caricature variant={pl.variant} pose="idle" shirt={pl.color} flight={pl.color} className="w-full h-full" />
+            <Caricature look={pl.look} variant={pl.variant} pose="idle" className="w-full h-full" />
             <div className="cin-blister-shine" />
           </div>
           <div className="flex flex-col gap-3 w-20 justify-center">
-            {pl.accessories.map((a) => (
-              <div key={a} className="cin-acc"><Accessory type={a} color={pl.color} /></div>
+            {['darts', look.held].filter((item) => item !== 'none').map((item) => (
+              <div key={item} className="cin-acc"><KitIcon look={look} item={item} /></div>
             ))}
           </div>
         </div>
@@ -53,7 +55,7 @@ export function SideChar({ pl, pose, side, active, defeated }) {
   const finalPose = defeated ? 'defeated' : pose
   // A defeated/eliminated player slumps and trudges off-frame toward the wings.
   const slumpCls = defeated ? `cin-slump ${side === 'left' ? 'cin-slump-left' : 'cin-slump-right'}` : ''
-  const motionCls = finalPose === 'idle' ? 'cin-bob' : ''
+  const motionCls = finalPose === 'idle' ? 'cin-bob' : ['proud', 'wince', 'sulk'].includes(finalPose) ? `cin-${finalPose}` : ''
   return (
     <div className={`cin-sidechar max-sm:hidden ${side === 'left' ? 'left-[2%]' : 'right-[2%]'} ${slumpCls}`}
       style={{
@@ -61,8 +63,8 @@ export function SideChar({ pl, pose, side, active, defeated }) {
         filter: active ? 'none' : 'saturate(0.6)',
       }}>
       <div className={defeated ? 'cin-slump-inner' : motionCls}>
-        <Caricature variant={pl.variant} pose={finalPose} shirt={pl.color} flight={pl.color}
-          className="w-full" style={side === 'right' ? { transform: 'scaleX(-1)' } : {}} />
+        <Caricature look={pl.look} variant={pl.variant} pose={finalPose}
+          className="w-full" flip={side === 'right'} />
       </div>
       <div className="text-center mt-1">
         <span className={`px-3 py-1 rounded-md font-semibold ${active ? 'bg-sisal text-ink' : 'bg-panel text-mute'}`}>{pl.name}</span>
@@ -105,7 +107,7 @@ function H2HSide({ pl, wins, side }) {
     <div className={`flex-1 flex flex-col items-center gap-2 ${side === 'r' ? 'order-3' : ''}`}>
       <div className="w-24 h-24 rounded-full overflow-hidden shrink-0"
         style={{ background: pl.cardBg }}>
-        <Caricature variant={pl.variant} pose="idle" framing="bust" shirt={pl.color} className="w-full h-full" />
+        <Caricature look={pl.look} variant={pl.variant} pose="idle" framing="bust" className="w-full h-full" />
       </div>
       <div className="font-score font-bold text-3xl truncate max-w-[12rem]">{pl.name}</div>
       <div className="font-score font-bold text-8xl leading-none tabular-nums">{wins}</div>
@@ -154,7 +156,7 @@ export function Panel({ pl, score, sub, legs = 0, legsToWin = 1, stat, active, v
       className={`flex-1 min-w-0 max-sm:basis-[45%] flex items-center gap-3 max-sm:flex-col-reverse max-sm:items-start max-sm:gap-1 rounded-lg px-4 py-3 transition-colors duration-300 ${
         mirror ? 'sm:flex-row-reverse sm:text-right' : ''} ${hot ? 'bg-sisal text-ink' : 'bg-panel'}`}>
       <div className="w-14 h-14 rounded-full overflow-hidden shrink-0 max-lg:hidden" style={{ background: pl.cardBg }}>
-        <Caricature variant={pl.variant} pose={won ? 'celebrate' : 'idle'} framing="bust" shirt={pl.color} className="w-full h-full" />
+        <Caricature look={pl.look} variant={pl.variant} pose={won ? 'celebrate' : 'idle'} framing="bust" className="w-full h-full" />
       </div>
       <div className="min-w-0 max-w-full sm:flex-1">
         <h2 className="font-score font-bold text-2xl leading-tight truncate">
@@ -197,7 +199,7 @@ export function WinnerCard({ winner, stats = [], onReplay, onExit }) {
   return (
     <div className="cin-winner">
       <div className="w-36 h-36 mx-auto mb-4 rounded-full overflow-hidden" style={{ background: winner.cardBg }}>
-        <Caricature variant={winner.variant} pose="celebrate" framing="bust" shirt={winner.color} className="w-full h-full" />
+        <Caricature look={winner.look} variant={winner.variant} pose="celebrate" framing="bust" className="w-full h-full" />
       </div>
       <div className="font-score font-bold text-6xl leading-none">{winner.name} wins</div>
       <div className="text-dim text-lg mt-1">“{winner.nick}”</div>
@@ -248,7 +250,7 @@ export function WinReplay({ winner, pos, rot = 6, mode = 'X01', onDone }) {
   }, [px, py])
 
   const darts = showDart
-    ? [{ id: 'win', x: px, y: py, color: winner.color, rot, slow: true, win: true }]
+    ? [{ id: 'win', x: px, y: py, color: winner.color, look: winner.look, rot, slow: true, win: true }]
     : []
 
   return (
@@ -368,6 +370,14 @@ export const CSS = `
   transition: opacity .4s, filter .4s; z-index:5; }
 .cin-bob { animation: cin-bob 2.6s ease-in-out infinite; }
 @keyframes cin-bob { 0%, 100% { transform:translateY(0); } 50% { transform:translateY(-6px); } }
+
+.cin-proud, .cin-wince, .cin-sulk { transform-origin:50% 100%; }
+.cin-proud { animation: cin-proud .5s cubic-bezier(.3,1.6,.6,1) both; }
+@keyframes cin-proud { from { transform:scale(1); } to { transform:scale(1.1); } }
+.cin-wince { animation: cin-wince .4s ease-out; }
+@keyframes cin-wince { 0%, 100% { transform:translateX(0); } 25% { transform:translateX(-7px); } 60% { transform:translateX(5px); } }
+.cin-sulk { animation: cin-sulk .7s ease-out both; }
+@keyframes cin-sulk { from { transform:scaleY(1); } to { transform:scaleY(.95); } }
 
 .cin-replay-badge { position:absolute; top:16%; left:50%; transform:translateX(-50%);
   padding:4px 18px; border-radius:6px; background:var(--color-treble); color:#fff;

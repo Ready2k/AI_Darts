@@ -1,26 +1,24 @@
-// Avatar / persona definitions for the flat-vector caricature art
-// (src/art/Caricature.jsx). A persona shape is:
-//   { id, name (nickname), variant, bg (card colour), theme,
-//     accessories?: string[] (up to 3), catchphrase?: string }
-// `variant` selects the character drawing; `bg` is the flat card colour behind
-// it; `theme` keys the walk-on entrance sting in cinematic/audio.js (THEME_SEQS).
-// The 8 built-ins below are fixed; users can author their own custom personas
-// (persisted to localStorage) via the PersonaEditor — see getAllPersonas().
+// Characters: who a player can be. A persona is
+//   { id, name (nickname), look, bg (card colour), theme, catchphrase? }
+// `look` is what art/Caricature.jsx draws (see config/looks.js); `theme` keys
+// the walk-on entrance sting in cinematic/audio.js (THEME_SEQS). The built-ins
+// below are fixed; players make their own in components/PersonaEditor.jsx, saved
+// in this browser's localStorage. See getAllPersonas().
+import { LOOKS, cleanLook } from './looks'
 
 export const AVATARS = [
-  { id: 'pubguy',   name: 'The Local',      variant: 'pubguy',   bg: '#8aa9d6', theme: 'pub' },
-  { id: 'cyberpunk',name: 'Neon Shark',      variant: 'cyberpunk',bg: '#b48ad6', theme: 'cyber' },
-  { id: 'ninja',    name: 'Shadow Dart',     variant: 'ninja',    bg: '#9fd1a8', theme: 'ninja' },
-  { id: 'wizard',   name: 'Grand Magus',     variant: 'wizard',   bg: '#d6a98a', theme: 'wizard' },
-  { id: 'viking',   name: 'Iron Dane',       variant: 'viking',   bg: '#6a8dac', theme: 'viking' },
-  { id: 'cowboy',   name: 'Lone Shooter',    variant: 'cowboy',   bg: '#c49a5a', theme: 'cowboy' },
-  { id: 'rockstar', name: 'The Axe Man',     variant: 'rockstar', bg: '#7c3f91', theme: 'rockstar' },
-  { id: 'posh',     name: 'Lord Double',     variant: 'posh',     bg: '#4a7a6a', theme: 'fanfare' },
+  { id: 'pubguy',   name: 'The Local',      look: LOOKS.pubguy,   bg: '#7fa8cf', theme: 'pub' },
+  { id: 'hammer',   name: 'The Hammer',     look: LOOKS.hammer,   bg: '#e3b04b', theme: 'rockstar', catchphrase: 'Mind your fingers!' },
+  { id: 'cyberpunk',name: 'Neon Shark',     look: LOOKS.cyberpunk,bg: '#b295d0', theme: 'cyber' },
+  { id: 'ninja',    name: 'Shadow Dart',    look: LOOKS.ninja,    bg: '#8cbf98', theme: 'ninja' },
+  { id: 'wizard',   name: 'Grand Magus',    look: LOOKS.wizard,   bg: '#d98a72', theme: 'wizard' },
+  { id: 'viking',   name: 'Iron Dane',      look: LOOKS.viking,   bg: '#365a78', theme: 'viking' },
+  { id: 'cowboy',   name: 'Lone Shooter',   look: LOOKS.cowboy,   bg: '#e3b04b', theme: 'cowboy' },
+  { id: 'rockstar', name: 'The Axe Man',    look: LOOKS.rockstar, bg: '#c4222e', theme: 'rockstar' },
+  { id: 'posh',     name: 'Lord Double',    look: LOOKS.posh,     bg: '#8cbf98', theme: 'fanfare' },
   // Recurring AI nemesis. `isNemesis` flags it for setup (forces the player name
-  // to NEMESIS_NAME so the backend's nemesis ramp + trash-talk engage). Uses the
-  // cyberpunk caricature for a cold, machine-like look.
-  { id: 'nemesis',  name: 'The Machine',     variant: 'cyberpunk', bg: '#2b3a55', theme: 'cyber',
-    accessories: ['darts', 'trophy', 'crown'],
+  // to NEMESIS_NAME so the backend's nemesis ramp + trash-talk engage).
+  { id: 'nemesis',  name: 'The Machine',    look: LOOKS.machine,  bg: '#365a78', theme: 'cyber',
     catchphrase: 'The Machine does not miss.', isNemesis: true },
 ]
 
@@ -29,10 +27,7 @@ export const AVATARS = [
 export const NEMESIS_NAME = 'The Machine'
 export const NEMESIS_AVATAR_ID = 'nemesis'
 
-// Valid building blocks (must match what Caricature.jsx actually draws).
-export const VARIANT_IDS   = ['pubguy', 'cyberpunk', 'ninja', 'wizard', 'viking', 'cowboy', 'rockstar', 'posh']
-export const ACCESSORY_IDS = ['darts', 'trophy', 'pint', 'shuriken', 'axe', 'guitar', 'crown', 'horseshoe']
-export const THEME_IDS     = ['pub', 'cyber', 'ninja', 'wizard', 'viking', 'cowboy', 'rockstar', 'fanfare']
+export const THEME_IDS = ['pub', 'cyber', 'ninja', 'wizard', 'viking', 'cowboy', 'rockstar', 'fanfare']
 
 const STORE_KEY = 'darts.personas'
 const CUSTOM_PREFIX = 'custom:'
@@ -49,7 +44,9 @@ export function getCustomPersonas() {
     if (!raw) return []
     const arr = JSON.parse(raw)
     if (!Array.isArray(arr)) return []
-    return arr.filter((p) => p && typeof p.id === 'string' && p.variant)
+    // Characters saved before looks existed only name a built-in variant.
+    return arr.filter((p) => p && typeof p.id === 'string' && (p.look || p.variant))
+      .map((p) => ({ ...p, look: cleanLook(p.look, Object.hasOwn(LOOKS, p.variant) ? LOOKS[p.variant] : undefined) }))
   } catch {
     return []
   }
@@ -74,12 +71,9 @@ export function saveCustomPersona(p) {
   const clean = {
     id,
     name: ((p.name || '').trim().slice(0, 24)) || 'New Player',
-    variant: VARIANT_IDS.includes(p.variant) ? p.variant : 'pubguy',
-    bg: /^#[0-9a-fA-F]{3,8}$/.test(p.bg || '') ? p.bg : '#8aa9d6',
+    look: cleanLook(p.look),
+    bg: /^#[0-9a-fA-F]{3,8}$/.test(p.bg || '') ? p.bg : '#7fa8cf',
     theme: THEME_IDS.includes(p.theme) ? p.theme : 'fanfare',
-    accessories: Array.isArray(p.accessories)
-      ? p.accessories.filter((a) => ACCESSORY_IDS.includes(a)).slice(0, 3)
-      : [],
     catchphrase: (p.catchphrase || '').trim().slice(0, 60),
   }
   const list = getCustomPersonas().filter((q) => q.id !== id)

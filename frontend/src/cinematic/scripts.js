@@ -100,14 +100,12 @@ const P1 = [
   {
     name: 'Erik Svensson', nick: 'The Viking', tag: 'ES',
     variant: 'viking', color: '#f97316', cardBg: '#7c3f1e',
-    accessories: ['darts', 'axe', 'trophy'],
     bio: 'Career average 94.2 · 8 tour titles · Hardest thrower on the circuit',
     announce: 'All the way from Uppsala... Erik, The Viking, Svensson!',
   },
   {
     name: 'Merlin Blackwood', nick: 'The Wizard', tag: 'MB',
     variant: 'wizard', color: '#a78bfa', cardBg: '#3b0764',
-    accessories: ['darts', 'crown', 'trophy'],
     bio: 'Career average 101.3 · 22 ranking titles · The most precise arm in darts',
     announce: 'And his opponent, the man who makes the impossible look effortless... Merlin, The Wizard, Blackwood!',
   },
@@ -173,14 +171,12 @@ const P2 = [
   {
     name: 'Jed Holloway', nick: 'The Howitzer', tag: 'JH',
     variant: 'cowboy', color: '#f59e0b', cardBg: '#78350f',
-    accessories: ['darts', 'horseshoe', 'pint'],
     bio: 'Career average 81.4 · 3 county titles · Never buys his own drinks',
     announce: 'Straight from the lone star circuit... Jed, The Howitzer, Holloway!',
   },
   {
     name: 'Rex Storm', nick: 'Neon Fury', tag: 'RS',
     variant: 'rockstar', color: '#ec4899', cardBg: '#500724',
-    accessories: ['darts', 'guitar', 'trophy'],
     bio: 'Career average 85.7 · 5 ranking titles · The crowd always goes wild',
     announce: 'And the people\'s champion... Rex, Neon Fury, Storm!',
   },
@@ -236,14 +232,12 @@ const P3 = [
   {
     name: 'Zara Kazari', nick: 'Volt', tag: 'ZK',
     variant: 'cyberpunk', color: '#22d3ee', cardBg: '#083344',
-    accessories: ['darts', 'shuriken', 'trophy'],
     bio: 'Career average 96.4 · 11 ranking titles · Lightning release, zero hesitation',
     announce: 'The future of darts has arrived... Zara, Volt, Kazari!',
   },
   {
     name: 'Reginald Ashworth', nick: 'The Surgeon', tag: 'RA',
     variant: 'posh', color: '#d4af37', cardBg: '#1e1b4b',
-    accessories: ['darts', 'crown', 'trophy'],
     bio: 'Career average 103.8 · 31 ranking titles · Precision that defies belief',
     announce: 'And his opponent, a living legend of this sport... Sir Reginald, The Surgeon, Ashworth!',
   },
@@ -311,14 +305,12 @@ const P4 = [
   {
     name: 'Dave Thompson', nick: 'The Regular', tag: 'DT',
     variant: 'pubguy', color: '#fb923c', cardBg: '#431407',
-    accessories: ['darts', 'pint', 'trophy'],
     bio: 'Career average 32.1 · 0 ranking titles · But he\'s having a great time',
     announce: 'Our wild-card entry tonight... Dave, The Regular, Thompson!',
   },
   {
     name: 'Yuki Nomura', nick: 'Ice Cold', tag: 'YN',
     variant: 'ninja', color: '#34d399', cardBg: '#064e3b',
-    accessories: ['darts', 'shuriken', 'trophy'],
     bio: 'Career average 107.2 · 44 ranking titles · Has never missed a checkout under pressure',
     announce: 'And the number one ranked player on earth... Yuki, Ice Cold, Nomura!',
   },
@@ -384,14 +376,12 @@ const P5 = [
   {
     name: 'Cara Voss', nick: 'Thunderclap', tag: 'CV',
     variant: 'rockstar', color: '#f472b6', cardBg: '#4a044e',
-    accessories: ['darts', 'guitar', 'trophy'],
     bio: 'Career average 91.8 · 16 ranking titles · Comeback queen of the tour',
     announce: 'She was down, but never out... Cara, Thunderclap, Voss!',
   },
   {
     name: 'Bruno Hartmann', nick: 'The Bulldozer', tag: 'BH',
     variant: 'viking', color: '#fb7185', cardBg: '#4c0519',
-    accessories: ['darts', 'axe', 'trophy'],
     bio: 'Career average 97.5 · 19 ranking titles · Favourite to win every tournament he enters',
     announce: 'The overwhelming favourite tonight... Bruno, The Bulldozer, Hartmann!',
   },
@@ -467,14 +457,12 @@ const P6 = [
   {
     name: 'Max Calder', nick: 'The Machine', tag: 'MC',
     variant: 'robot', color: '#38bdf8', cardBg: '#0f172a',
-    accessories: ['darts', 'cog', 'trophy'],
     bio: 'Career average 112.6 · 63 ranking titles · Appears to have been assembled in a tungsten laboratory',
     announce: 'Walking in like the final boss of darts... Max, The Machine, Calder!',
   },
   {
     name: 'Luca Moretti', nick: 'Lucky Seven', tag: 'LM',
     variant: 'showman', color: '#facc15', cardBg: '#422006',
-    accessories: ['darts', 'dice', 'trophy'],
     bio: 'Career average 92.9 · 10 ranking titles · The king of impossible escapes',
     announce: 'And trying to stop the machine... Luca, Lucky Seven, Moretti!',
   },
@@ -532,14 +520,12 @@ const P7 = [
   {
     name: 'Gary Wilkins', nick: 'Two Pints', tag: 'GW',
     variant: 'pubguy', color: '#fb923c', cardBg: '#431407',
-    accessories: ['darts', 'pint', 'horseshoe'],
     bio: 'Career average 39.8 · Local league regular · Calls every miss a marker',
     announce: 'From table eight, carrying questionable confidence... Gary, Two Pints, Wilkins!',
   },
   {
     name: 'Mo Patel', nick: 'The Spreadsheet', tag: 'MP',
     variant: 'posh', color: '#60a5fa', cardBg: '#1e3a8a',
-    accessories: ['darts', 'cog', 'trophy'],
     bio: 'Career average 71.2 · Calculates checkouts nobody asked for',
     announce: 'And the man with conditional formatting in his soul... Mo, The Spreadsheet, Patel!',
   },
@@ -589,14 +575,12 @@ const P8 = [
   {
     name: 'Nina Blake', nick: 'Nightshift', tag: 'NB',
     variant: 'cyberpunk', color: '#a3e635', cardBg: '#1a2e05',
-    accessories: ['darts', 'shuriken', 'trophy'],
     bio: 'Career average 98.1 · 18 ranking titles · Plays best when everyone else is panicking',
     announce: 'The late-night specialist... Nina, Nightshift, Blake!',
   },
   {
     name: 'Oscar Holt', nick: 'The Hammer', tag: 'OH',
     variant: 'viking', color: '#f87171', cardBg: '#450a0a',
-    accessories: ['darts', 'axe', 'trophy'],
     bio: 'Career average 99.4 · 21 ranking titles · Heavy scoring, heavier stare',
     announce: 'And bringing the blunt-force tungsten... Oscar, The Hammer, Holt!',
   },

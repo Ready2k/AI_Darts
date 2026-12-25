@@ -5,6 +5,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { Volume2, VolumeX, FastForward } from 'lucide-react'
 import BroadcastBoard from './BroadcastBoard'
+import { LOOKS } from '../config/looks'
 import { mmToPct } from './geometry'
 import { SCRIPTS } from './scripts'
 import { sound, crowd, waitForKokoro } from './audio'
@@ -83,7 +84,7 @@ export default function CinematicDemo({ onExit, script = SCRIPTS[0] }) {
     sound.whoosh()
     const id = ++idRef.current
     replayDartRef.current = { ...rd, id }
-    setBoardDarts((p) => [...p, { id, x: rd.pos[0], y: rd.pos[1], color: rd.color, rot: rd.rot, slow: true, win: true }])
+    setBoardDarts((p) => [...p, { id, x: rd.pos[0], y: rd.pos[1], color: rd.color, look: rd.look, rot: rd.rot, slow: true, win: true }])
     await W(900)
     sound.thud()
     shake(1)
@@ -115,8 +116,8 @@ export default function CinematicDemo({ onExit, script = SCRIPTS[0] }) {
       sound.whoosh()
       await W(180)
       const id = ++idRef.current
-      setBoardDarts((prev) => [...prev, { id, x: d.pos[0], y: d.pos[1], color: pl.color, rot: d.rot, win: d.win }])
-      if (d.win) replayDartRef.current = { id, pos: d.pos, rot: d.rot, color: pl.color }
+      setBoardDarts((prev) => [...prev, { id, x: d.pos[0], y: d.pos[1], color: pl.color, look: LOOKS[pl.variant], rot: d.rot, win: d.win }])
+      if (d.win) replayDartRef.current = { id, pos: d.pos, rot: d.rot, color: pl.color, look: LOOKS[pl.variant] }
       await W(340)
       sound.thud()
       shake(d.miss ? 0.6 : d.score >= 50 ? 1.5 : 1)

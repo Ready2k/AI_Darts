@@ -12,10 +12,11 @@ const ROTS = [-7, 6, 13]   // slight per-dart tilt so three darts don't overlap 
 export const dartTilt = (i) => ROTS[i % ROTS.length]
 
 // Game-state darts → what BroadcastBoard draws. Darts without a position
-// (scored by keyboard or an older game) are left off the board.
-export function toBoardDarts(turn, color = '#f2e6c6') {
+// (scored by keyboard or an older game) are left off the board. `look` draws the
+// thrower's own darts; without it they are plain ones in `color`.
+export function toBoardDarts(turn, color = '#f2e6c6', look) {
   return (turn || []).filter((d) => d.pos).map((d, i) => ({
     id: `d${i}-${Math.round(d.pos[0])}-${Math.round(d.pos[1])}`,
-    x: d.pos[0], y: d.pos[1], rot: dartTilt(i), color,
+    x: d.pos[0], y: d.pos[1], rot: dartTilt(i), color, look,
   }))
 }

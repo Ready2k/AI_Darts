@@ -9,9 +9,11 @@ import StreamViewer from '../components/StreamViewer'
 import Winner from '../components/Winner'
 import BroadcastBoard from '../cinematic/BroadcastBoard'
 import { toBoardDarts } from '../cinematic/geometry'
+import { getAvatar } from '../config/avatars'
 import { useBoardInput } from '../hooks/useBoardInput'
+import { useReaction } from '../hooks/useReaction'
 import { post } from '../config/api'
-import { boardTargets, checkoutText, gameTitle, hasModeBoard, panelScore, panelSub, shortLabel } from '../gameInfo'
+import { boardTargets, checkoutText, cupKit, gameTitle, hasModeBoard, panelScore, panelSub, shortLabel, lastThrower } from '../gameInfo'
 
 function DartSlots({ darts, active }) {
   return (
@@ -32,7 +34,7 @@ function DartSlots({ darts, active }) {
   )
 }
 
-function PlayerPanel({ game, player, avatar, active, darts, compact }) {
+function PlayerPanel({ game, player, avatar, pose, active, darts, compact }) {
   const sub = panelSub(game, player)
   const score = panelScore(game, player)
   const quiet = active ? 'text-dim' : 'text-mute'
@@ -43,7 +45,7 @@ function PlayerPanel({ game, player, avatar, active, darts, compact }) {
       className={`min-w-0 rounded-lg p-3 sm:p-5 flex flex-col gap-1 sm:gap-2 transition-colors ${compact ? '' : 'lg:justify-center'} ${
         active ? 'bg-sisal text-ink' : 'bg-panel'} ${player.state?.out ? 'opacity-45' : ''}`}>
       <div className="flex items-center gap-3 min-w-0">
-        <Avatar id={avatar} className={`max-sm:hidden ${compact ? 'w-10 h-10' : 'w-14 h-14'}`} />
+        <Avatar id={avatar} kit={cupKit(game, player.name)} pose={pose} className={`max-sm:hidden ${compact ? 'w-10 h-10' : 'w-14 h-14'}`} />
         <h2 className={`font-score font-bold leading-tight truncate ${compact ? 'text-2xl' : 'text-2xl sm:text-4xl'}`}>{player.name}</h2>
         {game.legs_to_win > 1 && (
           <span className="ml-auto shrink-0 flex gap-1" role="img" aria-label={`${player.legs} of ${game.legs_to_win} legs`}>
@@ -77,20 +79,10 @@ function statusLine({ game, config, input }) {
   return `${player.name} to throw`
 }
 
-// Whose panel shows the visit that has just ended: the player before this one,
-// skipping anyone already knocked out.
-function lastThrower(game) {
-  const n = game.players.length
-  for (let step = 1; step <= n; step++) {
-    const i = (game.current - step + n * 2) % n
-    if (!game.players[i].state?.out) return i
-  }
-  return game.current
-}
-
 export default function Match({ game, config, avatarMap, throwing, onBroadcast, onNavigate }) {
   const [dialog, setDialog] = useState(null)   // 'end' | 'cameras' | null
   const input = useBoardInput(game, config)
+  const reaction = useReaction(game)
 
   if (game.over) return <Winner game={game} avatarMap={avatarMap} onNavigate={onNavigate} />
 
@@ -103,6 +95,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
 
   const panel = (i) => (
     <PlayerPanel key={i} game={game} player={players[i]} avatar={avatarMap[players[i].name]} active={i === current}
+      pose={reaction?.index === i ? reaction.pose : undefined}
       compact={!duel} darts={i === shownFor || players.length === 1 ? shown : []} />
   )
   // Killer's panels already say everything its table would.
@@ -112,7 +105,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
     <div key="board" style={{ '--table': `${tableHeight}px` }} className="max-lg:col-span-2 max-lg:order-last flex flex-col items-center justify-center gap-2 min-w-0">
       <div className={`w-full aspect-square rounded-full max-w-[min(92vw,560px)] lg:w-[min(46vw,calc(100dvh-190px-var(--table)))] lg:max-w-none ${
         input.correcting ? 'ring-4 ring-treble' : ''}`}>
-        <BroadcastBoard darts={toBoardDarts(shown)} targets={boardTargets(game)} onPick={input.onPick} />
+        <BroadcastBoard darts={toBoardDarts(shown, undefined, getAvatar(avatarMap[players[shownFor]?.name]).look)} targets={boardTargets(game)} onPick={input.onPick} />
       </div>
     </div>
   )
