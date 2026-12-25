@@ -4,6 +4,7 @@ import JibeSwitch from '../components/JibeSwitch'
 import AutodartsStatus from '../components/AutodartsStatus'
 import Avatar from '../components/Avatar'
 import CameraDialog from '../components/CameraDialog'
+import CorrectBar from '../components/CorrectBar'
 import Dialog from '../components/Dialog'
 import ModeBoard from '../components/ModeBoard'
 import StreamViewer from '../components/StreamViewer'
@@ -70,7 +71,6 @@ function PlayerPanel({ game, player, avatar, pose, active, darts, compact }) {
 
 // One line that always says what to do or what just happened.
 function statusLine({ game, config, input }) {
-  if (input.correcting) return 'Click where the last dart really landed.'
   const player = game.players[game.current]
   const finish = checkoutText(game)
   if (finish) return `${player.name} can finish: ${finish}`
@@ -92,8 +92,9 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
   const shown = midVisit ?? game.display_turn ?? []
   const shownFor = midVisit ? current : lastThrower(game)
   // Once the darts are out, clear them from the board and from the panel of
-  // whoever throws next. They come back while the last one is being corrected.
-  const pulled = !midVisit && !input.correcting && dartsPulled(game)
+  // whoever throws next. The board shows them again to correct one.
+  const pulled = !midVisit && dartsPulled(game)
+  const onBoard = input.visit ?? { player: shownFor, darts: pulled ? [] : shown }
   const duel = players.length <= 2
   const ownCameras = config.source !== 'autodarts'
 
@@ -109,7 +110,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
     <div key="board" style={{ '--table': `${tableHeight}px` }} className="max-lg:col-span-2 max-lg:order-last flex flex-col items-center justify-center gap-2 min-w-0">
       <div className={`w-full aspect-square rounded-full max-w-[min(92vw,560px)] lg:w-[min(46vw,calc(100dvh-190px-var(--table)))] lg:max-w-none ${
         input.correcting ? 'ring-4 ring-treble' : ''}`}>
-        <BroadcastBoard darts={toBoardDarts(pulled ? [] : shown, undefined, getAvatar(avatarMap[players[shownFor]?.name]).look)} targets={boardTargets(game)} onPick={input.onPick} />
+        <BroadcastBoard darts={toBoardDarts(onBoard.darts, undefined, getAvatar(avatarMap[players[onBoard.player]?.name]).look)} targets={boardTargets(game)} onPick={input.onPick} />
       </div>
     </div>
   )
@@ -125,7 +126,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
         <button type="button" className="btn" onClick={input.undo}><Undo2 className="w-4 h-4" /> Undo dart</button>
         <button type="button" className={`btn ${input.correcting ? 'bg-sisal border-sisal text-ink' : ''}`}
           disabled={!input.canCorrect} onClick={input.toggleCorrect} aria-pressed={input.correcting}>
-          {input.correcting ? 'Cancel correction' : 'Correct last dart'}
+          {input.correcting ? 'Cancel correction' : 'Correct a dart'}
         </button>
         <button type="button" className="btn" onClick={() => post('/game/pause', { paused: !game.paused })}>
           {game.paused ? <><Play className="w-4 h-4" /> Resume</> : <><Pause className="w-4 h-4" /> Pause</>}
@@ -150,9 +151,11 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
       {table && <ModeBoard game={game} hot={current} />}
 
       <footer className="flex items-center gap-3 rounded-lg bg-panel p-2 pl-4 min-h-16">
-        <p role="status" className="flex-1 font-score font-semibold text-2xl sm:text-3xl leading-tight">
-          {game.paused ? 'Paused' : statusLine({ game, config, input })}
-        </p>
+        {input.correcting ? <CorrectBar input={input} players={players} className="flex-1" /> : (
+          <p role="status" className="flex-1 font-score font-semibold text-2xl sm:text-3xl leading-tight">
+            {game.paused ? 'Paused' : statusLine({ game, config, input })}
+          </p>
+        )}
         {/* Our own detection only runs once its stream is opened, so the
             thumbnail is what starts scoring, not just a picture. Without
             cameras, opening it would only start a worker that gives up. */}

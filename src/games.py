@@ -5,7 +5,7 @@ These share the same external interface as `game.X01Game` so the detection loop,
 web API, history writer and cinematic UI can drive any of them unchanged:
 
     record_hit(hit, position, confidence) -> event dict
-    correct_last(hit, position)
+    correct_dart(seq, hit, position) / correct_last(hit, position)
     enter_review() / in_review() / add_review_dart() / confirm_review()
     undo()
     .over, .winner, .player, .darts_left, .checkout_hint(), .to_dict()
@@ -18,6 +18,7 @@ all the turn / visit / undo / review / serialisation plumbing is shared in
 import copy
 
 import checkout
+from corrections import Corrections
 from dartboard import Hit
 
 
@@ -54,10 +55,11 @@ class Player:
         }
 
 
-class BaseGame:
+class BaseGame(Corrections):
     """Shared turn/visit/undo/review machinery for the non-X01 modes."""
 
     mode = "base"
+    _undo_also = ()     # attributes a mode changes during play, for undo
 
     def __init__(self, player_names, legs_to_win=1, sets_to_win=1):
         if not player_names:
@@ -86,6 +88,7 @@ class BaseGame:
         self.winner = None
         self.message = ""
         self.dart_seq = 0
+        self.visit_no = 0         # goes up when a visit ends
         self.last_dart_label = None
         self.last_dart_pos = None
         self._last_visit_turn = []
@@ -144,7 +147,7 @@ class BaseGame:
         if self.over:
             return self._event(hit, turn_over=False, message="Game over")
 
-        self._push_undo()
+        self._push_undo(hit, position, confidence)
         p = self.player
         points, msg = self._apply(p, hit)
         p.total_points += points
@@ -167,18 +170,13 @@ class BaseGame:
         return self._event(hit, turn_over=turn_over, match_won=match_won,
                            message=msg)
 
-    def correct_last(self, hit, position=None):
-        if not self._undo_stack:
-            return None
-        self.undo()
-        return self.record_hit(hit, position, confidence="confirmed")
-
     def _end_turn(self):
         p = self.player
         p.total_darts += len(self.turn)
         self._advance_player()
 
     def _advance_player(self):
+        self.visit_no += 1
         self._last_visit_turn = list(self.turn)
         self._last_visit_pos = list(self.turn_pos)
         self._last_visit_conf = list(self.turn_conf)
@@ -248,11 +246,6 @@ class BaseGame:
 
     # ── undo ─────────────────────────────────────────────────────────────────
 
-    def _push_undo(self):
-        self._undo_stack.append(copy.deepcopy(self._snapshot()))
-        if len(self._undo_stack) > 200:
-            self._undo_stack.pop(0)
-
     def _snapshot(self):
         return {
             "players": [{**p.__dict__} for p in self.players],
@@ -265,6 +258,8 @@ class BaseGame:
             "winner": self.winner.name if self.winner else None,
             "message": self.message,
             "dart_seq": self.dart_seq,
+            "visit_no": self.visit_no,
+            "extra": {k: getattr(self, k) for k in self._undo_also},
             "last_dart_label": self.last_dart_label,
             "last_dart_pos": self.last_dart_pos,
             "_last_visit_turn": list(self._last_visit_turn),
@@ -288,6 +283,8 @@ class BaseGame:
         self.winner = next((p for p in self.players if p.name == snap["winner"]), None)
         self.message = snap["message"]
         self.dart_seq = snap["dart_seq"]
+        self.visit_no = snap["visit_no"]
+        self.__dict__.update(copy.deepcopy(snap["extra"]))
         self.last_dart_label = snap["last_dart_label"]
         self.last_dart_pos = snap["last_dart_pos"]
         self._last_visit_turn = list(snap["_last_visit_turn"])
@@ -328,6 +325,7 @@ class BaseGame:
             "sets_to_win": self.sets_to_win,
             "current": self.current,
             "round": self.round_no,
+            "visits": self.recent_visits(),
             "darts_left": self.darts_left,
             "dart_seq": self.dart_seq,
             "turn": [
@@ -437,6 +435,7 @@ class ShanghaiGame(BaseGame):
     in one visit is an instant 'Shanghai' win."""
 
     mode = "Shanghai"
+    _undo_also = ("_turn_mults",)
 
     def __init__(self, player_names, rounds=7, legs_to_win=1, sets_to_win=1):
         self.rounds = max(1, min(20, rounds))
@@ -693,6 +692,7 @@ class KillerGame(BaseGame):
         return p.state["out"]
 
     def _advance_player(self):
+        self.visit_no += 1
         self._last_visit_turn = list(self.turn)
         self._last_visit_pos = list(self.turn_pos)
         self._last_visit_conf = list(self.turn_conf)
@@ -810,6 +810,7 @@ class GotchaGame(BaseGame):
     they're knocked back to zero — gotcha!"""
 
     mode = "Gotcha"
+    _undo_also = ("_bust",)
 
     def __init__(self, player_names, target=301, legs_to_win=1, sets_to_win=1):
         self.target_score = max(50, int(target or 301))
@@ -876,6 +877,7 @@ class BaseballGame(BaseGame):
     treble 3. Most runs wins; a tie forces extra innings."""
 
     mode = "Baseball"
+    _undo_also = ("rounds",)
 
     def __init__(self, player_names, rounds=9, legs_to_win=1, sets_to_win=1):
         self.rounds = max(1, min(20, rounds or 9))
@@ -934,13 +936,14 @@ class Bobs27Game(BaseGame):
     surviving score after the bull wins."""
 
     mode = "Bob's 27"
+    _undo_also = ("_bust_order",)
     SEQUENCE = list(range(1, 21)) + [25]
 
     def _init_players(self):
         for p in self.players:
             p.score = 27
             p.state = {"out": False, "target": "D1"}
-        self._bust_order = []
+        self._bust_order = []        # player indices
 
     @property
     def target_num(self):
@@ -978,10 +981,10 @@ class Bobs27Game(BaseGame):
             if p.score < 1:
                 p.score = 0
                 p.state["out"] = True
-                self._bust_order.append(p)
+                self._bust_order.append(self.current)
                 self.message = f"{p.name} BUSTS OUT of Bob's 27!"
                 if all(q.state["out"] for q in self.players):
-                    self.winner = self._bust_order[-1]
+                    self.winner = self.players[self._bust_order[-1]]
                     self.message = f"Everyone busts — {self.winner.name} lasted longest!"
             else:
                 self.message = (f"{p.name} misses {self._target_label()} — "
@@ -994,6 +997,7 @@ class Bobs27Game(BaseGame):
                 p.state["target"] = self._target_label()
 
     def _advance_player(self):
+        self.visit_no += 1
         # Skip busted players, and keep round tracking correct even when the
         # leg starter is out (the base wrap check would never fire then).
         self._last_visit_turn = list(self.turn)
@@ -1018,7 +1022,7 @@ class Bobs27Game(BaseGame):
         if self.round_no > len(self.SEQUENCE):
             alive = [q for q in self.players if not q.state["out"]]
             self.winner = (max(alive, key=lambda q: q.score) if alive
-                           else self._bust_order[-1])
+                           else self.players[self._bust_order[-1]])
             self.message = f"{self.winner.name} survives Bob's 27 with {self.winner.score}!"
 
     def mode_label(self):

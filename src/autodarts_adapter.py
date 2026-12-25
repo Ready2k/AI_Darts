@@ -162,9 +162,10 @@ class AutodartsConsumer:
     Reconciliation guards (our game's visit model can close BEFORE Autodarts'
     visit does — Autodarts keeps reporting darts until takeout):
       • once our visit ends early — a BUST, a CHECKOUT/leg win, or our 3rd dart —
-        further throws of the SAME Autodarts visit are IGNORED (consumed, not
-        recorded) until takeout/rollover, so a busted player's extra dart can't
-        leak onto the next player.
+        further throws of the SAME Autodarts visit are held back until
+        takeout/rollover, so a busted player's extra dart can't leak onto the
+        next player. If a correction opens our visit again (it wasn't a bust
+        after all), they are recorded with the board manager's next message.
       • when the MATCH is over, throws are ignored until a new game is started.
       • before any game exists, throws are consumed (not backfilled) so starting a
         game mid-visit doesn't dump the in-progress darts in.
@@ -177,12 +178,18 @@ class AutodartsConsumer:
     def __init__(self):
         self._recorded = 0       # darts of the current visit already consumed
         self._closed = False     # takeout handled for this visit
-        self._visit_done = False  # our game already closed this visit (bust/checkout/3rd)
+        self._seen = 0           # darts of the current visit already reported to us
+        self._visit = None       # (game, visit_no) those darts belong to
 
     def reset(self):
         self._recorded = 0
         self._closed = False
-        self._visit_done = False
+        self._seen = 0
+        self._visit = None
+
+    def _visit_open(self, game):
+        """Whether the darts in the board still belong to the visit in play."""
+        return self._visit is None or self._visit[1] == game.visit_no
 
     def on_message(self, msg, game):
         """Process one WS message against `game`. Returns the list of engine
@@ -211,6 +218,11 @@ class AutodartsConsumer:
             self._recorded = max(self._recorded, len(throws))
             return results
 
+        if self._visit and self._visit[0] is not game:
+            # A new game started with darts still in the board. They aren't its.
+            self._recorded, self._visit = self._seen, None
+        self._seen = len(throws)
+
         # When it's an AI player's turn, the AI fully owns its (virtual) visit.
         # Ignore board throws/takeout so a stray event — e.g. the human pulling
         # their darts during the AI's turn — can't record into the game or
@@ -218,28 +230,28 @@ class AutodartsConsumer:
         # the counter/closed state in sync so real darts aren't backfilled when
         # play returns to the human (a new visit rolls numThrows back → reset).
         if getattr(game.player, "is_ai", False):
-            self._recorded = len(throws)
+            if self._visit is None:       # otherwise _visit_open() holds them back
+                self._recorded = len(throws)
             if event == "Takeout started":
                 self._closed = True
             return results
 
-        if len(throws) > self._recorded:
-            for t in throws[self._recorded:]:
-                if self._visit_done or game.over:
-                    continue          # visit already closed / match over — ignore
-                hit, pos = throw_to_hit(t)
-                if hit is None:
-                    continue
-                ev = game.record_hit(hit, pos, confidence="confirmed")
-                results.append(ev)
-                print(f"[autodarts] {hit.label} ({hit.points})")
-                if ev.get("turn_over") or game.over:
-                    self._visit_done = True   # bust / 3rd dart / leg|match win
-            self._recorded = len(throws)
+        for t in throws[self._recorded:]:
+            if not self._visit_open(game):
+                break
+            self._recorded += 1
+            if game.over:
+                continue
+            hit, pos = throw_to_hit(t)
+            if hit is None:
+                continue
+            self._visit = (game, game.visit_no)
+            results.append(game.record_hit(hit, pos, confidence="confirmed"))
+            print(f"[autodarts] {hit.label} ({hit.points})")
 
         if event == "Takeout started" and not self._closed:
             self._closed = True
-            if (not self._visit_done and not game.over
+            if (self._visit_open(game) and not game.over
                     and 0 < len(game.turn) < 3):
                 # genuinely short visit (player stopped / bounce-out) — advance it
                 game.enter_review(reason="autodarts_short")

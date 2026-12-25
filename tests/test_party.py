@@ -124,6 +124,16 @@ check("no review to answer", ask("review", {"none": True}, sam).status_code == 4
 game.enter_review()
 check("missed dart added", ask("review", {"dart": "S20"}, sam).status_code == 200 and game.players[0].score == 280)
 
+game.undo()
+throw("S20")
+throw("S20")
+last = game.dart_seq
+check("an earlier dart fixed", ask("fix", {"dart": "S1", "seq": last - 1}, sam).status_code == 200 and game.dart_seq == last)
+check("an earlier dart taken off", ask("fix", {"remove": True, "seq": last - 1}, sam).status_code == 200 and game.dart_seq == last - 1)
+check("no such dart", ask("fix", {"dart": "S1", "seq": 999}, sam).status_code == 409)
+check("bad dart number refused", ask("fix", {"dart": "S1", "seq": "1"}, sam).status_code == 400
+      and ask("fix", {"dart": "S1", "seq": True}, sam).status_code == 400)
+
 # ── jibes ──
 check("jibe sent, markup removed", ask("jibe", {"text": "<b>Nice & slow</b>\n"}, kim).status_code == 200
       and party.jibe["text"] == "bNice slow/b")

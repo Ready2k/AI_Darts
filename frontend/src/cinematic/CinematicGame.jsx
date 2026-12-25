@@ -22,6 +22,7 @@ import AutodartsStatus from '../components/AutodartsStatus'
 import JibeSwitch from '../components/JibeSwitch'
 import ModeBoard from '../components/ModeBoard'
 import Winner from '../components/Winner'
+import CorrectBar from '../components/CorrectBar'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useReaction } from '../hooks/useReaction'
 import { analyzeCheckoutAttempt, boardTargets, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, lastThrower, panelScore, panelSub } from '../gameInfo'
@@ -895,10 +896,11 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
 
   const activeColor = COLORS[Math.max(0, activeIdx)] || COLORS[0]
   // Between visits, keep the finished visit on the board until its darts are
-  // pulled. It comes back while the last dart is being corrected.
+  // pulled. While a dart is being corrected, show the visit it was in.
   const visit = throwing ?? game.turn ?? []
-  const darts = toBoardDarts(visit.length ? visit : dartsPulled(game) && !input.correcting ? [] : game.display_turn, activeColor,
-    cinPlayers[visit.length ? game.current : lastThrower(game)]?.look)
+  const onBoard = input.visit ?? (visit.length ? { player: game.current, darts: visit }
+    : { player: lastThrower(game), darts: dartsPulled(game) ? [] : game.display_turn })
+  const darts = toBoardDarts(onBoard.darts, activeColor, cinPlayers[onBoard.player]?.look)
 
   const poses = cinPlayers.map((_, i) => {
     if (winnerIdx != null) return i === winnerIdx ? 'celebrate' : 'defeated'
@@ -943,7 +945,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
             <button type="button" className="btn" onClick={input.undo}><Undo2 className="w-4 h-4" /> Undo dart</button>
             <button type="button" className={`btn ${input.correcting ? 'bg-sisal border-sisal text-ink' : ''}`}
               disabled={!input.canCorrect} onClick={input.toggleCorrect} aria-pressed={input.correcting}>
-              {input.correcting ? 'Cancel correction' : 'Correct last dart'}
+              {input.correcting ? 'Cancel correction' : 'Correct a dart'}
             </button>
             <button type="button" onClick={togglePause} className="btn px-3" aria-label={paused ? 'Resume' : 'Pause'}>
               {paused ? <Play className="w-5 h-5" /> : <Pause className="w-5 h-5" />}
@@ -1013,10 +1015,10 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
             )}
           </div>
 
-          {(input.correcting || game.checkout) && activeIdx >= 0 && (
-            <p role="status" className="cin-hint self-center">
-              {input.correcting ? 'Click where the last dart really landed' : `Finish  ${checkoutText(game)}`}
-            </p>
+          {input.correcting ? (
+            <CorrectBar input={input} players={players} className="z-30 self-center justify-center mx-4 mb-1.5 px-4 py-2 rounded-lg bg-panel" />
+          ) : game.checkout && activeIdx >= 0 && (
+            <p role="status" className="cin-hint self-center">{`Finish  ${checkoutText(game)}`}</p>
           )}
 
           <div className="flex max-sm:flex-wrap gap-3 items-stretch px-4 pb-4 pt-2 z-30">
