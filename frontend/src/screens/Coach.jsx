@@ -4,7 +4,7 @@ import Avatar from '../components/Avatar'
 import { Costs, Drills, Progress } from '../components/CoachPlan'
 import PlayerPicker from '../components/PlayerPicker'
 import { post } from '../config/api'
-import { COACH_LOOK } from '../config/coach'
+import { COACH_LOOK, COACH_NAME } from '../config/coach'
 import { useFetched } from '../hooks/useFetched'
 import { minutesLeft } from '../stats'
 
@@ -12,7 +12,7 @@ function Session({ name, avatarMap, blocked, onStart, onSwitch }) {
   const { data: session, failed } = useFetched(`/coach?name=${encodeURIComponent(name)}`)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
-  if (failed) return <p className="text-xl">The coach needs the server, and it can’t be reached.</p>
+  if (failed) return <p className="text-xl">{COACH_NAME} needs the server, and it can’t be reached.</p>
   if (!session) return <p className="text-xl text-mute">Looking at {name}’s darts…</p>
 
   const start = async (step) => {
@@ -31,6 +31,7 @@ function Session({ name, avatarMap, blocked, onStart, onSwitch }) {
             <Avatar id={avatarMap[name]} className="w-11 h-11" />{name}
             <button type="button" className="btn" onClick={onSwitch}>Switch player</button>
           </p>
+          <p className="heading">{COACH_NAME} says</p>
           <h1 className="title text-balance max-sm:text-[2.125rem]">{session.title}</h1>
           <p className="text-lg max-w-[62ch]">{session.text}</p>
           <button type="button" className="btn-go" disabled={busy || blocked} onClick={() => start()}>
@@ -59,7 +60,7 @@ export default function Coach({ avatarMap, picked, onPick, blocked, onStart }) {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="title">Who’s practising?</h1>
-        <p className="text-lg text-mute mt-2">The coach learns from each player’s own darts, in matches and in practice.</p>
+        <p className="text-lg text-mute mt-2">{COACH_NAME} learns from each player’s own darts, in matches and in practice.</p>
       </div>
       <PlayerPicker large avatarMap={avatarMap} onPick={onPick} />
     </div>

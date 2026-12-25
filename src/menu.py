@@ -41,7 +41,7 @@ def make_menu(hover_idx):
     img = np.full((H, W, 3), BG, dtype=np.uint8)
 
     # Title
-    cv2.putText(img, "Chalky AI", (32, 52),
+    cv2.putText(img, "Big Stage Darts", (32, 52),
                 cv2.FONT_HERSHEY_SIMPLEX, 1.4, WHITE, 2, cv2.LINE_AA)
 
     # Status bar
@@ -108,7 +108,7 @@ def launch(script):
 def main():
     scripts = ["detect.py", "align.py", "check_cameras.py"]
 
-    WIN = "Chalky AI"
+    WIN = "Big Stage Darts"
     cv2.namedWindow(WIN, cv2.WINDOW_NORMAL)
     cv2.resizeWindow(WIN, W, H)
 

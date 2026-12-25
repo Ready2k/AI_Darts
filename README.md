@@ -1,8 +1,8 @@
-# Chalky AI
+# Big Stage Darts
 
 A pro-grade vision system for automatically scoring darts.
 
-Chalky AI uses a **3-camera computer-vision pipeline** to detect exactly where each dart lands on a real dartboard, drives a full multi-mode game engine, and presents it through a **cinematic, broadcast-style React UI** — complete with AI opponents, walk-on cards, live stats, and audio commentary. Detection can run on our own CV engine or be sourced from an Autodarts board.
+Big Stage Darts uses a **3-camera computer-vision pipeline** to detect exactly where each dart lands on a real dartboard, drives a full multi-mode game engine, and presents it through a **cinematic, broadcast-style React UI** — complete with AI opponents, walk-on cards, live stats, and audio commentary. Detection can run on our own CV engine or be sourced from an Autodarts board.
 
 **New here? Read the [player manual](docs/player-manual.md)**: your first game, the rules of every game, phones, characters and cups, with pictures.
 
@@ -72,7 +72,7 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 - Pick the scoreboard or the broadcast view for any game, and switch mid-match; a fully scripted demo final is available with no cameras needed.
 
 ### 📊 Stats & history
-- **A coach**: picks four drills from your own darts, lights up the target, talks you through it and learns from how each drill went. Works from your phone too.
+- **The Gaffer**, your coach: picks four drills from your own darts, lights up the target, talks you through it and learns from how each drill went. Works from your phone too.
 - **Stats for nerds**: a heatmap of where your darts really land, the spot on the board you should aim at, your finishing routes and doubles, and your best and worst throws.
 - **3-dart average** chart, per-match history, and a cross-match **leaderboard** (wins, win-rate, average).
 - Single-elimination **cups** for 2 or more players, with matching **team kits**.
