@@ -163,7 +163,7 @@ const V1 = [
     ],
   },
 ]
-const script1 = { MATCH: { startScore: 501, title: 'DARTS.AI GRAND PRIX', subtitle: 'SEMI-FINAL · 501 · DOUBLE OUT' }, PLAYERS: P1, VISITS: V1, matchStats: makeStats(P1, V1) }
+const script1 = { MATCH: { startScore: 501, title: 'CHALKY AI GRAND PRIX', subtitle: 'SEMI-FINAL · 501 · DOUBLE OUT' }, PLAYERS: P1, VISITS: V1, matchStats: makeStats(P1, V1) }
 
 // ── 2: Jed "The Howitzer" Holloway vs Rex "Neon Fury" Storm ────────────────
 // 301, double-in/out bar league special. Rex lines up D12 for the win — Jed nicks D13 first.
@@ -224,7 +224,7 @@ const V2 = [
     ],
   },
 ]
-const script2 = { MATCH: { startScore: 301, title: 'DARTS.AI BAR LEAGUE', subtitle: '301 · DOUBLE IN/OUT · SPECIAL EVENT' }, PLAYERS: P2, VISITS: V2, matchStats: makeStats(P2, V2) }
+const script2 = { MATCH: { startScore: 301, title: 'CHALKY AI BAR LEAGUE', subtitle: '301 · DOUBLE IN/OUT · SPECIAL EVENT' }, PLAYERS: P2, VISITS: V2, matchStats: makeStats(P2, V2) }
 
 // ── 3: Zara "Volt" Kazari vs Sir Reginald "The Surgeon" Ashworth ────────────
 // Zara lips out D18 when the match is hers; Reginald coldly takes the 150 checkout.
@@ -297,7 +297,7 @@ const V3 = [
     ],
   },
 ]
-const script3 = { MATCH: { startScore: 501, title: 'DARTS.AI MASTERS', subtitle: 'THE FINAL · 501 · DOUBLE OUT' }, PLAYERS: P3, VISITS: V3, matchStats: makeStats(P3, V3) }
+const script3 = { MATCH: { startScore: 501, title: 'CHALKY AI MASTERS', subtitle: 'THE FINAL · 501 · DOUBLE OUT' }, PLAYERS: P3, VISITS: V3, matchStats: makeStats(P3, V3) }
 
 // ── 4: Dave "The Regular" Thompson vs Yuki "Ice Cold" Nomura ────────────────
 // Extreme skill mismatch. Yuki lands three perfect visits; Dave does his best.
@@ -368,7 +368,7 @@ const V4 = [
     ],
   },
 ]
-const script4 = { MATCH: { startScore: 501, title: 'DARTS.AI OPEN', subtitle: 'ROUND ONE · 501 · DOUBLE OUT' }, PLAYERS: P4, VISITS: V4, matchStats: makeStats(P4, V4) }
+const script4 = { MATCH: { startScore: 501, title: 'CHALKY AI OPEN', subtitle: 'ROUND ONE · 501 · DOUBLE OUT' }, PLAYERS: P4, VISITS: V4, matchStats: makeStats(P4, V4) }
 
 // ── 5: Cara "Thunderclap" Voss vs Bruno "The Bulldozer" Hartmann ─────────────
 // Bruno lands two 180s and reaches 141; then bottles it on D15. Cara punishes.
@@ -448,7 +448,7 @@ const V5 = [
     ],
   },
 ]
-const script5 = { MATCH: { startScore: 501, title: 'DARTS.AI CHAMPIONSHIP', subtitle: 'LEG DECIDER · 501 · DOUBLE OUT' }, PLAYERS: P5, VISITS: V5, matchStats: makeStats(P5, V5) }
+const script5 = { MATCH: { startScore: 501, title: 'CHALKY AI CHAMPIONSHIP', subtitle: 'LEG DECIDER · 501 · DOUBLE OUT' }, PLAYERS: P5, VISITS: V5, matchStats: makeStats(P5, V5) }
 
 
 // ── 6: Max "The Machine" Calder vs Luca "Lucky Seven" Moretti ──────────────
@@ -512,7 +512,7 @@ const V6 = [
     ],
   },
 ]
-const script6 = { MATCH: { startScore: 501, title: 'DARTS.AI PERFECT LEG', subtitle: 'NINE-DART SPECIAL · 501 · DOUBLE OUT' }, PLAYERS: P6, VISITS: V6, matchStats: makeStats(P6, V6) }
+const script6 = { MATCH: { startScore: 501, title: 'CHALKY AI PERFECT LEG', subtitle: 'NINE-DART SPECIAL · 501 · DOUBLE OUT' }, PLAYERS: P6, VISITS: V6, matchStats: makeStats(P6, V6) }
 
 // ── 7: Gary "Two Pints" Wilkins vs Mo "The Spreadsheet" Patel ──────────────
 // Pub chaos. Bad darts, worse decisions, then one stupidly good checkout.
@@ -567,7 +567,7 @@ const V7 = [
     ],
   },
 ]
-const script7 = { MATCH: { startScore: 186, title: 'DARTS.AI PUB CHAOS', subtitle: 'EXHIBITION LEG · QUESTIONABLE DECISIONS' }, PLAYERS: P7, VISITS: V7, matchStats: makeStats(P7, V7) }
+const script7 = { MATCH: { startScore: 186, title: 'CHALKY AI PUB CHAOS', subtitle: 'EXHIBITION LEG · QUESTIONABLE DECISIONS' }, PLAYERS: P7, VISITS: V7, matchStats: makeStats(P7, V7) }
 
 // ── 8: Nina "Nightshift" Blake vs Oscar "The Hammer" Holt ──────────────────
 // Oscar dominates early. Nina storms back with back-to-back 180s and a 121 checkout.
@@ -646,6 +646,6 @@ const V8 = [
     ],
   },
 ]
-const script8 = { MATCH: { startScore: 501, title: 'DARTS.AI COMEBACK NIGHT', subtitle: 'FINAL LEG · 501 · DOUBLE OUT' }, PLAYERS: P8, VISITS: V8, matchStats: makeStats(P8, V8) }
+const script8 = { MATCH: { startScore: 501, title: 'CHALKY AI COMEBACK NIGHT', subtitle: 'FINAL LEG · 501 · DOUBLE OUT' }, PLAYERS: P8, VISITS: V8, matchStats: makeStats(P8, V8) }
 
 export const SCRIPTS = [script0, script1, script2, script3, script4, script5, script6, script7, script8].map(normaliseScript)

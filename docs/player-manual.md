@@ -1,4 +1,4 @@
-# How to play Darts.AI
+# How to play Chalky AI
 
 A guide for players. You throw at a real dartboard; the computer watches, keeps the
 score and puts on the show. Setting up the cameras and starting the program is covered

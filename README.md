@@ -1,8 +1,8 @@
-# DARTS.AI
+# Chalky AI
 
 A pro-grade vision system for automatically scoring darts.
 
-DARTS.AI uses a **3-camera computer-vision pipeline** to detect exactly where each dart lands on a real dartboard, drives a full multi-mode game engine, and presents it through a **cinematic, broadcast-style React UI** — complete with AI opponents, walk-on cards, live stats, and audio commentary. Detection can run on our own CV engine or be sourced from an Autodarts board.
+Chalky AI uses a **3-camera computer-vision pipeline** to detect exactly where each dart lands on a real dartboard, drives a full multi-mode game engine, and presents it through a **cinematic, broadcast-style React UI** — complete with AI opponents, walk-on cards, live stats, and audio commentary. Detection can run on our own CV engine or be sourced from an Autodarts board.
 
 **New here? Read the [player manual](docs/player-manual.md)**: your first game, the rules of every game, phones, characters and cups, with pictures.
 
