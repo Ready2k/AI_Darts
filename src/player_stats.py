@@ -7,7 +7,7 @@ when there is no sensible guess, and nothing that depends on the aim uses it.
 How a player misses is kept as a list of (dx, dy) from the target, for darts at
 trebles and doubles. Moving that list to any other spot on the board gives what
 they would hit there, so chances and the best place to aim need no model of
-their throw.
+their throw. Practice darts (practice.py) come with their target.
 """
 
 import math
@@ -39,8 +39,9 @@ def is_double(label):
     return label == "DBull" or label[0] == "D"
 
 
-def group_of(aim):
+def group_of(dart):
     """Which button on the stats screen a dart belongs to."""
+    aim = None if dart["spot"] else dart["aim"]
     return aim if aim in SCORING else "D" if aim and is_double(aim) else ""
 
 
@@ -129,7 +130,8 @@ def infer_aim(dart, mode, rules, left, darts, opened, round_no):
 def visits_of(record, name):
     """The visits `name` threw in a match, each {start, darts, points, bust,
     won}. Points and the rest are only right for X01."""
-    who = [i for i, p in enumerate(record["players"]) if p["name"] == name and not p.get("is_ai")]
+    who = [i for i, p in enumerate(record["players"])
+           if p["name"].casefold() == name.casefold() and not p.get("is_ai")]
     if not who:
         return []
     mode, rules = record["mode"], record.get("rules") or {}
@@ -149,9 +151,9 @@ def visits_of(record, name):
             label = d["hit"]
             aim = infer_aim(d, mode, rules, d["score"], 3 - i, opened, n + 1)
             dart = {"label": label, "aim": aim, "left": d["score"], "i": i,
-                    "x": d.get("x"), "y": d.get("y"), "sure": "x" in d and not d.get("by")}
+                    "spot": "ax" in d, "known": "aim" in d, "x": d.get("x"), "y": d.get("y"), "sure": "x" in d and not d.get("by")}
             if dart["sure"] and aim:
-                tx, ty = get_target_coord(aim)
+                tx, ty = (d["ax"], d["ay"]) if dart["spot"] else get_target_coord(aim)
                 dart["dx"], dart["dy"] = d["x"] - tx, d["y"] - ty
             visit["darts"].append(dart)
             if mode == "X01":
@@ -173,10 +175,22 @@ def visits_of(record, name):
 
 # ── The numbers ─────────────────────────────────────────────────────────────
 
+def telling(darts):
+    """The darts that show how the player misses: those at trebles, doubles and
+    practice spots. Once the coach has had them aim beside a treble, a match dart
+    near that treble no longer says where it was aimed, so those are left out."""
+    out, moved = [], False
+    for d in darts:
+        moved = moved or d["spot"]
+        if "dx" in d and (d["spot"] or d["aim"][0] in "TD") and (
+                d["known"] or not moved or is_double(d["aim"])):
+            out.append(d)
+    return out
+
+
 def misses_of(darts):
-    """(n, 2) array of how far each dart at a treble or double was off."""
-    out = [(d["dx"], d["dy"]) for d in darts
-           if "dx" in d and (d["aim"][0] in "TD")]
+    """(n, 2) array of how far each telling dart was off."""
+    out = [(d["dx"], d["dy"]) for d in telling(darts)]
     return np.array(out[-MAX_MISSES:], dtype=float).reshape(-1, 2)
 
 
@@ -290,7 +304,7 @@ def route_from(score, first):
 def doubles(darts):
     tally = {}
     for d in darts:
-        if d["aim"] and is_double(d["aim"]):
+        if d["aim"] and is_double(d["aim"]) and not d["spot"]:
             t = tally.setdefault(d["aim"], {"label": d["aim"], "n": 0, "hit": 0})
             t["n"] += 1
             t["hit"] += d["label"] == d["aim"]
@@ -380,7 +394,7 @@ def players(records_=None):
         for i, p in enumerate(r["players"]):
             n = sum(d["p"] == i for d in r["darts"])
             if n and not p.get("is_ai"):
-                row = out.setdefault(p["name"], {"name": p["name"], "matches": 0, "darts": 0})
+                row = out.setdefault(p["name"].casefold(), {"name": p["name"], "matches": 0, "darts": 0})
                 row["matches"] += r["mode"] != "Practice"
                 row["darts"] += n
     return sorted(out.values(), key=lambda r: -r["darts"])
@@ -422,13 +436,13 @@ def stats(name, matches=None, records_=None):
         "name": name,
         "matches": sum(r["mode"] != "Practice" for r, _ in mine),
         "darts_thrown": len(darts),
-        "groups": {g: summary([d for d in darts if group_of(d["aim"]) == g]) for g in (*SCORING, "D")},
+        "groups": {g: summary([d for d in darts if group_of(d) == g]) for g in (*SCORING, "D")},
         "all": {"n": len(darts), "trebles": sum(d["label"][0] == "T" for d in darts),
                 "average": round(3 * sum(v["points"] for v in x01_visits) / thrown, 1) if thrown else None,
                 "first_nine": round(sum(opening) / len(opening), 1) if opening else None,
                 "legs_won": sum(v["won"] for v in x01_visits)},
         # [x, y, group, what it hit, did it hit the target]
-        "darts": [[d["x"], d["y"], group_of(d["aim"]), d["label"], d["label"] == d["aim"]]
+        "darts": [[d["x"], d["y"], group_of(d), d["label"], d["label"] == d["aim"]]
                   for d in darts if d["sure"]],
         "aim": aim_map(misses) if len(misses) >= MIN_MISSES else None,
         "aim_needs": max(0, MIN_MISSES - len(misses)),

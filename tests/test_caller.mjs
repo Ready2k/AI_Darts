@@ -18,6 +18,7 @@ check('requires', requireCall(40).text === 'You require forty.')
 check('nothing scored', visitCall(0).text === 'No score!' && visitCall(60, { bust: true }).text === 'No score!')
 check('energy follows the score', ['low', 'plain', 'lift', 'big', 'roar'].join() === [26, 60, 100, 140, 180].map((n) => visitCall(n).delivery).join())
 check('commentator is someone else', KOKORO_VOICES.every((v) => v.mate !== v.id && voiceFor('mate', v.id) === v.mate))
+check('the coach is neither of them', KOKORO_VOICES.every((v) => ![v.id, v.mate].includes(voiceFor('coach', v.id))))
 check('a phone keeps its voice', voiceFor('phone:Sam', 'bm_george') === voiceFor('phone:Sam', 'bm_george') && voiceFor('phone:Sam', 'bm_george') !== 'bm_george')
 
 const visit = (points, extra = {}) => ({

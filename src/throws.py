@@ -12,6 +12,8 @@ A dart is {p, set, leg, visit, score, hit, t} plus, when known, {x, y, by}:
   hit    "T20", "D16", "5", "Bull", "DBull" or "Miss", as in checkout.py
   t      seconds since the first dart
   x, y   where it landed, in mm from the bull (right and up are positive)
+  aim    practice only: the target, as in `hit`; with ax, ay when it was a spot
+         in mm instead of a bed
   by     "corrected" or "clicked" if a person placed it. Its position is then
          only roughly right: good for what was hit, not for accuracy.
 Everything else can be worked out by playing the darts through the engine again.
@@ -53,6 +55,10 @@ def record_of(game, rules=None):
         row["t"] = round(d["at"] - start, 1)
         if d["position"]:
             row["x"], row["y"] = (round(float(v), 1) for v in d["position"])
+        if d.get("aim"):
+            row["aim"], spot = d["aim"]
+            if spot:
+                row["ax"], row["ay"] = spot
         if d["by"]:
             row["by"] = d["by"]
         out.append(row)
@@ -63,7 +69,7 @@ def record_of(game, rules=None):
         if number is not None:
             row["number"] = number
         players.append(row)
-    return {
+    record = {
         "started": time.strftime("%Y-%m-%d %H:%M", time.localtime(start)),
         "mode": getattr(game, "mode", "X01"),
         "rules": rules or rules_of(game),
@@ -73,6 +79,9 @@ def record_of(game, rules=None):
         "visits": game.visit_no,      # how many have ended; the last can end short
         "darts": out,
     }
+    if hasattr(game, "practice_record"):
+        record["practice"] = game.practice_record()
+    return record
 
 
 def save(game):

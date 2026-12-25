@@ -23,10 +23,11 @@ import leaderboard
 import player_stats
 import ai
 import autodarts_adapter
+import coach
 import throws
 import tournament
 import request_guard
-from party import RULES as PARTY_RULES, party
+from party import RULES as PARTY_RULES, clean_text, party
 
 # ── Persistent detection config ─────────────────────────────────────────────────
 # Precedence: env var > server_config.json > hardcoded default.
@@ -124,7 +125,7 @@ async def _watch_game():
             # Handle saving match history if game just ended
             over_now = state.get("over", False)
             if over_now and not game_was_over:
-                if detect.GAME:
+                if detect.GAME and not coach.practising():     # a drill is not a match
                     print("Game is over, saving match history...")
                     history.save_match(detect.GAME)
                     # Nemesis: ramp its difficulty when it beats the humans.
@@ -588,6 +589,45 @@ def stats_players():
 def stats_player(name: str, matches: int = 0):
     """One player's detailed stats over their last `matches` (0 for all)."""
     return player_stats.stats(name, max(matches, 0) or None)
+
+
+def _match_in_the_way():
+    if not coach.board_is_free():
+        raise HTTPException(409, "A match is being played. Finish it or end it first.")
+
+
+@app.get("/api/coach/players")
+def coach_players():
+    """Who can practise: [{name, darts, last, character}], from the saved darts.
+    `character` is only there for people who made one on a phone."""
+    return [{**p, "character": party.phone_character(p["name"])} for p in coach.players()]
+
+
+@app.get("/api/coach")
+def coach_session(name: str):
+    """Today's practice session for one player, built from their own darts."""
+    return coach.session_for(name)
+
+
+@app.post("/api/coach/start")
+async def coach_start(request: Request):
+    """Start a drill. Body: {name, step}; without `step`, the first one not done."""
+    data = await _json_object(request)
+    name, step = clean_text(data.get("name"), 40), data.get("step")
+    if not name or ai.is_nemesis(name):
+        raise HTTPException(400, "Whose practice is it?")
+    if step is not None and (type(step) is not int or not 0 <= step < 4):
+        raise HTTPException(400, "unknown drill")
+    _match_in_the_way()
+    await run_in_threadpool(coach.begin, name, step)
+    return {"ok": True}
+
+
+@app.post("/api/coach/next")
+async def coach_next():
+    """Go on to the next drill, or finish the session after the last."""
+    await run_in_threadpool(coach.next_drill)
+    return {"ok": True}
 
 
 @app.get("/api/h2h")

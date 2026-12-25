@@ -5,7 +5,7 @@ const WAIT = 1200    // ms: lets the dart land on the main screen first
 const LASTS = 2600   // ms
 
 function momentIn(prev, game) {
-  if (!prev?.players || !game?.players) return null
+  if (!prev?.players || !game?.players || game.practice) return null
   if (game.over) return prev.over || game.winner == null ? null : { kind: 'win', name: game.winner }
   const r = reactionTo(prev, game)
   const kind = { proud: '180', wince: 'bust' }[r?.pose]

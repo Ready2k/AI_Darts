@@ -20,14 +20,16 @@ import Lobby from './screens/Lobby'
 import Match from './screens/Match'
 import Cups from './screens/Cups'
 import Stats from './screens/Stats'
+import Coach from './screens/Coach'
+import Practice from './screens/Practice'
 import SettingsScreen from './screens/SettingsScreen'
 
-const NAV = [['play', 'Play'], ['cups', 'Cups'], ['stats', 'Stats'], ['settings', 'Settings']]
+const NAV = [['play', 'Play'], ['cups', 'Cups'], ['stats', 'Stats'], ['coach', 'Coach'], ['settings', 'Settings']]
 
 const hasGame = (g) => g && g.running !== false && Array.isArray(g.players)
 
 function App() {
-  const [screen, setScreen] = useState('play')   // play | cups | stats | settings | match | lobby
+  const [screen, setScreen] = useState('play')   // play | cups | stats | coach | settings | match | lobby
   const game = useGame()
   const [config, saveConfig] = useConfig()
   // Player-name → avatar-id map. Persisted so a mid-match reload keeps the
@@ -107,7 +109,7 @@ function App() {
             visitTotal,
             legWon: isLegWon,
           }
-        } else if (isLegWon || capturedGame.over) {
+        } else if (!capturedGame.practice && (isLegWon || capturedGame.over)) {
           // Other modes: the dart face-values aren't the score, so never read
           // the total out — only celebrate the game shot.
           pendingAnnouncement.current = { ...GAME_SHOT, visitTotal: 0, legWon: true }
@@ -202,6 +204,8 @@ function App() {
     if (res?.ok) setScreen('lobby')
     return !!res?.ok
   }
+  const [practising, setPractising] = useState(null)   // whose session the Coach screen shows
+  const onPractice = live && !!uiGame?.practice
   const leaveMatch = (to) => setScreen(to === 'play' && party ? 'lobby' : to)
   // The phones' lobby is home while a party is open: a game that ends goes back to it.
   const onLobby = !!party && (screen === 'lobby' || (screen === 'match' && !live))
@@ -211,7 +215,12 @@ function App() {
   return (
     <>
       {onMatch ? (
-        broadcast ? (
+        uiGame.practice ? (
+          <Practice game={uiGame} config={config} avatarMap={avatars} throwing={animatingTurn} onNavigate={(to) => {
+            setPractising(uiGame.players[0].name)
+            setScreen(to)
+          }} />
+        ) : broadcast ? (
           <CinematicGame
             game={uiGame} avatarMap={avatars} handsFree={!!party} animState={animState} throwing={animatingTurn}
             config={config}
@@ -242,7 +251,7 @@ function App() {
               {party && <button type="button" onClick={() => setScreen('lobby')} className="btn ml-auto">Phone lobby</button>}
               {live && (
                 <button type="button" onClick={() => setScreen('match')} className={`btn ${party ? '' : 'ml-auto'}`}>
-                  {game.over ? 'See result' : 'Back to match'}
+                  {onPractice ? 'Back to practice' : game.over ? 'See result' : 'Back to match'}
                 </button>
               )}
             </div>
@@ -263,6 +272,10 @@ function App() {
                 onNavigate={setScreen} />
             )}
             {shownScreen === 'stats' && <Stats onNavigate={setScreen} />}
+            {shownScreen === 'coach' && (
+              <Coach avatarMap={avatars} picked={practising} onPick={setPractising}
+                blocked={live && !game.over && !game.practice} onStart={() => { unlockAudio(); goToMatch() }} />
+            )}
             {shownScreen === 'settings' && (
               <SettingsScreen config={config} onSaveConfig={saveConfig} hasLiveGame={live && !game.over}
                 broadcast={broadcast} onBroadcast={chooseView} onDemo={launchDemo} />
