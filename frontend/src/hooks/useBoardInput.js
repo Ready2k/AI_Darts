@@ -8,7 +8,7 @@ export function useBoardInput(game, config) {
   // Nothing is watching the board, so clicks on it are the only way to score.
   const manual = config.source === 'autodarts' ? !config.autodarts_connected : config.cameras_present === false
   const visits = game?.visits ?? []
-  const canCorrect = visits.length > 0 && !game.over
+  const canCorrect = visits.length > 0 && (!game.over || !!game.practice)   // a drill isn't final
   // Undone, or two visits ago by now: stop, rather than correct another dart.
   const visit = canCorrect ? visits.find((v) => v.darts.some((d) => d.seq === seq)) : undefined
   const correcting = !!visit

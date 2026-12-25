@@ -18,10 +18,11 @@ export const KOKORO_VOICES = [
 ]
 const PHONE_VOICES = ['am_puck', 'bf_alice', 'bm_lewis', 'af_bella', 'bm_fable', 'af_heart', 'am_fenrir', 'bf_lily']
 
-// `who` is 'caller', 'mate', or 'phone:<name>', which always sounds the same
+// `who` is 'caller', 'mate', 'coach', or 'phone:<name>', which always sounds the same
 // for the same person.
 export function voiceFor(who, callerId) {
   if (who === 'mate') return KOKORO_VOICES.find((v) => v.id === callerId)?.mate ?? 'bf_emma'
+  if (who === 'coach') return callerId === 'bm_lewis' ? 'bm_george' : 'bm_lewis'
   if (who?.startsWith('phone:')) {
     const others = PHONE_VOICES.filter((v) => v !== callerId)
     const sum = [...who].reduce((n, c) => (n * 31 + c.codePointAt(0)) >>> 0, 7)

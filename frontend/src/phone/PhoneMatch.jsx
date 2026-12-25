@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import Avatar from '../components/Avatar'
-import DartChoice from '../components/DartChoice'
 import Dialog from '../components/Dialog'
 import ModeBoard from '../components/ModeBoard'
 import { checkoutText, gameTitle, hasModeBoard, lastThrower, panelScore, panelSub, shortLabel } from '../gameInfo'
 import DartPicker from './DartPicker'
+import FixDart from './FixDart'
 import Segmented from '../components/Segmented'
 import { useAsk } from './useAsk'
 
@@ -68,7 +68,7 @@ function Messages({ ask, party, kind, visit }) {
 
 export default function PhoneMatch({ ask, name, party, game, avatars, mayControl }) {
   const { busy, error, send } = useAsk(ask)
-  const [dialog, setDialog] = useState(null)   // 'fix' | 'end' | null
+  const [dialog, setDialog] = useState(null)   // 'end' | null
   const { players, current } = game
   const index = players.findIndex((p) => p.name === name)
   const me = players[index]
@@ -84,12 +84,6 @@ export default function PhoneMatch({ ask, name, party, game, avatars, mayControl
   const kind = !visit.length || by.name === name ? 'waiting' : bust ? 'bust' : total >= 60 ? 'good' : 'poor'
   const finish = current === index && checkoutText(game)
   const { review } = game
-
-  // The dart being fixed. It closes the sheet if somebody undoes that dart.
-  const visits = game.visits ?? []
-  const [seq, setSeq] = useState(null)
-  const wrong = visits.flatMap((v) => v.darts).find((d) => d.seq === seq)
-  const fix = async (body) => { if (await send('fix', { seq, ...body })) setDialog(null) }
 
   return (
     <div className="flex flex-col gap-4 flex-1">
@@ -127,24 +121,13 @@ export default function PhoneMatch({ ask, name, party, game, avatars, mayControl
             {by.name === name ? 'You' : by.name}: <strong className="font-semibold">{visit.map((d) => shortLabel(d.label)).join(', ')}</strong>
             {bust ? ' bust' : isX01 ? ` for ${total}` : ''}
           </p>
-          {mayControl && visits.length > 0 && (
-            <button type="button" className="btn" onClick={() => { setSeq(visits.at(-1).darts.at(-1).seq); setDialog('fix') }}>Fix a dart</button>
-          )}
+          {mayControl && <FixDart ask={ask} game={game} />}
         </div>
       )}
 
       <Messages ask={ask} party={party} kind={kind} visit={Math.floor((game.dart_seq ?? 0) / 3)} />
       {mayControl && <button type="button" className="btn bg-transparent mt-auto" onClick={() => setDialog('end')}>End game</button>}
 
-      {dialog === 'fix' && wrong && (
-        <Dialog title="Which dart was wrong?" onClose={() => setDialog(null)}>
-          <DartChoice visits={visits} players={players} seq={seq} onChoose={setSeq} className="flex-col" />
-          <h3 className="font-semibold text-lg -mb-2">{shortLabel(wrong.label)} was really</h3>
-          <DartPicker busy={busy} onPick={(dart) => fix({ dart })} />
-          <button type="button" className="btn" disabled={busy} onClick={() => fix({ remove: true })}>There was no dart, take it off</button>
-          {error && <p role="alert" className="font-semibold">{error}</p>}
-        </Dialog>
-      )}
       {dialog === 'end' && (
         <Dialog title="End this game?" onClose={() => setDialog(null)}>
           <p className="text-mute">It stops for everyone and no result is saved.</p>

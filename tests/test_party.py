@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -18,6 +19,7 @@ from starlette.websockets import WebSocketDisconnect
 
 import ai
 import detect
+from autodarts_adapter import notation_to_hit
 import party as party_module
 import server
 from party import app, clean_persona, clean_text, parse_ifconfig, party
@@ -220,6 +222,33 @@ check("stats count your matches", (stats["played"], stats["won"], stats["maxima"
 check("averages are X01 only", stats["averages"] == [40.0] and stats["best"] == 40.0)
 check("newest match first", stats["recent"][0]["game"] == "Cricket" and stats["recent"][0]["others"] == ["Alex"])
 
+# ── practice ──
+detect.end_game()
+party.change_setup({"players": ["Sam", "Alex"]})
+party.rules["start"] = "anyone"
+check("practice needs a token", ask("practice", method="GET").status_code == 401
+      and ask("practice/start").status_code == 401 and ask("practice/next").status_code == 401)
+check("your own session", ask("practice", token=alex, method="GET").json()["name"] == "Alex")
+party.rules["start"] = "host"
+check("only the host may start, if so set", ask("practice/start", token=alex).status_code == 403)
+party.rules["start"] = "anyone"
+check("nonsense drill refused", ask("practice/start", {"step": 9}, token=alex).status_code == 400
+      and ask("practice/start", {"step": True}, token=alex).status_code == 400)
+starts = party.starts
+check("starts", ask("practice/start", token=alex).status_code == 200 and detect.GAME.player.name == "Alex")
+check("the main screen is told to show it", party.starts == starts + 1)
+state = party.phone_state()
+check("phones see the drill and the coach", state["game"]["practice"]["title"] == "Warm-up" and state["game"]["practice"]["say"]["text"])
+check("the main screen gets the player's character", "Alex" in party.add_to_main_state({}).get("characters", {}) or party.character("Alex") is None)
+check("others can't move it on", ask("practice/next", token=kim).status_code == 403)
+for _ in range(18):
+    detect.GAME.record_hit(notation_to_hit("S3"), (0, 0))
+check("the last dart of a finished drill can be fixed", detect.GAME.over and ask("fix", {"dart": "S20"}, token=alex).status_code == 200)
+check("nothing to play again", not state["party"]["rematch"] and ask("rematch", token=alex).status_code == 409)
+check("next drill", ask("practice/next", token=alex).status_code == 200 and detect.GAME.step == 1)
+detect.new_game(players=["Sam", "Alex"])
+check("not during a match", ask("practice/start", token=alex).status_code == 409 and ask("practice/next", token=sam).status_code == 409)
+
 # ── leaving ──
 ask("leave", token=kim)
 check("leaving ends the token", ask("stats", token=kim, method="GET").status_code == 401)
@@ -268,6 +297,18 @@ with TestClient(server.app, base_url="http://localhost:8000", client=("127.0.0.1
     check("rules change, nonsense ignored or refused", party.rules["start"] == "anyone")
     main.post("/api/party/remove", json={"name": "Sam"}, headers=UI)
     check("main screen can remove someone", not party.phones)
+    matches = len(json.load(open("match_history.json")))
+    check("a drill starts from the main screen", main.post("/api/coach/start", json={"name": "Sam"}, headers=UI).status_code in (200, 409))
+    detect.end_game()
+    check("bad names refused", main.post("/api/coach/start", json={"name": " "}, headers=UI).status_code == 400)
+    main.post("/api/coach/start", json={"name": "Sam"}, headers=UI)
+    for _ in range(18):
+        detect.GAME.record_hit(notation_to_hit("S3"), (0, 0))
+    time.sleep(0.4)
+    check("a finished drill is saved, but not as a match", len(json.load(open("match_history.json"))) == matches
+          and any(json.load(open(f"throws/{f}"))["mode"] == "Practice" for f in os.listdir("throws")))
+    check("and shows on the coach's page", main.get("/api/coach?name=sam", headers=UI).json()["results"][0]["n"] == 18)
+    check("and in the list of players", "Sam" in [p["name"] for p in main.get("/api/coach/players", headers=UI).json()])
     check("closes", main.post("/api/party/close", json={}, headers=UI).status_code == 200 and not party.is_open)
     try:
         opener.open(f"http://127.0.0.1:{port}/", timeout=2)

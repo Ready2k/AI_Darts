@@ -34,6 +34,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import MutableHeaders
 
 import ai
+import coach
 import detect
 import history
 from autodarts_adapter import notation_to_hit
@@ -316,6 +317,10 @@ class Party:
         profile = self.profiles().get(name.casefold())
         return profile["persona"] if profile else self.mac_characters.get(name)
 
+    def phone_character(self, name):
+        """The character this player made on a phone, if they did."""
+        return (self.profiles().get(name.casefold()) or {}).get("persona")
+
     def set_decor(self, data):
         """What the main screen knows and phones need: how it draws characters,
         which gear has been earned and who its own players are."""
@@ -384,6 +389,15 @@ class Party:
         self.jibe = None
         self.starts += 1
 
+    async def practise(self, name, step):
+        """Start a drill for whoever holds this phone."""
+        if not coach.board_is_free():
+            raise HTTPException(409, "A match is being played. Finish it first.")
+        self.phone_game = await asyncio.to_thread(coach.begin, name, step)
+        self.last_start = None          # there is no match to play again
+        self.jibe = None
+        self.starts += 1
+
     def say(self, phone, text, cheer=False):
         if self.rules["jibes"] == "off":
             raise HTTPException(403, "Messages are switched off.")
@@ -417,8 +431,8 @@ class Party:
     def add_to_main_state(self, state):
         """Extra keys for the main screen. It alone is told the join code."""
         names = [p.name for p in self.phones]
-        if self.phone_game is not None and detect.GAME is self.phone_game:
-            names += [p.name for p in self.phone_game.players if not p.is_ai]
+        if detect.GAME and (detect.GAME is self.phone_game or coach.practising()):
+            names += [p.name for p in detect.GAME.players if not p.is_ai]
         characters = self._characters(names)
         if characters:
             state["characters"] = characters
@@ -431,7 +445,7 @@ class Party:
         game = detect.game_state()
         names = [p.name for p in self.phones] + [p["name"] for p in (game or {}).get("players", [])]
         return {"party": {**self._shared(), "decor": self.decor,
-                          "rematch": self.phone_game is not None and detect.GAME is self.phone_game},
+                          "rematch": self.last_start is not None and self.phone_game is not None and detect.GAME is self.phone_game},
                 "characters": self._characters(names), "game": game}
 
     async def _watch(self):
@@ -612,7 +626,8 @@ async def fix(request: Request, phone=Depends(_player)):
     hit, position = (None, None) if remove else _dart(data)
     with detect.GAME_LOCK:
         game = detect.GAME
-        if not game or game.over:
+        # A finished match is already saved. A drill can still be put right.
+        if not game or game.over and not coach.practising():
             raise HTTPException(409, "There is no dart to fix.")
         done = game.correct_dart(game.dart_seq if seq is None else seq, hit, position)
     if not done:
@@ -678,6 +693,30 @@ def player_stats(name):
 @app.get("/api/stats")
 async def stats(phone=Depends(_me)):
     return player_stats(phone.name)
+
+
+@app.get("/api/practice")
+async def practice_session(phone=Depends(_me)):
+    """This player's practice session for today."""
+    return await asyncio.to_thread(coach.session_for, phone.name)
+
+
+@app.post("/api/practice/start")
+async def practice_start(request: Request, phone=Depends(_starter)):
+    step = (await _body(request)).get("step")
+    if step is not None and (type(step) is not int or not 0 <= step < 4):
+        raise HTTPException(400, "unknown drill")
+    await party.practise(phone.name, step)
+    return {"ok": True}
+
+
+@app.post("/api/practice/next")
+async def practice_next(phone=Depends(_player)):
+    """On to the next drill, or back to the lobby after the last."""
+    if coach.practising() is None:
+        raise HTTPException(409, "Nobody is practising.")
+    party.phone_game = await asyncio.to_thread(coach.next_drill)
+    return {"ok": True}
 
 
 @app.websocket("/ws")

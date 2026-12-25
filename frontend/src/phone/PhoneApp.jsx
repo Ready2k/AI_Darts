@@ -3,6 +3,8 @@ import Caricature from '../art/Caricature'
 import { AVATARS, NEMESIS_NAME, getAvatar, withGuests } from '../config/avatars'
 import Join from './Join'
 import PhoneLobby from './PhoneLobby'
+import PhoneCoach from './PhoneCoach'
+import PhonePractice from './PhonePractice'
 import PhoneMatch from './PhoneMatch'
 import PhoneResult from './PhoneResult'
 import PhoneStats from './PhoneStats'
@@ -10,7 +12,7 @@ import PhonePlayer from './PhonePlayer'
 import { useMoment } from './useMoment'
 import { usePhone } from './usePhone'
 
-const TABS = ['Game', 'Stats', 'My player']
+const TABS = ['Game', 'Coach', 'Stats', 'My player']
 const SHOUTS = { 180: ['180!', 'proud'], bust: ['Bust!', 'wince'], win: ['Game shot!', 'celebrate'] }
 
 function Shout({ moment, mine, avatars }) {
@@ -41,9 +43,9 @@ export default function PhoneApp() {
   const { moment, winning } = useMoment(game)
 
   // Start, end and result all happen on the Game tab, so go there for them.
-  const stage = !game ? 'lobby' : game.over && !winning ? 'result' : 'match'
+  const stage = !game ? 'lobby' : game.practice ? 'practice' : game.over && !winning ? 'result' : 'match'
   const [seenStage, setSeenStage] = useState(stage)
-  if (stage !== seenStage) { setSeenStage(stage); setTab('Game') }
+  if (stage !== seenStage) { setSeenStage(stage); setTab(seenStage === 'practice' && stage === 'lobby' ? 'Coach' : 'Game') }
 
   const name = session?.name
   const nameless = !!state && !state.characters[name]
@@ -74,17 +76,18 @@ export default function PhoneApp() {
     mayStart: party.rules.start === 'anyone' || !!me?.host,
     mayControl: !!me?.host || !!game?.players.some((p) => p.name === name),
   }
-  const Stage = { lobby: PhoneLobby, match: PhoneMatch, result: PhoneResult }[stage]
+  const Stage = { lobby: PhoneLobby, practice: PhonePractice, match: PhoneMatch, result: PhoneResult }[stage]
 
   return (
     <div className="h-dvh flex flex-col max-w-xl mx-auto">
       {!online && <p role="alert" className="bg-treble text-white font-semibold text-center px-4 py-2">Lost the game. Trying again…</p>}
       <main key={tab + stage} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pt-5 pb-4 flex flex-col">
         {tab === 'Game' && <Stage {...shared} />}
+        {tab === 'Coach' && <PhoneCoach {...shared} onGo={() => setTab('Game')} />}
         {tab === 'Stats' && <PhoneStats {...shared} />}
         {tab === 'My player' && <PhonePlayer {...shared} onLeave={() => { ask('leave', {}); setSession(null) }} />}
       </main>
-      <nav aria-label="Phone menu" className="grid grid-cols-3 gap-1 bg-pit px-3 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom))]">
+      <nav aria-label="Phone menu" className="grid grid-cols-4 gap-1 bg-pit px-3 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom))]">
         {TABS.map((t) => (
           <button key={t} type="button" onClick={() => setTab(t)} aria-current={t === tab ? 'page' : undefined}
             className={`min-h-12 rounded-md font-semibold ${t === tab ? 'bg-sisal text-ink' : 'text-sisal'}`}>{t}</button>
