@@ -4,6 +4,14 @@ A guide for players. You throw at a real dartboard; the computer watches, keeps 
 score and puts on the show. Setting up the cameras and starting the program is covered
 in the [README](../README.md#getting-started).
 
+> **Quick start**
+>
+> 1. Pick a game, type your names and press **Start**.
+> 2. Throw three darts.
+> 3. Pull them out. The next player throws. Repeat until somebody wins.
+>
+> The computer does the adding up. If it reads a dart wrongly, press **Correct a dart**.
+
 **Contents**
 
 1. [Your first game](#your-first-game)
@@ -27,7 +35,7 @@ Open `http://localhost:5173` on the computer. It starts on **Play**.
 ![The Play screen: games on the left, players and rules on the right](manual/play.webp)
 
 1. **Pick a game** on the left. New to darts? Try **Count Up** (every dart scores, the
-   highest total wins) or **301**.
+   highest total wins) or **301**. [Which game?](#which-game) compares them all.
 2. **Type each player's name** on the right. Use the same name every time, because your
    stats are kept under it. Up to six can play.
 3. For each player, choose **Human** or a computer level. Click the face to
@@ -50,6 +58,9 @@ The app remembers your last game, so next time you may only need to press **Star
 
 A turn is three darts. Throw them, then take them out of the board. That is how the
 computer knows the next player is ready.
+
+**Never leave darts in the board between players.** Until the board is empty, the next
+player's darts may not count, or may count for you.
 
 ![The scoreboard, with Sam on 96 and the way to finish shown at the bottom](manual/scoreboard.webp)
 
@@ -75,6 +86,21 @@ The buttons along the top:
 **No cameras?** You can still play. Throw as normal, then click the board on the screen
 where each dart landed.
 
+### Bounce-outs and missed darts
+
+A dart that bounces out or misses the board scores nothing, and you don't throw it again.
+What to do depends on what watches your board (**Settings** says which):
+
+- **Autodarts:** take out your other darts, and the turn ends.
+- **Our cameras:** the turn waits for a third dart. Open **Settings** and press **Ask about
+  a missed dart**, then choose **No, it bounced out**. If the dart is in the board but
+  wasn't seen, click where it landed instead.
+
+Both need at least one dart of the turn on the screen. If none of them counted, it is still
+your turn.
+
+### The end of a match
+
 When someone wins, the result screen offers a **Rematch**, a different game or your stats.
 If the winning dart was a misread, press **Wrong dart? Undo it**.
 
@@ -93,6 +119,9 @@ people, even after play has moved on.
    dart**.
 
 The scores after it are worked out again for you.
+
+> **If you're on Autodarts:** fix the dart here, not in Autodarts. A dart changed there
+> after it has scored doesn't change here.
 
 ## The broadcast view
 
@@ -125,6 +154,25 @@ To see it without throwing a dart, go to **Settings** and press **Watch the demo
 
 In every game a turn is three darts. A **double** is the thin outer ring, a **treble** is
 the thin inner ring, and the **bull** is the middle.
+
+### Which game?
+
+| Game | Best for | Level |
+|---|---|---|
+| [Count Up](#count-up) | A first game: just score | Easy |
+| [Around the Clock](#around-the-clock) | Learning where the numbers are | Easy |
+| [Shanghai](#shanghai) | A short game that can end in one turn | Easy |
+| [Baseball](#baseball) | Friends who like close scores | Easy |
+| [301](#301-501-and-701) | A first taste of proper darts | Medium |
+| [Halve It](#halve-it) | A group who enjoy a disaster | Medium |
+| [Gotcha](#gotcha) | Knocking your friends back to zero | Medium |
+| [Killer](#killer) | A party of three or more | Medium |
+| [Scram](#scram) | Two players who want something different | Medium |
+| [Cricket](#cricket) | Two players who like tactics | Medium |
+| [501 and 701](#301-501-and-701) | The classic match, as on television | Hard |
+| [Bob's 27](#bobs-27) | Practising doubles, even alone | Hard |
+
+For an easier 301, 501 or 701, set **Finish on** to *Any*.
 
 ### 301, 501 and 701
 
@@ -241,7 +289,11 @@ Everyone can join from their own phone. There is nothing to install.
 ![On the phone: joining, picking a game, and your score during a match](manual/phone-play.webp)
 
 During a match your phone shows your score and how to finish. The full show stays on the
-main screen. From your phone you can:
+main screen, which is the official view: if the two ever differ, go by that one. Your phone
+follows a moment behind. Big moments such as a 180 or the win wait about a second on
+purpose, so your phone doesn't give them away.
+
+From your phone you can:
 
 - **Cheer or jibe.** Tap a ready-made line or write your own. It pops up on the main
   screen and is read aloud.
@@ -281,6 +333,9 @@ Three pieces are locked until somebody earns them:
 | The flames shirt | Hit a 180 |
 | Gold barrels | Finish on 100 or more in 301, 501 or 701 |
 
+Once earned, a piece stays unlocked for everyone, next time too. It is remembered by the
+browser on the main computer, so clearing that browser's data locks it again.
+
 There are also three drawing styles, for everyone at once: comic ink, clean cut and arcade.
 
 ![The same character in comic ink, clean cut and arcade](manual/drawing-styles.webp)
@@ -314,6 +369,11 @@ losses count in all of them.
 
 A game shows up here once it's finished. Games you end early don't.
 
+**Stats for nerds**, at the top, looks at every dart you throw: a map of where they land,
+where on the board *you* should aim, your finishes and doubles, and your best and worst
+moments. The app works out what you were aiming at, so it needs a few games before it has
+much to say.
+
 ## Settings
 
 ![The Settings screen](manual/settings.webp)
@@ -336,8 +396,10 @@ stopping the program at the end of the night (**Stop the server**).
 |---|---|
 | A dart scored the wrong number | **Correct a dart**, then click where it landed |
 | A dart was counted that isn't there | **Correct a dart**, then **There was no dart** |
-| A dart wasn't counted, or bounced out | With Autodarts, take your darts out and the turn ends. With our own cameras the turn waits for three darts: open **Settings**, press **Ask about a missed dart**, then click where it landed or choose **No, it bounced out**. |
-| "Take out your darts" won't go away | Check the board is empty. If it turns red and says "Stuck?", reset the board in Autodarts. |
+| A dart wasn't counted, or bounced out | See [Bounce-outs and missed darts](#bounce-outs-and-missed-darts) |
+| "Take out your darts" won't go away | Check the board is empty and nobody is standing in front of it. Then: |
+| … if you're on Autodarts | When it turns red and says "Stuck?", reset the board in Autodarts. |
+| … with our own cameras | With the board empty, open **Settings**, press **Check the picture**, close it and go back to the match. The cameras start afresh, so wait about fifteen seconds before you throw. The score is kept. |
 | Many darts are wrong | A camera has probably moved. Line it up again in **Settings**, or in Autodarts if that watches your board. |
 | No sound | Look for the speaker button in the broadcast view, and check the computer's volume |
 | "The server isn’t running" | Start the program again with `./start.sh` |
