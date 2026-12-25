@@ -5,186 +5,97 @@
 
 export const MODE_THEMES = {
   'X01': {
-    accent: '#22d3ee',
+    accent: '#e2c044',
     emblem: '🎯',
-    label: 'X01',
     cls: 'th-x01',
     win: { text: 'GAME SHOT', sub: 'AND THE MATCH' },
-    confetti: ['#22d3ee', '#7ff0ff', '#f8fafc', '#fbbf24'],
-    // winScene: the win-moment finale descriptor. `replay` enables the slow-mo
-    // zoom on the winning dart; `headline`/`sub` set the winner-card crown text.
-    winScene: { replay: true, headline: 'GAME SHOT', sub: 'AND THE MATCH', crown: 'CHAMPION' },
+    confetti: ['#f2e6c6', '#c4222e', '#17784a', '#e2c044'],
+    // Caption under the slow-motion replay of the winning dart.
+    headline: 'GAME SHOT',
   },
   'Cricket': {
-    accent: '#34d399',
+    accent: '#7fb86b',
     emblem: '🦗',
-    label: 'Cricket',
     cls: 'th-cricket',
     win: { text: 'GAME SHOT', sub: 'CLOSED OUT' },
-    confetti: ['#34d399', '#a7f3d0', '#f8fafc', '#fbbf24'],
-    winScene: { replay: true, headline: 'CLOSED OUT', sub: 'EVERY NUMBER SHUT', crown: 'CHAMPION' },
+    confetti: ['#7fb86b', '#a7f3d0', '#f2e6c6', '#e2c044'],
+    headline: 'CLOSED OUT',
   },
   'Around the Clock': {
-    accent: '#fbbf24',
+    accent: '#e2c044',
     emblem: '🕛',
-    label: 'Around the Clock',
     cls: 'th-clock',
     win: { text: 'FULL CLOCK', sub: 'ROUND THE WORLD' },
-    confetti: ['#fbbf24', '#fde68a', '#f8fafc', '#22d3ee'],
-    winScene: { replay: true, headline: 'FULL CLOCK', sub: 'ROUND THE WORLD', crown: 'CHAMPION' },
+    confetti: ['#e2c044', '#fde68a', '#f2e6c6', '#4fb3bf'],
+    headline: 'FULL CLOCK',
   },
   'Shanghai': {
-    accent: '#fb7185',
+    accent: '#d9646c',
     emblem: '🏮',
-    label: 'Shanghai',
     cls: 'th-shanghai',
     win: { text: 'GAME SHOT', sub: 'TOP OF THE TABLE' },
-    confetti: ['#fb7185', '#fecdd3', '#f8fafc', '#fbbf24'],
-    winScene: { replay: true, headline: 'TOP OF THE TABLE', sub: 'HIGHEST TALLY', crown: 'CHAMPION' },
+    confetti: ['#d9646c', '#fecdd3', '#f2e6c6', '#e2c044'],
+    headline: 'TOP OF THE TABLE',
   },
   'Count Up': {
-    accent: '#a78bfa',
+    accent: '#a58bd6',
     emblem: '📈',
-    label: 'Count Up',
     cls: 'th-countup',
     win: { text: 'TOP SCORE', sub: 'HIGHEST WINS' },
-    confetti: ['#a78bfa', '#ddd6fe', '#f8fafc', '#34d399'],
-    winScene: { replay: true, headline: 'TOP SCORE', sub: 'HIGHEST TALLY WINS', crown: 'CHAMPION' },
+    confetti: ['#a58bd6', '#ddd6fe', '#f2e6c6', '#7fb86b'],
+    headline: 'TOP SCORE',
   },
   'Killer': {
-    accent: '#f97316',
+    accent: '#e08a3c',
     emblem: '💀',
-    label: 'Killer',
     cls: 'th-killer',
     win: { text: 'LAST ONE STANDING', sub: 'WINNER' },
-    confetti: ['#f97316', '#fdba74', '#f8fafc', '#ef4444'],
-    winScene: { replay: true, headline: 'LAST ONE STANDING', sub: 'THE SOLE SURVIVOR', crown: 'SURVIVOR' },
+    confetti: ['#e08a3c', '#fdba74', '#f2e6c6', '#ef4444'],
+    headline: 'LAST ONE STANDING',
   },
   'Halve It': {
-    accent: '#f43f5e',
+    accent: '#d9646c',
     emblem: '🪓',
-    label: 'Halve It',
     cls: 'th-halveit',
     win: { text: 'UNHALVED', sub: 'SURVIVED THE CHOP' },
-    confetti: ['#f43f5e', '#fda4af', '#f8fafc', '#fbbf24'],
-    winScene: { replay: true, headline: 'SURVIVED THE CHOP', sub: 'HIGHEST AFTER THE HALVINGS', crown: 'SURVIVOR' },
+    confetti: ['#d9646c', '#fda4af', '#f2e6c6', '#e2c044'],
+    headline: 'SURVIVED THE CHOP',
   },
   'Gotcha': {
-    accent: '#4ade80',
+    accent: '#7fb86b',
     emblem: '🎣',
-    label: 'Gotcha',
     cls: 'th-gotcha',
     win: { text: 'GOTCHA!', sub: 'BANG ON THE NUMBER' },
-    confetti: ['#4ade80', '#bbf7d0', '#f8fafc', '#22d3ee'],
-    winScene: { replay: true, headline: 'GOTCHA!', sub: 'HIT IT ON THE NOSE', crown: 'CHAMPION' },
+    confetti: ['#7fb86b', '#bbf7d0', '#f2e6c6', '#4fb3bf'],
+    headline: 'GOTCHA!',
   },
   'Baseball': {
-    accent: '#60a5fa',
+    accent: '#6aa3d0',
     emblem: '⚾',
-    label: 'Baseball',
     cls: 'th-baseball',
     win: { text: 'HOME RUN', sub: 'WINS THE BALL GAME' },
-    confetti: ['#60a5fa', '#bfdbfe', '#f8fafc', '#f43f5e'],
-    winScene: { replay: true, headline: 'WINS THE BALL GAME', sub: 'MOST RUNS AFTER NINE', crown: 'MVP' },
+    confetti: ['#6aa3d0', '#bfdbfe', '#f2e6c6', '#d9646c'],
+    headline: 'WINS THE BALL GAME',
   },
   "Bob's 27": {
-    accent: '#facc15',
+    accent: '#e2c044',
     emblem: '🎲',
-    label: "Bob's 27",
     cls: 'th-bobs27',
     win: { text: 'GAUNTLET RUN', sub: 'DOUBLES MASTER' },
-    confetti: ['#facc15', '#fef08a', '#f8fafc', '#f97316'],
-    winScene: { replay: true, headline: 'GAUNTLET RUN', sub: 'SURVIVED THE DOUBLES', crown: 'DOUBLES MASTER' },
+    confetti: ['#e2c044', '#fef08a', '#f2e6c6', '#e08a3c'],
+    headline: 'GAUNTLET RUN',
   },
   'Scram': {
-    accent: '#2dd4bf',
+    accent: '#4fb3bf',
     emblem: '🛡️',
-    label: 'Scram',
     cls: 'th-scram',
     win: { text: 'SCRAMMED', sub: 'BIGGEST HALF WINS' },
-    confetti: ['#2dd4bf', '#99f6e4', '#f8fafc', '#a78bfa'],
-    winScene: { replay: true, headline: 'SCRAMMED', sub: 'THE BIGGER HALF', crown: 'CHAMPION' },
+    confetti: ['#4fb3bf', '#99f6e4', '#f2e6c6', '#a58bd6'],
+    headline: 'SCRAMMED',
   },
 }
-
-// Resolve a mode's win-scene descriptor, with an X01 fallback.
-export const winSceneFor = (mode) =>
-  (MODE_THEMES[mode] || MODE_THEMES['X01']).winScene || MODE_THEMES['X01'].winScene
 
 export const themeFor = (mode) => MODE_THEMES[mode] || MODE_THEMES['X01']
-
-// ── Venues ──────────────────────────────────────────────────────────────────
-// A venue re-skins the arena backdrop (the cin-bg gradient + the two roving
-// cin-spot tints) by setting CSS custom properties on the cinematic root. Each
-// venue is just a bag of CSS vars + a label, so a venue picker can be wired up
-// later without touching the stylesheet. `vars` is spread straight onto the
-// root container's inline style in CinematicGame.
-export const VENUES = {
-  allyPally: {
-    label: 'Ally Pally',
-    vars: {
-      '--cin-bg-1': '#16412e',   // deep championship green
-      '--cin-bg-2': '#08160f',
-      '--cin-bg-3': '#030705',
-      '--cin-spot-a': 'rgba(120,255,180,0.10)',
-      '--cin-spot-b': 'rgba(255,235,140,0.07)',
-      '--cin-spot-c': 'rgba(120,255,200,0.06)',
-    },
-  },
-  vegasNeon: {
-    label: 'Vegas Neon',
-    vars: {
-      '--cin-bg-1': '#3a1052',   // electric purple
-      '--cin-bg-2': '#140822',
-      '--cin-bg-3': '#06030c',
-      '--cin-spot-a': 'rgba(255,120,235,0.12)',
-      '--cin-spot-b': 'rgba(120,200,255,0.10)',
-      '--cin-spot-c': 'rgba(255,210,120,0.07)',
-    },
-  },
-  smokyPub: {
-    label: 'Smoky Pub',
-    vars: {
-      '--cin-bg-1': '#4a3a22',   // warm amber haze
-      '--cin-bg-2': '#1b150c',
-      '--cin-bg-3': '#0a0805',
-      '--cin-spot-a': 'rgba(255,200,120,0.10)',
-      '--cin-spot-b': 'rgba(255,150,90,0.07)',
-      '--cin-spot-c': 'rgba(200,160,110,0.06)',
-    },
-  },
-  bluesArena: {
-    label: 'Blues Arena',
-    vars: {
-      '--cin-bg-1': '#222b4d',   // the original deep-blue stage
-      '--cin-bg-2': '#0a0d18',
-      '--cin-bg-3': '#04050a',
-      '--cin-spot-a': 'rgba(125,170,255,0.10)',
-      '--cin-spot-b': 'rgba(255,130,180,0.08)',
-      '--cin-spot-c': 'rgba(160,255,220,0.06)',
-    },
-  },
-}
-
-// Default venue per game mode. Sensible thematic pairings; no settings UI yet —
-// a picker can override this later by passing a venue key into venueFor's caller.
-const MODE_VENUE = {
-  'X01': 'allyPally',
-  'Cricket': 'bluesArena',
-  'Around the Clock': 'vegasNeon',
-  'Shanghai': 'vegasNeon',
-  'Count Up': 'smokyPub',
-  'Killer': 'smokyPub',
-  'Halve It': 'smokyPub',
-  'Gotcha': 'vegasNeon',
-  'Baseball': 'bluesArena',
-  "Bob's 27": 'smokyPub',
-  'Scram': 'allyPally',
-}
-
-// Resolve a venue: explicit key wins, else the mode default, else Ally Pally.
-export const venueFor = (mode, key) =>
-  VENUES[key] || VENUES[MODE_VENUE[mode]] || VENUES.allyPally
 
 // CSS for the themed rules-card emblem entrances + win flourishes. Appended to
 // the shared cin-* stylesheet (see broadcastParts CSS).
@@ -211,10 +122,9 @@ export const THEME_CSS = `
 @keyframes th-shake { 0%,92%,100%{ transform:translateX(0) rotate(0);} 94%{ transform:translateX(-4px) rotate(-6deg);} 96%{ transform:translateX(4px) rotate(6deg);} 98%{ transform:translateX(-3px) rotate(-4deg);} }
 
 .cin-elim { font-size:clamp(54px, 12vw, 150px); font-weight:900; line-height:.9; text-align:center;
-  color:#fff; -webkit-text-stroke:2px #ef4444;
-  text-shadow:0 0 36px rgba(239,68,68,.7);
+  color:#fff; background:var(--color-treble); padding:.05em .3em .1em; font-family:var(--font-score);
   animation: cin-elim-in .5s cubic-bezier(.2,1.5,.3,1) both; }
-.cin-elim-sub { margin-top:8px; font-weight:800; letter-spacing:.4em; text-align:center;
-  color:#fecaca; font-size:clamp(12px,1.6vw,20px); animation: cin-up .5s .15s both; }
+.cin-elim-sub { margin-top:8px; font-weight:800; text-align:center;
+  color:var(--color-sisal); font-size:clamp(20px,3vw,40px); animation: cin-up .5s .15s both; }
 @keyframes cin-elim-in { 0%{ opacity:0; transform:scale(2.6) rotate(-8deg);} 60%{ opacity:1; transform:scale(.94) rotate(2deg);} 100%{ transform:scale(1) rotate(0);} }
 `

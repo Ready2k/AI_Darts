@@ -1,6 +1,8 @@
-// Broadcast-quality dartboard for the cinematic demo: full wire spider, number
-// ring, studio lighting, and darts that fly in, thunk, wobble and cast shadow.
+// The app's dartboard: wire spider, number ring, target highlights, and darts
+// that fly in, thunk, wobble and cast shadow. With `onPick`, a click reports the
+// board position in mm.
 
+import { useRef } from 'react'
 import { SIZE, C, SCALE } from './geometry'
 
 const SEGMENTS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5]
@@ -17,11 +19,11 @@ const R = {
 }
 
 const COL = {
-  dark: '#15181d',
-  cream: '#efe4c8',
-  red: '#d33b41',
-  green: '#1f8a4c',
-  wire: '#c9ced6',
+  dark: '#1b1a14',
+  cream: '#ead9ae',
+  red: '#c4222e',
+  green: '#17784a',
+  wire: '#b9b7a8',
 }
 
 const deg = (d) => (d * Math.PI) / 180
@@ -61,7 +63,7 @@ function Dart({ d }) {
 // Target highlight overlays. `targets` is a list of board numbers the active
 // player needs (1-20, or 25 for the bull); they pulse in the player's accent
 // colour so a Cricket / Around-the-Clock / Shanghai player can see their aim.
-function TargetHighlights({ targets, color = '#fbbf24' }) {
+function TargetHighlights({ targets, color = '#e2c044' }) {
   if (!targets || !targets.length) return null
   return (
     <g className="bb-targets" pointerEvents="none">
@@ -87,7 +89,14 @@ function TargetHighlights({ targets, color = '#fbbf24' }) {
   )
 }
 
-export default function BroadcastBoard({ darts = [], pops = [], targets = [], targetColor }) {
+export default function BroadcastBoard({ darts = [], pops = [], targets = [], targetColor, onPick }) {
+  const ref = useRef(null)
+  const pick = (e) => {
+    // The inverse screen matrix copes with letterboxing and any CSS transform.
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ref.current.getScreenCTM().inverse())
+    onPick((p.x - C) / SCALE, (C - p.y) / SCALE)
+  }
+
   const sectors = []
   for (let i = 0; i < 20; i++) {
     const t0 = deg(i * 18 - 9)
@@ -115,15 +124,17 @@ export default function BroadcastBoard({ darts = [], pops = [], targets = [], ta
   const numbers = SEGMENTS.map((seg, i) => {
     const [x, y] = pt(R.numbers, deg(i * 18))
     return (
-      <text key={seg} x={x} y={y + 8} fontSize="23" fontWeight="700" textAnchor="middle"
-        fill="#edeff2" transform={`rotate(${i * 18} ${x} ${y})`}>
+      <text key={seg} x={x} y={y + 9} fontSize="27" fontWeight="700" fontFamily="var(--font-score)" textAnchor="middle"
+        fill="#f2e6c6" transform={`rotate(${i * 18} ${x} ${y})`}>
         {seg}
       </text>
     )
   })
 
   return (
-    <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="w-full h-full block">
+    <svg ref={ref} viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label="Dartboard"
+      onClick={onPick ? pick : undefined}
+      className={`w-full h-full block ${onPick ? 'cursor-crosshair' : ''}`}>
       <defs>
         <linearGradient id="bbBarrel" x1="0" y1="0" x2="1" y2="0">
           <stop offset="0" stopColor="#7d8694" />
@@ -139,13 +150,13 @@ export default function BroadcastBoard({ darts = [], pops = [], targets = [], ta
           <stop offset="1" stopColor="rgba(0,0,0,0.5)" />
         </radialGradient>
         <radialGradient id="bbSurround" cx="0.5" cy="0.42" r="0.7">
-          <stop offset="0" stopColor="#23262c" />
-          <stop offset="1" stopColor="#0c0d10" />
+          <stop offset="0" stopColor="#1f1e18" />
+          <stop offset="1" stopColor="#12110c" />
         </radialGradient>
       </defs>
 
       <circle cx={C} cy={C} r={R.surround} fill="url(#bbSurround)" />
-      <circle cx={C} cy={C} r={R.surround} fill="none" stroke="#3a3f47" strokeWidth="3" />
+      <circle cx={C} cy={C} r={R.surround} fill="none" stroke="#33312a" strokeWidth="3" />
 
       {sectors}
 
@@ -162,10 +173,10 @@ export default function BroadcastBoard({ darts = [], pops = [], targets = [], ta
 
       <TargetHighlights targets={targets} color={targetColor} />
 
-      {numbers}
-
       <circle cx={C} cy={C} r={R.surround} fill="url(#bbSheen)" pointerEvents="none" />
       <circle cx={C} cy={C} r={R.surround} fill="url(#bbVignette)" pointerEvents="none" />
+
+      {numbers}
 
       {darts.map((d) => <Dart key={d.id} d={d} />)}
 
@@ -222,7 +233,7 @@ export default function BroadcastBoard({ darts = [], pops = [], targets = [], ta
         .bb-pop { transform-box: fill-box; transform-origin: center; }
         .bb-target-seg {
           fill-opacity: 0.16;
-          filter: drop-shadow(0 0 8px var(--tcol, #fbbf24));
+          filter: drop-shadow(0 0 8px var(--tcol, #e2c044));
           animation: bb-target-pulse 1.5s ease-in-out infinite;
         }
         @keyframes bb-target-pulse {

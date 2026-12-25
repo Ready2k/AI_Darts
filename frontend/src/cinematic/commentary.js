@@ -108,12 +108,21 @@ const LINES = {
   ],
 }
 
+// The person can switch these extra lines off; score calls are not affected.
+let on = true
+try { on = localStorage.getItem('commentary') !== '0' } catch { /* storage blocked */ }
+export const commentaryOn = () => on
+export function setCommentaryOn(v) {
+  on = v
+  try { localStorage.setItem('commentary', v ? '1' : '0') } catch { /* storage blocked */ }
+}
+
 // Remember the last template index used per event so we never repeat it.
 const lastIdx = {}
 
 export function pickLine(event, ctx = {}) {
   const bank = LINES[event]
-  if (!bank || !bank.length) return ''
+  if (!on || !bank || !bank.length) return ''
   let i = Math.floor(Math.random() * bank.length)
   if (bank.length > 1 && i === lastIdx[event]) {
     i = (i + 1) % bank.length   // bump off a repeat

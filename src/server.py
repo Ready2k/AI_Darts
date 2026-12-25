@@ -128,8 +128,10 @@ async def _watch_game():
                         total = ai.nemesis_record_win()
                         print(f"[AI] {ai.NEMESIS_NAME} wins again — record now {total}")
                     # Advance the tournament bracket if a cup is in progress.
-                    t = tournament.state()
-                    if t is not None and t.get("status") == "active" and detect.GAME.winner:
+                    # Only the tie itself counts, not a friendly played mid-cup.
+                    tie = tournament.current_match()
+                    if (tie and detect.GAME.winner
+                            and {p.name for p in detect.GAME.players} == {tie["a"]["name"], tie["b"]["name"]}):
                         tournament.record_result(detect.GAME.winner.name)
                         print(f"[cup] {detect.GAME.winner.name} advances")
                 # Flush/close any debug recording so the video + telemetry are
@@ -177,7 +179,7 @@ class CORPMiddleware:
     Kokoro TTS multi-threaded. Under `require-corp` the browser blocks any
     cross-origin subresource that hasn't opted in — and the frontend (:5173) is
     a different origin to this API (:8000), so without this header the MJPEG
-    `<img>` streams on Live Track / Align / Cameras would silently go blank.
+    `<img>` streams for detection and the cameras would silently go blank.
 
     Written as raw ASGI rather than BaseHTTPMiddleware so the long-lived
     multipart MJPEG responses aren't wrapped in an extra streaming layer.
@@ -514,9 +516,9 @@ async def shutdown(request: Request):
 
 
 @app.get("/api/history")
-def get_history():
-    """Recently completed matches, most recent first."""
-    return list(reversed(history.load_history(limit=20)))
+def get_history(limit: int = 20):
+    """Recently completed matches, most recent first (at most 500)."""
+    return list(reversed(history.load_history(limit=min(max(limit, 1), 500))))
 
 
 @app.get("/api/leaderboard")
