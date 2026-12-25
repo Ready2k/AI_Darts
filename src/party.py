@@ -384,9 +384,9 @@ class Party:
         self.jibe = None
         self.starts += 1
 
-    def say(self, phone, text):
+    def say(self, phone, text, cheer=False):
         if self.rules["jibes"] == "off":
-            raise HTTPException(403, "Jibes are switched off.")
+            raise HTTPException(403, "Messages are switched off.")
         text = clean_text(text, JIBE_LENGTH)
         if not text:
             raise HTTPException(400, "Type something first.")
@@ -395,7 +395,7 @@ class Party:
             raise HTTPException(429, "Give them a second.")
         phone.last_jibe = now
         n = self.jibe["n"] + 1 if self.jibe else int(time.time() * 1000)
-        self.jibe = {"n": n, "name": phone.name, "text": text, "at": now}
+        self.jibe = {"n": n, "name": phone.name, "text": text, "cheer": cheer, "at": now}
 
     # ── what each screen is told ──
 
@@ -412,7 +412,7 @@ class Party:
             jibe = None
         return {"rules": self.rules, "setup": self.setup, "people": self._people(),
                 "starts": self.starts,
-                "jibe": jibe and {k: jibe[k] for k in ("n", "name", "text")}}
+                "jibe": jibe and {k: jibe[k] for k in ("n", "name", "text", "cheer")}}
 
     def add_to_main_state(self, state):
         """Extra keys for the main screen. It alone is told the join code."""
@@ -639,7 +639,7 @@ async def review(request: Request, phone=Depends(_player)):
 @app.post("/api/jibe")
 async def jibe(request: Request, phone=Depends(_me)):
     data = await _body(request)
-    party.say(phone, data.get("text"))
+    party.say(phone, data.get("text"), cheer=data.get("cheer") is True)
     return {"ok": True}
 
 

@@ -13,6 +13,7 @@ import BroadcastBoard from '../cinematic/BroadcastBoard'
 import { toBoardDarts } from '../cinematic/geometry'
 import { getAvatar } from '../config/avatars'
 import { useBoardInput } from '../hooks/useBoardInput'
+import { useFinishCall } from '../hooks/useFinishCall'
 import { useReaction } from '../hooks/useReaction'
 import { post } from '../config/api'
 import { boardTargets, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, panelScore, panelSub, shortLabel, lastThrower } from '../gameInfo'
@@ -84,6 +85,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
   const [dialog, setDialog] = useState(null)   // 'end' | 'cameras' | null
   const input = useBoardInput(game, config)
   const reaction = useReaction(game)
+  useFinishCall(game)
 
   if (game.over) return <Winner game={game} avatarMap={avatarMap} onNavigate={onNavigate} />
 

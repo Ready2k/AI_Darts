@@ -5,13 +5,23 @@ import Dialog from '../components/Dialog'
 import ModeBoard from '../components/ModeBoard'
 import { checkoutText, gameTitle, hasModeBoard, lastThrower, panelScore, panelSub, shortLabel } from '../gameInfo'
 import DartPicker from './DartPicker'
+import Segmented from '../components/Segmented'
 import { useAsk } from './useAsk'
 
+// Ready-made messages, by how the last visit went.
 const LINES = {
-  poor: ['Was that the wall?', 'My nan throws straighter', 'The board is over there'],
-  good: ['Blind luck, that', 'Do it again, then', 'Who taught you that?'],
-  bust: ['Maths is hard, eh?', 'Too many, love', 'Thanks for the breather'],
-  waiting: ['Any day now', 'Mind the ceiling', 'No pressure'],
+  cheer: {
+    poor: ['Shake it off!', 'Next one’s yours', 'Unlucky, keep going', 'You’ve got this', 'Plenty of darts left', 'Head up!'],
+    good: ['Great darts!', 'What a visit!', 'Lovely throwing', 'You’re on fire', 'More of that!', 'Class, that'],
+    bust: ['So close!', 'Happens to everyone', 'You’ll get it next time', 'Right idea, unlucky', 'Go again!', 'Still in this!'],
+    waiting: ['Come on!', 'You’ve got this', 'Take your time', 'Believe!', 'Nice and steady', 'Big one now!'],
+  },
+  jibe: {
+    poor: ['Was that the wall?', 'My nan throws straighter', 'The board is over there', 'Eyes open this time', 'Were you aiming?', 'Try the other hand'],
+    good: ['Blind luck, that', 'Do it again, then', 'Who taught you that?', 'Even a stopped clock…', 'Don’t get used to it', 'Show-off'],
+    bust: ['Maths is hard, eh?', 'Too many, love', 'Thanks for the breather', 'Need a calculator?', 'Greedy!', 'So generous of you'],
+    waiting: ['Any day now', 'Mind the ceiling', 'No pressure', 'Still thinking?', 'We’re getting old here', 'Don’t miss'],
+  },
 }
 
 const subLine = (game, p) => panelSub(game, p) ?? (p.darts ? `Average ${p.avg.toFixed(1)}` : 'No average yet')
@@ -20,9 +30,10 @@ function Legs({ game, player }) {
   return game.legs_to_win > 1 ? <span>{player.legs} of {game.legs_to_win} legs</span> : null
 }
 
-function Jibes({ ask, party, kind }) {
+function Messages({ ask, party, kind, visit }) {
   const { error, send } = useAsk(ask)
   const [text, setText] = useState('')
+  const [tone, setTone] = useState('cheer')
   const [resting, setResting] = useState(false)
   useEffect(() => {
     if (!resting) return undefined
@@ -33,17 +44,21 @@ function Jibes({ ask, party, kind }) {
 
   const say = async (line) => {
     setResting(true)
-    if (await send('jibe', { text: line })) setText((t) => (t.trim() === line ? '' : t))
+    if (await send('jibe', { text: line, cheer: tone === 'cheer' })) setText((t) => (t.trim() === line ? '' : t))
   }
+  // Three at a time, a different three after each visit.
+  const lines = LINES[tone][kind]
+  const shown = [0, 1, 2].map((i) => lines[(visit * 3 + i) % lines.length])
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="heading">Send a jibe</h2>
+      <h2 className="sr-only">Send a message</h2>
+      <Segmented label="Kind of message" value={tone} onChange={setTone} options={[['cheer', 'Cheer'], ['jibe', 'Jibe']]} />
       <div className="flex flex-wrap gap-2">
-        {LINES[kind].map((l) => <button key={l} type="button" className="btn font-medium text-left" disabled={resting} onClick={() => say(l)}>{l}</button>)}
+        {shown.map((l) => <button key={l} type="button" className="btn font-medium text-left" disabled={resting} onClick={() => say(l)}>{l}</button>)}
       </div>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) say(text.trim()) }}>
         <input id="jibe" value={text} onChange={(e) => setText(e.target.value)} maxLength={60} autoComplete="off"
-          aria-label="Write your own jibe" placeholder="Write your own" className="field flex-1" />
+          aria-label={`Write your own ${tone}`} placeholder="Write your own" className="field flex-1" />
         <button className="btn" disabled={resting || !text.trim()}>Send</button>
       </form>
       <p role="status" className="text-mute min-h-6">{error ?? (resting ? 'It’s on the main screen' : '')}</p>
@@ -66,7 +81,7 @@ export default function PhoneMatch({ ask, name, party, game, avatars, mayControl
   const total = visit.reduce((sum, d) => sum + (d.points || 0), 0)
   const bust = /BUST(?!S)/.test(game.message || '')
   const isX01 = (game.mode ?? 'X01') === 'X01'
-  const jibeKind = !visit.length || by.name === name ? 'waiting' : bust ? 'bust' : total >= 60 ? 'good' : 'poor'
+  const kind = !visit.length || by.name === name ? 'waiting' : bust ? 'bust' : total >= 60 ? 'good' : 'poor'
   const finish = current === index && checkoutText(game)
   const { review } = game
 
@@ -118,7 +133,7 @@ export default function PhoneMatch({ ask, name, party, game, avatars, mayControl
         </div>
       )}
 
-      <Jibes ask={ask} party={party} kind={jibeKind} />
+      <Messages ask={ask} party={party} kind={kind} visit={Math.floor((game.dart_seq ?? 0) / 3)} />
       {mayControl && <button type="button" className="btn bg-transparent mt-auto" onClick={() => setDialog('end')}>End game</button>}
 
       {dialog === 'fix' && wrong && (

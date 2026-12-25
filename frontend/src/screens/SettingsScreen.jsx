@@ -4,6 +4,7 @@ import CameraDialog from '../components/CameraDialog'
 import Segmented from '../components/Segmented'
 import VoicePicker from '../components/VoicePicker'
 import { commentaryOn, setCommentaryOn } from '../cinematic/commentary'
+import { finishCallsOn, setFinishCallsOn } from '../hooks/useFinishCall'
 import { post } from '../config/api'
 import { load, store } from '../config/storage'
 
@@ -101,6 +102,7 @@ function StopServer() {
 
 export default function SettingsScreen({ config, onSaveConfig, hasLiveGame, broadcast, onBroadcast, onDemo }) {
   const [commentary, setCommentary] = useState(commentaryOn)
+  const [finish, setFinish] = useState(finishCallsOn)
   const [recording, setRecording] = useState(() => load('debugRecording', false))
 
   return (
@@ -114,9 +116,13 @@ export default function SettingsScreen({ config, onSaveConfig, hasLiveGame, broa
         </Row>
         <Row label="Drawing style" hint="How every character is drawn"><ArtStylePicker /></Row>
         <Row label="Caller voice"><VoicePicker /></Row>
-        <Row label="Commentary" hint="Extra lines between visits in the broadcast show">
+        <Row label="Commentary" hint="A second voice that backs the players in the broadcast show">
           <Segmented label="Commentary" value={commentary} options={ON_OFF}
             onChange={(on) => { setCommentary(on); setCommentaryOn(on) }} />
+        </Row>
+        <Row label="Read out the finish" hint="“Triple nineteen, double ten”, for people, not the computer">
+          <Segmented label="Read out the finish" value={finish} options={ON_OFF}
+            onChange={(on) => { setFinish(on); setFinishCallsOn(on) }} />
         </Row>
         <Row label="Broadcast demo" hint="A made-up final, start to finish">
           <button type="button" className="btn" onClick={onDemo}>Watch the demo</button>

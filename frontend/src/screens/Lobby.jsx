@@ -1,14 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeft, X } from 'lucide-react'
 import Caricature from '../art/Caricature'
 import Dialog from '../components/Dialog'
 import QrCode from '../components/QrCode'
 import Segmented from '../components/Segmented'
+import { sound } from '../cinematic/audio'
+import { walkOnCall } from '../cinematic/scoreSpeech'
 import { post } from '../config/api'
 import { getAvatar, NEMESIS_NAME } from '../config/avatars'
 
 function Person({ name, note, avatar, playing, onRemove }) {
   const persona = getAvatar(avatar)
+  // A name takes the caller a while to get ready, so start while people wait.
+  useEffect(() => {
+    const call = walkOnCall(name, persona.name)
+    sound.prepare(call.text, call)
+    sound.prepare(`${name}.`, { delivery: 'tense' })
+  }, [name, persona.name])
   return (
     <li className={`relative min-w-0 min-h-0 rounded-lg overflow-hidden flex flex-col ${playing ? '' : 'opacity-60'}`} style={{ background: persona.bg }}>
       <Caricature look={persona.look} pose="idle" className="flex-1 min-h-0 w-full pt-3 max-lg:h-52 max-lg:flex-none" />
@@ -88,8 +96,8 @@ export default function Lobby({ party, avatars, live, onNavigate }) {
               <Segmented label="Who can start a game?" value={rules.start} onChange={setRule('start')} options={[['anyone', 'Anyone'], ['host', 'Only the host']]} />
             </div>
             <div className="flex-[1.4_1_320px]">
-              <p className="text-mute mb-1.5">Jibes from phones</p>
-              <Segmented label="Jibes from phones" value={rules.jibes} onChange={setRule('jibes')} options={[['spoken', 'Read aloud'], ['shown', 'Shown'], ['off', 'Off']]} />
+              <p className="text-mute mb-1.5">Cheers and jibes from phones</p>
+              <Segmented label="Cheers and jibes from phones" value={rules.jibes} onChange={setRule('jibes')} options={[['spoken', 'Read aloud'], ['shown', 'Shown'], ['off', 'Off']]} />
             </div>
           </div>
         </div>

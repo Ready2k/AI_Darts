@@ -1,7 +1,7 @@
 // MC / commentary line bank for the cinematic broadcast. pickLine(event, ctx)
 // returns a short caller string for an event, with anti-repeat so the same line
 // never fires twice in a row for a given event. Keep lines SHORT — they're spoken
-// by sound.say() and shouldn't pile up.
+// by sound.say() or sound.remark() and shouldn't pile up.
 //
 // Strings wrapped in <speak>…</speak> are parsed by the SSML processor in
 // audio.js — prosody/emphasis/break tags shape how they sound. Plain strings
@@ -18,33 +18,63 @@ const LINES = {
   // Turn handover — punchy, MC-style, variety of openers. No breaks: these fire
   // every visit, so dead air here drags the whole match.
   turnIntro: [
-    '<speak><emphasis level="strong">{name}</emphasis> needs <prosody pitch="-1st">{need}</prosody>.</speak>',
-    '<speak>Up steps <prosody pitch="+1st">{name}</prosody>.</speak>',
-    '<speak><prosody rate="fast">{name}</prosody> to the oche!</speak>',
-    '<speak>Here comes <emphasis level="strong">{name}</emphasis>.</speak>',
-    '<speak>Over to <prosody pitch="+1st">{name}</prosody>.</speak>',
-    '<speak>It\'s <emphasis level="moderate">{name}</emphasis>\'s turn.</speak>',
+    '{name} to throw.',
+    'Up steps {name}.',
+    '{name} to the oche!',
+    'Here comes {name}.',
+    'Over to {name}.',
   ],
-  // A big visit total (X01). ctx.total is the visit score — keep it snappy.
+  // A big visit (X01), said by the commentator once the caller has called it.
   visitTotal: [
-    '<speak><prosody rate="fast" pitch="+1st">Get in there!</prosody> <emphasis level="strong">{total}!</emphasis></speak>',
-    '<speak>Lovely darts! <prosody pitch="+1st">{total}!</prosody></speak>',
-    '<speak>What a visit — <prosody pitch="+2st">{total}!</prosody></speak>',
-    '<speak>Oh, <prosody pitch="+1st">that\'s class!</prosody> <emphasis level="strong">{total}!</emphasis></speak>',
-    '<speak><prosody rate="fast">Big score</prosody> — <prosody pitch="+2st">{total}!</prosody></speak>',
+    'Get in there!',
+    'Lovely darts!',
+    'What a visit from {name}!',
+    'Oh, that\'s class!',
+    'That is serious scoring!',
+    'Beautiful throwing, {name}!',
+    'The crowd love that one!',
   ],
   // A close finish attempt missed (hit the single of the target double, or adjacent double)
   checkoutMissClose: [
-    '<speak><prosody pitch="-1st" rate="slow">Just missed it!</prosody></speak>',
-    '<speak><emphasis level="moderate">Agonising</emphasis> — so close!</speak>',
-    'Rattled the wire!',
+    'Just missed it! So close, {name}.',
+    'Agonising! That deserved to go in.',
+    'Rattled the wire! It\'s coming, {name}.',
+    'A whisker away! You\'ll get the next one.',
   ],
   // A general finish attempt missed (no close darts at double, or couldn't set up the double)
   checkoutMiss: [
-    '<speak><prosody rate="0.9" pitch="-1st">Not this time.</prosody></speak>',
-    '<speak>Oh, <prosody pitch="-1st">he\'ll be sick with that.</prosody></speak>',
-    '<speak>Opportunity missed.</speak>',
-    '<speak>Left the door open there.</speak>',
+    'Not this time. Another chance is coming.',
+    'It got away. Keep believing, {name}.',
+    'The door is still open. Stay calm.',
+    'No finish yet, but {name} is right there.',
+  ],
+  // Getting behind the player who has just thrown. {name} is theirs.
+  supportLow: [
+    'Shake it off, {name}. The next one\'s yours.',
+    'Even the best have those. Head up, {name}.',
+    'Plenty of darts left. Stay with it, {name}.',
+    'Deep breath, {name}. You\'ve got this.',
+    'No harm done. Find your rhythm, {name}.',
+    'Come on, {name}! We\'re all behind you.',
+  ],
+  supportGood: [
+    'Nicely done, {name}. Keep that going.',
+    'That\'s good, steady darts.',
+    'Looking comfortable up there, {name}.',
+    'Lovely rhythm, {name}!',
+    'That\'s the way, {name}!',
+  ],
+  supportChase: [
+    'Here comes the fightback, {name}!',
+    'Don\'t count {name} out just yet!',
+    'That\'s how you claw it back!',
+    'Keep chipping away, {name}. It\'s working.',
+  ],
+  supportBust: [
+    'Too many, but the right idea. Next time, {name}.',
+    'Unlucky, {name}. It happens to the very best.',
+    'Bust, but you\'re still in this, {name}.',
+    'Shame. Reset and go again, {name}.',
   ],
   // Halve It: a player blanked the round and lost half their score. Fires a
   // lot (every blank round), so plenty of variety.
@@ -101,7 +131,7 @@ const LINES = {
   ],
   // The match is won.
   win: [
-    '<speak><prosody rate="slow" pitch="+3st">Game <break time="300ms"/> shot!</prosody> <emphasis level="strong">{name} takes it!</emphasis></speak>',
+    '<speak><emphasis level="strong">{name} takes it!</emphasis> What a performance!</speak>',
     '<speak>And <emphasis level="strong">{name}</emphasis> <prosody pitch="+2st">is the champion!</prosody></speak>',
     '<speak><prosody rate="slow">It\'s all over</prosody> — <prosody pitch="+2st">{name} wins!</prosody></speak>',
     '<speak>What a <prosody pitch="+1st">finish</prosody> from <emphasis level="strong">{name}!</emphasis></speak>',
@@ -116,6 +146,17 @@ export function setCommentaryOn(v) {
   on = v
   try { localStorage.setItem('commentary', v ? '1' : '0') } catch { /* storage blocked */ }
 }
+
+// The lines without a name in them, for the recordings made by
+// scripts/make_caller_pack.py, and every line about one player, to get ready
+// before a match.
+export const EVENT_DELIVERY = {
+  turnIntro: 'plain', visitTotal: 'excited', supportGood: 'excited', supportChase: 'excited',
+  checkoutMissClose: 'warm', checkoutMiss: 'warm', supportLow: 'warm', supportBust: 'warm',
+}
+export const commentatorLines = (name, isAi = false) => Object.entries(EVENT_DELIVERY).filter(([event]) => !isAi || /^(turn|visit)/.test(event)).flatMap(([event, delivery]) =>
+  LINES[event].filter((l) => l.includes('{name}') === (name != null))
+    .map((l) => ({ text: fill(l, { name }), delivery, who: event === 'turnIntro' ? 'caller' : 'mate' })))
 
 // Remember the last template index used per event so we never repeat it.
 const lastIdx = {}

@@ -9,6 +9,7 @@ import { LOOKS } from '../config/looks'
 import { mmToPct } from './geometry'
 import { SCRIPTS } from './scripts'
 import { sound, crowd, waitForKokoro } from './audio'
+import { deliveryForScore } from './voices'
 import CrowdRow from '../art/CrowdRow'
 import { CSS, WalkOnCard, SideChar, Panel, Confetti, WinnerCard } from './broadcastParts'
 
@@ -153,7 +154,7 @@ export default function CinematicDemo({ onExit, script = SCRIPTS[0] }) {
       const WS = (ms) => Promise.race([W(ms), skipP])
 
       setPhase('title')
-      sound.say(`<speak>Welcome... <break time="400ms"/> to the <prosody pitch="+2st" rate="0.9">${MATCH.title}!</prosody></speak>`, { rate: 1.0, pitch: 1.0 })
+      sound.say(`<speak>Welcome... <break time="400ms"/> to the <prosody pitch="+2st" rate="0.9">${MATCH.title}!</prosody></speak>`, { delivery: 'big' })
       await WS(4400)
       for (let i = 0; i < PLAYERS.length && !skipped; i++) {
         setWalkonIdx(i)
@@ -167,7 +168,7 @@ export default function CinematicDemo({ onExit, script = SCRIPTS[0] }) {
         const ssml = raw.startsWith('<speak>')
           ? raw
           : `<speak><prosody rate="0.95">${raw}</prosody></speak>`
-        sound.say(ssml, { priority: true })
+        sound.say(ssml, { delivery: 'big', priority: true })
         await WS(5600)
       }
       if (!skipped) {
@@ -180,7 +181,7 @@ export default function CinematicDemo({ onExit, script = SCRIPTS[0] }) {
       // ── Game on ──
       setPhase('match')
       setBigCall({ text: 'GAME ON!', sub: MATCH.subtitle })
-      sound.say('<speak><prosody rate="0.85" pitch="+1st">Game <break time="300ms"/> on!</prosody></speak>', { rate: 0.88 })
+      sound.say('<speak><prosody rate="0.85" pitch="+1st">Game <break time="300ms"/> on!</prosody></speak>', { delivery: 'big' })
       sound.cheer(false)
       crowd.roar()
       crowd.singChant('chase-the-sun')
@@ -202,7 +203,7 @@ export default function CinematicDemo({ onExit, script = SCRIPTS[0] }) {
           crowd.setIntensity(0.45)
         }
         setBanner(`${pl.name.toUpperCase()} TO THROW`)
-        if (visit.requireCall) sound.say(visit.requireCall, { rate: 0.96 })
+        if (visit.requireCall) sound.say(visit.requireCall, { delivery: 'tense' })
         await W(visit.requireCall ? 2800 : 1500)
         setBanner(null)
 
@@ -220,7 +221,7 @@ export default function CinematicDemo({ onExit, script = SCRIPTS[0] }) {
             crowd.singChant('chase-the-sun')
           }, 1500)
           // visit.call may be SSML or plain text — say() handles both
-          sound.say(visit.call, { rate: 0.88, pitch: 1.0 })
+          sound.say(visit.call, { delivery: 'roar' })
           setBigCall({ text: 'GAME SHOT!', sub: `${pl.name.toUpperCase()} IS THE CHAMPION` })
           setConfetti(true)
           setPose(p, 'celebrate')
@@ -236,7 +237,7 @@ export default function CinematicDemo({ onExit, script = SCRIPTS[0] }) {
           triggerCrowdRoar('180')
           shake(2)
           setBigCall({ text: '180', sub: 'ONE HUNDRED AND EIGHTY!' })
-          sound.say(visit.call, { rate: 0.82, pitch: 1.05 })  // visit.call may be SSML
+          sound.say(visit.call, { delivery: 'roar' })  // visit.call may be SSML
           setPose(p, 'celebrate')
           setTimeout(() => {
             crowd.singChant('stand-up')
@@ -245,7 +246,7 @@ export default function CinematicDemo({ onExit, script = SCRIPTS[0] }) {
           setBigCall(null)
           setPose(p, 'idle')
         } else {
-          sound.say(visit.call, { rate: 0.98 })
+          sound.say(visit.call, { delivery: deliveryForScore(visit.total) })
           if (visit.total >= 100) {
             sound.cheer(false)
             crowd.roar('normal')

@@ -48,7 +48,7 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 - Friends on the same Wi-Fi scan a code on the main screen and join in their phone's browser. Nothing to install.
 - On your own you play the computer; when someone joins you can play each other. Any game can be picked, started and rematched from a phone.
 - The phone shows your score, your finish and your stats, and is where you **dress your player**. The full show stays on the main screen.
-- Send **jibes** that pop up on the main screen and are read aloud (you can switch that off), and fix a misread dart without walking to the computer.
+- Send **cheers and jibes** that pop up on the main screen and are read aloud (you can switch that off), and fix a misread dart without walking to the computer.
 
 ### 🎬 Cinematic broadcast mode
 - **Walk-on cards** and flanking **caricature art** for every player.
@@ -56,7 +56,8 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 - Characters **react** to 180s, busts and missed doubles, come in **three drawing styles**, and wear **special gear** you earn by playing.
 - Themed, mode-specific **rules cards**, accent colours, emblems, and confetti palettes.
 - Live **throw animations**, target highlighting on the board, dedicated Cricket & Killer lower-thirds.
-- **Audio**: spoken score announcements (browser speech/Kokoro, plus optional
+- **Audio**: a caller who reads out scores and finishes, a commentator who backs
+  the players (Kokoro or browser speech, plus optional
   `say` or `espeak` backend prompts), event sound effects, and X01 "180!" / ton calls.
 - Pick the scoreboard or the broadcast view for any game, and switch mid-match; a fully scripted demo final is available with no cameras needed.
 
@@ -127,8 +128,9 @@ someone is viewing it. To lower the preview rate without changing scoring:
 DARTS_STREAM_FPS=10 ./start.sh --production
 ```
 
-Kokoro neural speech is loaded only when a Kokoro voice is selected. Choosing a
-system/browser voice avoids loading its ONNX runtime and model, which is the
+The natural match callers are the default. Their voice model (about 90 MB) is
+downloaded once. Choosing one of the computer's own voices in Settings avoids
+loading it, which is the
 lighter option when the browser also runs on the low-power host. The
 `--production` launcher builds the optimized frontend and serves its static build
 instead of keeping Vite's development transforms and hot-reload watcher active.

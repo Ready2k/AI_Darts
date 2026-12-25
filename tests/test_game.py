@@ -51,6 +51,15 @@ check("every double-out finish ends on a double",
       all(checkout.suggest(s)[-1].startswith("D") for s in range(2, 171)
           if checkout.suggest(s)))
 check("100 finishes in 2", len(checkout.suggest(100)) == 2)
+check("60 = 20 D20", checkout.suggest(60) == ["20", "D20"])
+check("77 = T19 D10", checkout.suggest(77) == ["T19", "D10"])
+check("61 = T15 D8, not the bull", checkout.suggest(61) == ["T15", "D8"])
+check("every route adds up", all(
+    sum(50 if d == "DBull" else 25 if d == "Bull" else {"T": 3, "D": 2}.get(d[0], 1) * int(d.lstrip("TD"))
+        for d in checkout.suggest(s, 3, out)) == s
+    for out in (True, False) for s in range(1, 181) if checkout.suggest(s, 3, out)))
+check("nobody is sent to double one by choice",
+      [s for s in range(4, 171) if (checkout.suggest(s) or [""])[-1] == "D1"] == [])
 check("straight-out 1 = '1'", checkout.suggest(1, double_out=False) == ["1"])
 
 
