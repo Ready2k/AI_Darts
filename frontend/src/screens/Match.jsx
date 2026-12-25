@@ -13,7 +13,7 @@ import { getAvatar } from '../config/avatars'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useReaction } from '../hooks/useReaction'
 import { post } from '../config/api'
-import { boardTargets, checkoutText, cupKit, gameTitle, hasModeBoard, panelScore, panelSub, shortLabel, lastThrower } from '../gameInfo'
+import { boardTargets, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, panelScore, panelSub, shortLabel, lastThrower } from '../gameInfo'
 
 function DartSlots({ darts, active }) {
   return (
@@ -90,13 +90,16 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
   const midVisit = throwing ?? (game.turn?.length ? game.turn : null)
   const shown = midVisit ?? game.display_turn ?? []
   const shownFor = midVisit ? current : lastThrower(game)
+  // Once the darts are out, clear them from the board and from the panel of
+  // whoever throws next. They come back while the last one is being corrected.
+  const pulled = !midVisit && !input.correcting && dartsPulled(game)
   const duel = players.length <= 2
   const ownCameras = config.source !== 'autodarts'
 
   const panel = (i) => (
     <PlayerPanel key={i} game={game} player={players[i]} avatar={avatarMap[players[i].name]} active={i === current}
       pose={reaction?.index === i ? reaction.pose : undefined}
-      compact={!duel} darts={i === shownFor || players.length === 1 ? shown : []} />
+      compact={!duel} darts={(i === shownFor || players.length === 1) && !(pulled && i === current) ? shown : []} />
   )
   // Killer's panels already say everything its table would.
   const table = hasModeBoard(game) && game.mode !== 'Killer'
@@ -105,7 +108,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
     <div key="board" style={{ '--table': `${tableHeight}px` }} className="max-lg:col-span-2 max-lg:order-last flex flex-col items-center justify-center gap-2 min-w-0">
       <div className={`w-full aspect-square rounded-full max-w-[min(92vw,560px)] lg:w-[min(46vw,calc(100dvh-190px-var(--table)))] lg:max-w-none ${
         input.correcting ? 'ring-4 ring-treble' : ''}`}>
-        <BroadcastBoard darts={toBoardDarts(shown, undefined, getAvatar(avatarMap[players[shownFor]?.name]).look)} targets={boardTargets(game)} onPick={input.onPick} />
+        <BroadcastBoard darts={toBoardDarts(pulled ? [] : shown, undefined, getAvatar(avatarMap[players[shownFor]?.name]).look)} targets={boardTargets(game)} onPick={input.onPick} />
       </div>
     </div>
   )

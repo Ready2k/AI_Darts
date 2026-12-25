@@ -149,6 +149,14 @@ export function lastThrower(game) {
   return game.current
 }
 
+// True once Autodarts says the last visit's darts are out of the board. A
+// computer player's darts were never in it, so they stay on show.
+export function dartsPulled(game) {
+  const ad = game.autodarts
+  if (!ad?.connected || ad.awaiting_takeout || game.over || game.turn?.length) return false
+  return /finished|reset/i.test(ad.event || '') && !game.players[lastThrower(game)]?.is_ai
+}
+
 const DARTBOARD_ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5]
 
 function getAdjacentNumbers(num) {

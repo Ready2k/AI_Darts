@@ -15,7 +15,9 @@ export default function AutodartsStatus({ status }) {
 
   const age = status.ts ? Math.max(0, Math.floor(now / 1000 - status.ts)) : null
   const ev = (status.event || '').toLowerCase()
-  const takeout = status.awaiting_takeout || ev.includes('takeout') || ev.includes('take out')
+  // "Takeout finished" stays the latest event until the next throw, so it must
+  // read as ready, not as a take-out still in progress.
+  const takeout = status.awaiting_takeout || (/take ?out/.test(ev) && !ev.includes('finished'))
   let dot = 'bg-[#4fb37a]', label = 'Board ready'
   if (!status.connected) { dot = 'bg-treble'; label = 'Board offline' }
   else if (takeout) { dot = 'bg-[#e2c044]'; label = 'Take out your darts' }

@@ -197,6 +197,10 @@ class AutodartsConsumer:
 
         global LAST_EVENT
         if event:
+            # Throws are logged as they score; log the rest (take-outs, resets)
+            # so a missed one can be told apart from one that was never sent.
+            if event != LAST_EVENT and event != "Throw detected":
+                print(f"[autodarts] {event}")
             LAST_EVENT = event
 
         if event == "Manual reset" or n < self._recorded:   # new visit / reset

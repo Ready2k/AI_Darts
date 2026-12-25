@@ -92,6 +92,17 @@ check("A kept its 38 (501-38=463)", g2.players[0].score, 463)
 c2.on_message(state("Throw detected", "Throw", [T7]), g2)
 check("next visit records for B", g2.players[1].score, 494)
 
+# A normal take-out as captured on the real board: "Takeout finished" with no
+# throws and NO "Manual reset" after it. The next visit must still score.
+gt = X01Game(["A"])
+ct = ad.AutodartsConsumer()
+ct.on_message(state("Throw detected", "Takeout", [T20, T18, T7]), gt)
+ct.on_message(state("Takeout started", "Takeout in progress", [T20, T18, T7]), gt)
+ct.on_message(state("Takeout finished", "Throw", []), gt)
+check("take-out leaves nothing to pull", ct._recorded, 0)
+ct.on_message(state("Throw detected", "Throw", [T20]), gt)
+check("next visit scores after take-out (456-20)", gt.players[0].score, 436)
+
 # Manual reset clears the per-visit counter
 g3 = X01Game(["A"])
 c3 = ad.AutodartsConsumer()
