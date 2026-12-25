@@ -22,6 +22,7 @@ import history
 import leaderboard
 import ai
 import autodarts_adapter
+import throws
 import tournament
 import request_guard
 from party import RULES as PARTY_RULES, party
@@ -114,7 +115,8 @@ async def _watch_game():
         try:
             state = current_state()
             msg = json.dumps(state)
-            if msg != last:
+            changed = msg != last
+            if changed:
                 last = msg
                 await hub.broadcast(msg)
                 
@@ -139,7 +141,11 @@ async def _watch_game():
                 # finalised and ready to zip up.
                 detect.dbg.stop()
             game_was_over = over_now
-            
+
+            if changed:
+                with detect.GAME_LOCK:
+                    throws.save(detect.GAME)
+
         except Exception as e:
             import traceback
             traceback.print_exc()
@@ -680,7 +686,9 @@ async def simulate_hit(request: Request):
     hit = dartboard.score_detail(x_mm, y_mm)
     with detect.GAME_LOCK:
         if detect.GAME:
-            detect.GAME.record_hit(hit, (x_mm, y_mm))
+            if not detect.GAME.over:
+                detect.GAME.record_hit(hit, (x_mm, y_mm))
+                detect.GAME.mark_by_hand("clicked")
             
     return {"ok": True, "label": hit.label, "game": detect.game_state()}
 

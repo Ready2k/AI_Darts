@@ -50,3 +50,6 @@ tournament.json
 nemesis.json
 phone_players.json
 frontend/dist-phone/
+
+# Every dart thrown, by player: never commit (the repository is public)
+/throws/
