@@ -20,6 +20,7 @@ import detect
 detect._setup_logging()
 import history
 import leaderboard
+import player_stats
 import ai
 import autodarts_adapter
 import throws
@@ -575,6 +576,18 @@ def get_history(limit: int = 20):
 def get_leaderboard():
     """Returns the current leaderboard statistics."""
     return leaderboard.get_leaderboard()
+
+
+@app.get("/api/stats/players")
+def stats_players():
+    """Everyone with saved darts: [{name, matches, darts}]."""
+    return player_stats.players()
+
+
+@app.get("/api/stats/player")
+def stats_player(name: str, matches: int = 0):
+    """One player's detailed stats over their last `matches` (0 for all)."""
+    return player_stats.stats(name, max(matches, 0) or None)
 
 
 @app.get("/api/h2h")
