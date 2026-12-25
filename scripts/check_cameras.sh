@@ -1,14 +1,28 @@
 #!/usr/bin/env bash
-# Verify the 3 USB darts cameras (Autodarts DIY Cam) are enumerated by macOS.
+# Verify the 3 USB darts cameras are enumerated by macOS.
 # Guides the user through reconnecting the hub/cameras and (last) an extension
 # until all 3 are found. Exit 0 = all 3 present, exit 1 = gave up.
 
 CAM_NAME="Autodarts DIY Cam"
 NEED=3
 
+# The same camera modules can report another name, so without a camera called
+# CAM_NAME, count every camera that isn't built in or an iPhone or iPad.
 count_cams() {
-    system_profiler SPCameraDataType 2>/dev/null | grep -c "$CAM_NAME"
+    local list n
+    list=$(system_profiler SPCameraDataType 2>/dev/null)
+    n=$(grep -c "$CAM_NAME" <<<"$list")
+    if [ "$n" -eq 0 ]; then
+        n=$(grep -E '^    [^ ].*:$' <<<"$list" \
+            | grep -vciE 'FaceTime|MacBook|iMac|Studio Display|Built-in|iPhone|iPad|Desk View')
+    fi
+    echo "$n"
 }
+
+if ! command -v system_profiler >/dev/null; then
+    echo "Skipping the camera check, which only works on a Mac."
+    exit 0
+fi
 
 prompt() {
     # $1 = message. Waits for Enter (or 'q' to quit). Skips waiting if non-interactive.

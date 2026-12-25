@@ -4,7 +4,9 @@ A pro-grade vision system for automatically scoring darts.
 
 Big Stage Darts uses a **3-camera computer-vision pipeline** to detect exactly where each dart lands on a real dartboard, drives a full multi-mode game engine, and presents it through a **cinematic, broadcast-style React UI** — complete with AI opponents, walk-on cards, live stats, and audio commentary. Detection can run on our own CV engine or be sourced from an Autodarts board.
 
-**New here? Read the [player manual](docs/player-manual.md)**: your first game, the rules of every game, phones, characters and cups, with pictures.
+**Setting it up?** The [getting started guide](docs/getting-started.md) covers what to buy (no 3D printer needed), how it fits together and the first run.
+
+**Ready to play?** Read the [player manual](docs/player-manual.md): your first game, the rules of every game, phones, characters and cups, with pictures.
 
 ![A match in the broadcast view](docs/manual/broadcast.webp)
 
@@ -89,15 +91,21 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 
 ## Getting started
 
+The [getting started guide](docs/getting-started.md) takes you through the hardware and the
+install step by step. This is the short version.
+
 ### Prerequisites
-- Python 3 with `opencv-python`, `numpy`, `fastapi`, `uvicorn`, `websockets`
-- Node.js & npm (for the frontend)
+- Python 3.11 or newer, with the packages in `requirements.txt`
+- Node.js 22.12 or newer, with npm (for the frontend)
 - macOS, or Linux with optional `espeak-ng`/`espeak` for backend audio prompts
-- 3 USB cameras for live detection (or use the Autodarts source / mock)
+- 3 USB cameras for live detection, such as OV9732 modules with a 100° lens (or use the Autodarts source / mock)
 
 ### Run the web app
 
 ```bash
+git clone https://github.com/Ready2k/big-stage-darts.git && cd big-stage-darts
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
 ./start.sh
 ```
 
@@ -179,7 +187,7 @@ darts/
 ├── src/                # Application code (FastAPI backend, CV pipeline, game engine)
 ├── tests/              # Test suite (run from the repo root)
 ├── scripts/            # Standalone utilities (camera checks, checkerboard generator)
-├── docs/               # Player manual and its screenshots, printable checkerboard PDFs
+├── docs/               # Getting started guide, player manual and its screenshots, printable checkerboard PDFs
 ├── frontend/           # React 19 + Vite + Tailwind web UI
 ├── start.sh / stop.sh  # Launchers
 └── *.json              # Runtime state (alignment, history, config)
