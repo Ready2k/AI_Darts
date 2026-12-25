@@ -38,8 +38,3 @@ jobs:
             if ($LASTEXITCODE) { $failed += $t }
           }
           if ($failed) { Write-Host "Failed: $failed"; exit 1 }
-      - name: TEMPORARY - check the names in the guide
-        if: always()
-        continue-on-error: true
-        run: |
-          foreach ($id in "Git.Git","Python.Python.3.13","OpenJS.NodeJS.LTS") { winget show --exact --id $id --source winget --accept-source-agreements | Select-String "^Found|^Version|No package" }
