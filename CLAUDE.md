@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-The app is called **Big Stage Darts** (until 2026-12-25 it was DARTS.AI, then Chalky AI for a few hours, and the old launcher said DartTrack AI). Only the name people see and hear changed: the repository, folder, `DARTS_*` variables, log names and localStorage keys (`darts.personas`, `darts_tts`) keep their old names so nobody loses saved settings or characters.
+The app is called **Big Stage Darts** (until 2026-12-25 it was DARTS.AI, then Chalky AI for a few hours, and the old launcher said DartTrack AI). The GitHub repository was renamed too, from `AI_Darts` to `Ready2k/big-stage-darts`; old links redirect only as long as no new repository takes the old name. Nothing else changed: James's local folder (`darts`), `DARTS_*` variables, log names and localStorage keys (`darts.personas`, `darts_tts`) keep their old names so nobody loses saved settings or characters.
 
 Darts scoring system using 3 USB cameras (indices 0, 1, 2) and computer vision. Two UIs exist: a legacy OpenCV GUI and a web UI (FastAPI backend + React frontend).
 
