@@ -5,6 +5,13 @@ import { KokoroTTS } from 'kokoro-js'
 let tts = null
 let last = Promise.resolve()
 
+// The model leaves half a second of silence around a line.
+function trim(pcm) {
+  const loud = (x) => Math.abs(x) > 0.01
+  const from = pcm.findIndex(loud)
+  return from < 0 ? pcm.slice() : pcm.slice(Math.max(0, from - 480), pcm.findLastIndex(loud) + 1200)
+}
+
 self.onmessage = ({ data }) => {
   // One at a time: the model can't take two lines at once.
   last = last.then(async () => {
@@ -19,7 +26,7 @@ self.onmessage = ({ data }) => {
         return
       }
       const audio = await tts.generate(data.text, { voice: data.voice, speed: data.speed })
-      const pcm = (audio.audio ?? audio.data).slice()
+      const pcm = trim(audio.audio ?? audio.data)
       self.postMessage({ id: data.id, pcm, rate: audio.sampling_rate }, [pcm.buffer])
     } catch (e) {
       self.postMessage({ id: data.id, error: String(e) })

@@ -707,7 +707,7 @@ function _paSystem(c) {
   const even = c.createDynamicsCompressor()
   even.threshold.value = -22; even.ratio.value = 4; even.attack.value = 0.004; even.release.value = 0.18
   const out = c.createGain()
-  out.gain.value = 0.8   // room for a shout and its echo together
+  out.gain.value = 0.7   // room for a shout and its echo together
   out.connect(c.destination)
   input.connect(rumble).connect(presence).connect(even).connect(out)
 
