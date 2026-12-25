@@ -207,7 +207,8 @@ def new_session(name, records=None):
     if session["measuring"]:
         return {**session,
                 "title": "First, let me see you throw",
-                "text": "I don’t know your darts yet. Throw this session at your normal pace. After it I can say where you "
+                "text": "I’m The Gaffer, your coach, and I don’t know your darts yet. Throw this session at your "
+                        "normal pace. After it I can say where you "
                         "should aim, and pick drills for you.",
                 "drills": [WARM_UP, bed_drill("T20", (0, 0), 30, 7, "Treble 20, three at a time. Your normal throw.", "Treble 20"),
                            doubles_tour(), bed_drill("T19", (0, 0), 12, 3, "Last one. Treble 19, normal throw.", "Treble 19")]}

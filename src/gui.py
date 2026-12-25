@@ -20,7 +20,7 @@ class App(ctk.CTk):
     def __init__(self):
         super().__init__()
 
-        self.title("Chalky AI")
+        self.title("Big Stage Darts")
         self.geometry("1100x700")
         
         # Grid layout 1x2 (Sidebar, Main Content)
@@ -40,7 +40,7 @@ class App(ctk.CTk):
         self.sidebar_frame.grid(row=0, column=0, sticky="nsew")
         self.sidebar_frame.grid_rowconfigure(7, weight=1)
 
-        self.logo_label = ctk.CTkLabel(self.sidebar_frame, text="Chalky AI", font=ctk.CTkFont(size=22, weight="bold"), text_color=self.accent_cyan)
+        self.logo_label = ctk.CTkLabel(self.sidebar_frame, text="Big Stage Darts", font=ctk.CTkFont(size=22, weight="bold"), text_color=self.accent_cyan)
         self.logo_label.grid(row=0, column=0, padx=20, pady=(30, 40))
 
         # Navigation Buttons
@@ -60,7 +60,7 @@ class App(ctk.CTk):
         # Header
         self.header_frame = ctk.CTkFrame(self.main_frame, height=60, corner_radius=10, fg_color=self.sidebar_color)
         self.header_frame.grid(row=0, column=0, sticky="ew", pady=(0, 20))
-        self.header_label = ctk.CTkLabel(self.header_frame, text="CHALKY AI DASHBOARD", font=ctk.CTkFont(size=18, weight="bold"))
+        self.header_label = ctk.CTkLabel(self.header_frame, text="BIG STAGE DARTS DASHBOARD", font=ctk.CTkFont(size=18, weight="bold"))
         self.header_label.pack(side="left", padx=20, pady=15)
         
         self.btn_start_match = ctk.CTkButton(
@@ -110,7 +110,7 @@ class App(ctk.CTk):
 
     def show_dashboard(self):
         self.select_button(self.btn_dashboard)
-        self.show_frame("dashboard", "Chalky AI Dashboard")
+        self.show_frame("dashboard", "Big Stage Darts Dashboard")
         self.update_status()
 
     def show_calibration(self):
@@ -146,7 +146,7 @@ class App(ctk.CTk):
         
         welcome_lbl = ctk.CTkLabel(
             frame, 
-            text="Welcome to Chalky AI.\nSelect an option from the sidebar to begin.\n\nTo play a game, click START MATCH in the top right.", 
+            text="Welcome to Big Stage Darts.\nSelect an option from the sidebar to begin.\n\nTo play a game, click START MATCH in the top right.", 
             font=ctk.CTkFont(size=14), text_color="gray"
         )
         welcome_lbl.pack(pady=40)

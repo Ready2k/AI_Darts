@@ -239,7 +239,7 @@ function App() {
         <div className="min-h-dvh flex flex-col">
           <header className="bg-pit">
             <div className="max-w-[120rem] mx-auto px-4 sm:px-8 flex flex-wrap items-center gap-x-6 gap-y-1 py-2">
-              <span className="font-score font-bold text-3xl">Chalky AI</span>
+              <span className="font-score font-bold text-3xl">Big Stage Darts</span>
               <nav aria-label="Main" className="flex gap-1 max-sm:order-last max-sm:w-full">
                 {NAV.map(([id, label]) => (
                   <button key={id} type="button" onClick={() => setScreen(id)} aria-current={shownScreen === id ? 'page' : undefined}

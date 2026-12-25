@@ -1,4 +1,4 @@
-# How to play Chalky AI
+# How to play Big Stage Darts
 
 A guide for players. You throw at a real dartboard; the computer watches, keeps the
 score and puts on the show. Setting up the cameras and starting the program is covered
@@ -394,27 +394,27 @@ the dart went, so now and then it is wrong.
 
 ## The coach
 
-Choose **Coach**, then pick who is practising. Everyone gets their own drills, built from
-their own darts.
+Your coach is called **The Gaffer**. Choose **Coach**, then pick who is practising. Everyone
+gets their own drills, built from their own darts.
 
-![The coach's advice for Sam, and four drills](manual/coach.webp)
+![The Gaffer's advice for Sam, and four drills](manual/coach.webp)
 
-The first time, the coach only wants to see you throw. After that a session is four drills,
+The first time, The Gaffer only wants to see you throw. After that a session is four drills,
 about 20 minutes: a warm-up, your scoring, a double that costs you legs, and a finish you
 miss too often. Press **Start today's session**, or **Just this one** for a single drill.
 
-![A drill at double 16, with the target lit up and the coach's advice](manual/coach-drill.webp)
+![A drill at double 16, with the target lit up and The Gaffer's advice](manual/coach-drill.webp)
 
-Throw at what is lit up in yellow and take your darts out as usual. The coach talks to you
-after each turn. If a dart is wrong, use **Correct a dart**. To hand over to someone else,
+Throw at what is lit up in yellow and take your darts out as usual. The Gaffer talks to
+you after each turn. If a dart is wrong, use **Correct a dart**. To hand over to someone else,
 press **Switch player**; your darts so far are kept.
 
-The coach learns from every match and drill. What you beat twice makes room for the next
+The Gaffer learns from every match and drill. What you beat twice makes room for the next
 weak spot, and what doesn't help is changed. Practice never counts as a match.
 
 **On your phone:** [join with your phone](#playing-with-phones), then choose **Coach** at the
 bottom. Your name is already known, so you go straight to your own session. The phone shows
-the target and what the coach says; the computer scores the darts and does the talking.
+the target and what The Gaffer says; the computer scores the darts and does the talking.
 
 ![On the phone: picking a drill, the target, and how it went](manual/phone-coach.webp)
 

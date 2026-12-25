@@ -1,4 +1,4 @@
-# Chalky AI frontend
+# Big Stage Darts frontend
 
 React 19 + Vite + Tailwind CSS web UI. It expects the backend on
 `http://localhost:8000`; see the [main README](../README.md) to run both together.

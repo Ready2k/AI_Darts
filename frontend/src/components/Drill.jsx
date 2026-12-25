@@ -2,7 +2,7 @@
 // that part of the game state (see src/practice.py).
 
 import Caricature from '../art/Caricature'
-import { COACH_COLOUR, COACH_LOOK } from '../config/coach'
+import { COACH_COLOUR, COACH_LOOK, COACH_NAME } from '../config/coach'
 import { longLabel } from '../stats'
 import PlainBoard, { Bed } from './PlainBoard'
 
@@ -31,7 +31,10 @@ export function CoachSays({ text, className = '' }) {
       <span className="rounded-full overflow-hidden aspect-square" style={{ background: COACH_COLOUR }}>
         <Caricature look={COACH_LOOK} framing="bust" className="w-full h-full" />
       </span>
-      <p role="status" className="rounded-lg bg-sisal text-ink px-4 py-3 min-h-20 flex items-center text-lg sm:text-xl font-medium leading-snug">{text}</p>
+      <div className="rounded-lg bg-sisal text-ink px-4 py-3 min-h-20 flex flex-col justify-center">
+        <p className="font-semibold leading-tight">{COACH_NAME}</p>
+        <p role="status" className="text-lg sm:text-xl font-medium leading-snug">{text}</p>
+      </div>
     </div>
   )
 }
