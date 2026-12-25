@@ -120,7 +120,7 @@ Friends on the home Wi-Fi join from a phone's browser; the main screen keeps the
 - **Characters** made on phones are saved in `phone_players.json` and win over the main screen's choice for that name. The main screen pushes its own players' characters, drawing style and earned gear with `useDecor()`. `getAvatar()` finds them through `setGuests()` as `phone:<name>`.
 - **Unattended main screen**: `handsFree` makes the rules card and the Killer spin carry on by themselves.
 - **Phone page**: its own Vite build (`vite.phone.config.js`), without audio or Kokoro. Its code must not import `config/api.js`, whose addresses mean the main computer. Plain HTTP, so no wake lock, push or clipboard. Big moments wait 1.2 s (`useMoment.js`) so a phone doesn't spoil the main screen.
-- **Trying it on one machine**: `DARTS_PHONE_HOST=127.0.0.2` plus `mock_autodarts.py` gives a full game with several browser windows. Not yet tried on real phones or with the macOS firewall.
+- **Trying it on one machine**: `DARTS_PHONE_HOST=127.0.0.2` plus `mock_autodarts.py` gives a full game with several browser windows. James played it for real on 2026-12-25 and it worked.
 
 ### Persistent state files
 
