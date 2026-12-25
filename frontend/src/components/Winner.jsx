@@ -29,8 +29,7 @@ export default function Winner({ game, avatarMap, onNavigate, onReplay }) {
     <section aria-label="Result"
       className="absolute inset-0 overflow-auto grid lg:grid-cols-[minmax(300px,1fr)_minmax(0,1.5fr)] bg-sisal text-ink">
       <div className="bg-treble flex items-end justify-center overflow-hidden min-h-0 max-lg:h-[32vh]">
-        <Caricature variant={persona.variant} pose="celebrate" shirt="#0f261c" flight="#f2e6c6"
-          className="h-full max-h-[86vh] w-auto max-w-full" />
+        <Caricature look={persona.look} pose="celebrate" className="h-full max-h-[86vh] w-auto max-w-full" />
       </div>
       <div className="flex flex-col justify-center gap-6 p-6 sm:p-10 lg:p-14">
         <div>

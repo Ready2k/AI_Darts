@@ -46,6 +46,7 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 
 ### 🎬 Cinematic broadcast mode
 - **Walk-on cards** and flanking **caricature art** for every player.
+- **Character creator**: build your own player from heads, hair, hats, clothes, props and darts. Your own flights show up in the board too.
 - Themed, mode-specific **rules cards**, accent colours, emblems, and confetti palettes.
 - Live **throw animations**, target highlighting on the board, dedicated Cricket & Killer lower-thirds.
 - **Audio**: spoken score announcements (browser speech/Kokoro, plus optional

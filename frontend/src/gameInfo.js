@@ -137,3 +137,14 @@ export function rematchPayload(game) {
 
 // Modes with a per-number or per-round board as well as the main scores.
 export const hasModeBoard = (game) => ['Cricket', 'Baseball', 'Killer', 'Halve It'].includes(game?.mode)
+
+// Who threw the visit that has just ended: the player before this one,
+// skipping anyone already knocked out.
+export function lastThrower(game) {
+  const n = game.players.length
+  for (let step = 1; step <= n; step++) {
+    const i = (game.current - step + n * 2) % n
+    if (!game.players[i].state?.out) return i
+  }
+  return game.current
+}

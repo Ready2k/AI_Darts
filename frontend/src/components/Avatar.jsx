@@ -6,7 +6,7 @@ export default function Avatar({ id, className = 'w-12 h-12' }) {
   const persona = getAvatar(id)
   return (
     <span className={`block shrink-0 rounded-full overflow-hidden ${className}`} style={{ background: persona.bg }}>
-      <Caricature variant={persona.variant} framing="bust" className="w-full h-full" />
+      <Caricature look={persona.look} framing="bust" className="w-full h-full" />
     </span>
   )
 }

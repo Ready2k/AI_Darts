@@ -4,6 +4,7 @@
 
 import { useRef } from 'react'
 import { SIZE, C, SCALE } from './geometry'
+import { DART_TIP_Y, DartShape } from '../art/Caricature'
 
 const SEGMENTS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5]
 
@@ -48,12 +49,16 @@ function Dart({ d }) {
       <circle r="11" fill="none" stroke={d.color} strokeWidth="2" className="bb-impact" />
       <g transform={`rotate(${d.rot})`}>
         <g className="bb-dart-enter" style={{ transformBox: 'fill-box', transformOrigin: '50% 100%' }}>
-          <line x1="0" y1="0" x2="0" y2="-15" stroke="#d6dae0" strokeWidth="1.8" />
-          <rect x="-2.6" y="-32" width="5.2" height="17" rx="2.4" fill="url(#bbBarrel)" />
-          <line x1="-2.6" y1="-21" x2="2.6" y2="-21" stroke="rgba(0,0,0,0.35)" strokeWidth="1" />
-          <line x1="-2.6" y1="-25" x2="2.6" y2="-25" stroke="rgba(0,0,0,0.35)" strokeWidth="1" />
-          <rect x="-1.5" y="-47" width="3" height="15" rx="1.5" fill="#262d38" />
-          <path d="M0,-45 L9,-63 L5,-69 L0,-58 L-5,-69 L-9,-63 Z" fill={d.color} stroke="rgba(255,255,255,0.75)" strokeWidth="1" />
+          {d.look ? <g transform={`translate(0 ${-DART_TIP_Y})`}><DartShape look={d.look} /></g> : (
+            <>
+              <line x1="0" y1="0" x2="0" y2="-15" stroke="#d6dae0" strokeWidth="1.8" />
+              <rect x="-2.6" y="-32" width="5.2" height="17" rx="2.4" fill="url(#bbBarrel)" />
+              <line x1="-2.6" y1="-21" x2="2.6" y2="-21" stroke="rgba(0,0,0,0.35)" strokeWidth="1" />
+              <line x1="-2.6" y1="-25" x2="2.6" y2="-25" stroke="rgba(0,0,0,0.35)" strokeWidth="1" />
+              <rect x="-1.5" y="-47" width="3" height="15" rx="1.5" fill="#262d38" />
+              <path d="M0,-45 L9,-63 L5,-69 L0,-58 L-5,-69 L-9,-63 Z" fill={d.color} stroke="rgba(255,255,255,0.75)" strokeWidth="1" />
+            </>
+          )}
         </g>
       </g>
     </g>

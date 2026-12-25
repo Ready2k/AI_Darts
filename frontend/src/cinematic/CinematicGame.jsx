@@ -21,11 +21,10 @@ import AutodartsStatus from '../components/AutodartsStatus'
 import ModeBoard from '../components/ModeBoard'
 import Winner from '../components/Winner'
 import { useBoardInput } from '../hooks/useBoardInput'
-import { boardTargets, checkoutText, gameTitle, hasModeBoard, panelScore, panelSub } from '../gameInfo'
+import { boardTargets, checkoutText, gameTitle, hasModeBoard, lastThrower, panelScore, panelSub } from '../gameInfo'
 
 // One colour per player, muted enough to sit on the green stage.
 const COLORS = ['#4fb3bf', '#e08a3c', '#a58bd6', '#7fb86b', '#e2c044', '#d9646c']
-const DEFAULT_ACCESSORIES = ['darts', 'trophy', 'pint']
 
 // Per-mode rules shown on the intro card (and announced by the caller). `text`
 // uses the live game dict so round counts / start scores are accurate.
@@ -236,11 +235,10 @@ function toCinPlayer(p, idx, avatarMap) {
   return {
     name: p.name,
     nick: av.name,
-    variant: av.variant,
+    look: av.look,
     color: COLORS[idx] || COLORS[0],
     cardBg: av.bg,
     theme: av.theme,
-    accessories: (av.accessories && av.accessories.length) ? av.accessories : DEFAULT_ACCESSORIES,
     catchphrase: av.catchphrase || null,
     bio: p.darts > 0 ? `Average ${p.avg}` : 'Stepping up to the oche',
   }
@@ -937,7 +935,8 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   // Between visits, keep the finished visit on the board: the darts are still
   // in it, and the last one can still be corrected.
   const visit = throwing ?? game.turn ?? []
-  const darts = toBoardDarts(visit.length ? visit : game.display_turn, activeColor)
+  const darts = toBoardDarts(visit.length ? visit : game.display_turn, activeColor,
+    cinPlayers[visit.length ? game.current : lastThrower(game)]?.look)
 
   const poses = cinPlayers.map((_, i) => {
     if (winnerIdx != null) return i === winnerIdx ? 'celebrate' : 'defeated'

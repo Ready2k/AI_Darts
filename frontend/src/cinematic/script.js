@@ -20,14 +20,12 @@ export const PLAYERS = [
   {
     name: 'Marcus Bell', nick: 'The Local', tag: 'MB',
     variant: 'pubguy', color: '#fb7185', cardBg: '#8aa9d6',
-    accessories: ['darts', 'trophy', 'pint'],
     bio: 'Career average 98.6 · 14 ranking titles',
     announce: 'Ladies and gentlemen, please welcome... Marcus, The Local, Bell!',
   },
   {
     name: 'Kai Tanaka', nick: 'Shadow', tag: 'KT',
     variant: 'ninja', color: '#22d3ee', cardBg: '#9fd1a8',
-    accessories: ['darts', 'trophy', 'shuriken'],
     bio: 'Career average 99.1 · Fastest arm in the game',
     announce: 'And his opponent... the silent assassin... Kai, Shadow, Tanaka!',
   },

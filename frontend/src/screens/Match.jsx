@@ -9,9 +9,10 @@ import StreamViewer from '../components/StreamViewer'
 import Winner from '../components/Winner'
 import BroadcastBoard from '../cinematic/BroadcastBoard'
 import { toBoardDarts } from '../cinematic/geometry'
+import { getAvatar } from '../config/avatars'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { post } from '../config/api'
-import { boardTargets, checkoutText, gameTitle, hasModeBoard, panelScore, panelSub, shortLabel } from '../gameInfo'
+import { boardTargets, checkoutText, gameTitle, hasModeBoard, panelScore, panelSub, shortLabel, lastThrower } from '../gameInfo'
 
 function DartSlots({ darts, active }) {
   return (
@@ -77,17 +78,6 @@ function statusLine({ game, config, input }) {
   return `${player.name} to throw`
 }
 
-// Whose panel shows the visit that has just ended: the player before this one,
-// skipping anyone already knocked out.
-function lastThrower(game) {
-  const n = game.players.length
-  for (let step = 1; step <= n; step++) {
-    const i = (game.current - step + n * 2) % n
-    if (!game.players[i].state?.out) return i
-  }
-  return game.current
-}
-
 export default function Match({ game, config, avatarMap, throwing, onBroadcast, onNavigate }) {
   const [dialog, setDialog] = useState(null)   // 'end' | 'cameras' | null
   const input = useBoardInput(game, config)
@@ -112,7 +102,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
     <div key="board" style={{ '--table': `${tableHeight}px` }} className="max-lg:col-span-2 max-lg:order-last flex flex-col items-center justify-center gap-2 min-w-0">
       <div className={`w-full aspect-square rounded-full max-w-[min(92vw,560px)] lg:w-[min(46vw,calc(100dvh-190px-var(--table)))] lg:max-w-none ${
         input.correcting ? 'ring-4 ring-treble' : ''}`}>
-        <BroadcastBoard darts={toBoardDarts(shown)} targets={boardTargets(game)} onPick={input.onPick} />
+        <BroadcastBoard darts={toBoardDarts(shown, undefined, getAvatar(avatarMap[players[shownFor]?.name]).look)} targets={boardTargets(game)} onPick={input.onPick} />
       </div>
     </div>
   )

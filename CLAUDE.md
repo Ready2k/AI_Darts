@@ -159,7 +159,7 @@ Broadcast-style overlay for live games driven entirely by WebSocket game state. 
 - `audio.js` — sound effects keyed by game event; see **Speech & TTS** below
 - `modeThemes.js` — per-mode visual identity (accent colour, emblem, themed rules-card entrance, win-shot call, confetti palette). `CinematicGame` is mode-aware: walk-on for every player → a click-to-continue `RulesCard` (themed, mode-specific how-to-play) → match. The board highlights the active player's targets (`BroadcastBoard` `targets`/`targetColor`); Cricket, Killer and Baseball swap the score panels for `components/ModeBoard.jsx`. Win/elimination moments use themed big-calls + confetti; the X01-only 180/ton calls are suppressed in other modes (and the spoken visit-total in `App.jsx` is X01-only).
 
-Player avatars are configured in `frontend/src/config/avatars.js`; caricature SVG art lives in `frontend/src/art/`.
+**Characters.** A persona (`config/avatars.js`) is a nickname, card colour, walk-on theme, catchphrase and a `look`. A look is a flat object with one option id per part and one hex colour per slot, all listed in `config/looks.js`; `art/Caricature.jsx` draws it (and `DartShape`, the player's own darts, which `BroadcastBoard` also uses via `d.look`). To add a part, add the option to `looks.js` and its drawing to `Caricature.jsx`. `components/PersonaEditor.jsx` is the creator. Custom characters live in this browser's localStorage (`darts.personas`) and are run through `cleanLook()` when read; ones saved before looks existed only name a built-in `variant` and get that character's look.
 
 ### Speech & TTS (`audio.js`, `commentary.js`, `scripts.js`)
 
