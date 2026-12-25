@@ -65,3 +65,7 @@
 
 /* The clean-cut drawing style: the same characters without their outlines. */
 .art-flat .ink { stroke: none; }
+
+/* A jibe or a big moment arriving. */
+@keyframes pop { from { transform: scale(0.92); opacity: 0; } }
+.animate-pop { animation: pop 0.25s ease-out; }

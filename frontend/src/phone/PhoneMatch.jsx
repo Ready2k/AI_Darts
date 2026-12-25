@@ -1,0 +1,146 @@
+import { useEffect, useState } from 'react'
+import Avatar from '../components/Avatar'
+import Dialog from '../components/Dialog'
+import ModeBoard from '../components/ModeBoard'
+import { checkoutText, gameTitle, hasModeBoard, lastThrower, panelScore, panelSub, shortLabel } from '../gameInfo'
+import DartPicker from './DartPicker'
+import { useAsk } from './useAsk'
+
+const LINES = {
+  poor: ['Was that the wall?', 'My nan throws straighter', 'The board is over there'],
+  good: ['Blind luck, that', 'Do it again, then', 'Who taught you that?'],
+  bust: ['Maths is hard, eh?', 'Too many, love', 'Thanks for the breather'],
+  waiting: ['Any day now', 'Mind the ceiling', 'No pressure'],
+}
+
+const subLine = (game, p) => panelSub(game, p) ?? (p.darts ? `Average ${p.avg.toFixed(1)}` : 'No average yet')
+
+function Legs({ game, player }) {
+  return game.legs_to_win > 1 ? <span>{player.legs} of {game.legs_to_win} legs</span> : null
+}
+
+function Jibes({ ask, party, kind }) {
+  const { error, send } = useAsk(ask)
+  const [text, setText] = useState('')
+  const [resting, setResting] = useState(false)
+  useEffect(() => {
+    if (!resting) return undefined
+    const timer = setTimeout(() => setResting(false), 3000)
+    return () => clearTimeout(timer)
+  }, [resting])
+  if (party.rules.jibes === 'off') return null
+
+  const say = async (line) => {
+    setResting(true)
+    if (await send('jibe', { text: line })) setText((t) => (t.trim() === line ? '' : t))
+  }
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="heading">Send a jibe</h2>
+      <div className="flex flex-wrap gap-2">
+        {LINES[kind].map((l) => <button key={l} type="button" className="btn font-medium text-left" disabled={resting} onClick={() => say(l)}>{l}</button>)}
+      </div>
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) say(text.trim()) }}>
+        <input id="jibe" value={text} onChange={(e) => setText(e.target.value)} maxLength={60} autoComplete="off"
+          aria-label="Write your own jibe" placeholder="Write your own" className="field flex-1" />
+        <button className="btn" disabled={resting || !text.trim()}>Send</button>
+      </form>
+      <p role="status" className="text-mute min-h-6">{error ?? (resting ? 'It’s on the main screen' : '')}</p>
+    </section>
+  )
+}
+
+export default function PhoneMatch({ ask, name, party, game, avatars, mayControl }) {
+  const { busy, error, send } = useAsk(ask)
+  const [dialog, setDialog] = useState(null)   // 'fix' | 'end' | null
+  const { players, current } = game
+  const index = players.findIndex((p) => p.name === name)
+  const me = players[index]
+  const thrower = players[current]
+  const others = players.filter((_, i) => i !== index)
+
+  // The darts last thrown, and whose they are.
+  const visit = game.display_turn ?? []
+  const by = players[game.turn?.length ? current : lastThrower(game)]
+  const total = visit.reduce((sum, d) => sum + (d.points || 0), 0)
+  const bust = /BUST(?!S)/.test(game.message || '')
+  const isX01 = (game.mode ?? 'X01') === 'X01'
+  const lastDart = visit.length ? shortLabel(visit[visit.length - 1].label) : null
+  const jibeKind = !visit.length || by.name === name ? 'waiting' : bust ? 'bust' : total >= 60 ? 'good' : 'poor'
+  const finish = current === index && checkoutText(game)
+  const { review } = game
+
+  const fix = async (body) => { if (await send('fix', body)) setDialog(null) }
+
+  return (
+    <div className="flex flex-col gap-4 flex-1">
+      <p className="text-mute font-semibold -mb-2">{gameTitle(game)}</p>
+      {me && (
+        <section aria-label="Your score" className={`rounded-lg px-5 py-4 ${current === index ? 'bg-sisal text-ink' : 'bg-panel'}`}>
+          <h1 className="font-semibold text-lg">{game.paused ? 'Paused' : current === index ? 'Your throw' : `${thrower.name} is throwing`}</h1>
+          <p className="font-score font-bold text-[clamp(96px,34vw,150px)] leading-[0.9] tabular-nums">{panelScore(game, me)}</p>
+          <p className="flex flex-wrap justify-between gap-x-4"><span>{subLine(game, me)}</span><Legs game={game} player={me} /></p>
+          {finish && <p className="font-score font-bold text-2xl mt-1">Finish: {finish}</p>}
+        </section>
+      )}
+      {!me && <h1 className="title">{thrower.name} is throwing</h1>}
+
+      <ul className="flex flex-col gap-2">
+        {others.map((p) => (
+          <li key={p.name} className={`flex items-center gap-3 rounded-md ${p === thrower ? 'bg-sisal text-ink p-2' : p.state?.out ? 'opacity-45' : ''}`}>
+            <Avatar id={avatars[p.name]} className="w-11 h-11" />
+            <span className="flex-1 min-w-0">
+              <span className="block font-semibold truncate">{p.name}</span>
+              <span className={`block text-[15px] leading-tight ${p === thrower ? 'text-dim' : 'text-mute'}`}>{subLine(game, p)} <Legs game={game} player={p} /></span>
+            </span>
+            <span className="font-score font-bold text-4xl tabular-nums">{panelScore(game, p)}</span>
+          </li>
+        ))}
+      </ul>
+      {/* The last column is the score, which is already above. */}
+      {hasModeBoard(game) && game.mode !== 'Killer' && (
+        <div className={game.mode === 'Halve It' ? '' : '[&_tr>:last-child]:hidden'}><ModeBoard game={game} hot={current} /></div>
+      )}
+
+      {visit.length > 0 && (
+        <div className="flex items-center gap-3 border-y-2 border-dashed border-line py-2">
+          <p className="flex-1">
+            {by.name === name ? 'You' : by.name}: <strong className="font-semibold">{visit.map((d) => shortLabel(d.label)).join(', ')}</strong>
+            {bust ? ' bust' : isX01 ? ` for ${total}` : ''}
+          </p>
+          {mayControl && !by.is_ai && <button type="button" className="btn" onClick={() => setDialog('fix')}>Fix</button>}
+        </div>
+      )}
+
+      <Jibes ask={ask} party={party} kind={jibeKind} />
+      {mayControl && <button type="button" className="btn bg-transparent mt-auto" onClick={() => setDialog('end')}>End game</button>}
+
+      {dialog === 'fix' && lastDart && (
+        <Dialog title="What was it really?" onClose={() => setDialog(null)}>
+          <p className="text-mute">The last dart was read as {lastDart}.</p>
+          <DartPicker busy={busy} onPick={(dart) => fix({ dart })} />
+          <button type="button" className="btn" disabled={busy} onClick={() => fix({ remove: true })}>There was no dart, take it off</button>
+          {error && <p role="alert" className="font-semibold">{error}</p>}
+        </Dialog>
+      )}
+      {dialog === 'end' && (
+        <Dialog title="End this game?" onClose={() => setDialog(null)}>
+          <p className="text-mute">It stops for everyone and no result is saved.</p>
+          <button type="button" className="btn-go" disabled={busy} onClick={() => send('end')}>End game</button>
+          {error && <p role="alert" className="font-semibold">{error}</p>}
+        </Dialog>
+      )}
+      {review && mayControl && !dialog && (
+        <div role="dialog" aria-modal="true" aria-label="Did we miss a dart?" className="fixed inset-0 z-40 bg-panel overflow-auto p-5">
+          <div className="max-w-xl mx-auto flex flex-col gap-4">
+            <h2 className="title">Did we miss a dart?</h2>
+            <p>We saw {review.darts.map(shortLabel).join(' and ')} from {review.player}. If there was another one, pick it.</p>
+            <DartPicker busy={busy} onPick={(dart) => send('review', { dart })} />
+            <button type="button" className="btn-go" disabled={busy} onClick={() => send('review', { none: true })}>No, it bounced out</button>
+            {error && <p role="alert" className="font-semibold">{error}</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ArrowLeft, Camera, Pause, Play, Undo2 } from 'lucide-react'
+import JibeSwitch from '../components/JibeSwitch'
 import AutodartsStatus from '../components/AutodartsStatus'
 import Avatar from '../components/Avatar'
 import CameraDialog from '../components/CameraDialog'
@@ -129,6 +130,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
         <button type="button" className="btn" onClick={() => post('/game/pause', { paused: !game.paused })}>
           {game.paused ? <><Play className="w-4 h-4" /> Resume</> : <><Pause className="w-4 h-4" /> Pause</>}
         </button>
+        <JibeSwitch party={game.party} />
         <button type="button" className="btn" onClick={onBroadcast}>Broadcast view</button>
         <button type="button" className="btn" onClick={() => setDialog('end')}>End game</button>
       </header>

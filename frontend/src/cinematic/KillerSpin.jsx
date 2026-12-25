@@ -1,8 +1,8 @@
 // Killer pre-game: each player spins a dartboard-style wheel with a needle to
 // pick their number. Humans click Spin; AI players auto-spin. Once everyone has
 // a number the user clicks Start (or Respin). Reports the chosen numbers (one
-// per player, in player order) via onConfirm.
-import { useState, useEffect, useRef, useCallback } from 'react'
+// per player, in player order) via onConfirm. With `auto` it runs itself.
+import { useState, useEffect, useEffectEvent, useRef, useCallback } from 'react'
 import { sound } from './audio'
 
 // Standard dartboard order around the wheel (clockwise from the top).
@@ -21,7 +21,7 @@ function sector(ro, t0, t1) {
   return `M${C},${C} L${x0},${y0} A${ro},${ro} 0 0 1 ${x1},${y1} Z`
 }
 
-export default function KillerSpin({ players = [], accent = '#e2c044', onConfirm }) {
+export default function KillerSpin({ players = [], accent = '#e2c044', auto = false, onConfirm }) {
   const n = players.length
   const [assignments, setAssignments] = useState(() => Array(n).fill(null))
   const [rot, setRot] = useState(0)
@@ -59,11 +59,18 @@ export default function KillerSpin({ players = [], accent = '#e2c044', onConfirm
   // AI players spin automatically when it's their turn.
   useEffect(() => {
     if (spinning || current === -1) return
-    if (players[current]?.is_ai) {
+    if (auto || players[current]?.is_ai) {
       const t = setTimeout(spin, 900)
       return () => clearTimeout(t)
     }
-  }, [current, spinning, players, spin])
+  }, [auto, current, spinning, players, spin])
+
+  const finish = useEffectEvent(() => onConfirm?.(assignments))
+  useEffect(() => {
+    if (!auto || !allDone) return undefined
+    const t = setTimeout(finish, 2500)
+    return () => clearTimeout(t)
+  }, [auto, allDone])
 
   useEffect(() => () => clearTimeout(timer.current), [])
 
@@ -129,12 +136,12 @@ export default function KillerSpin({ players = [], accent = '#e2c044', onConfirm
 
       {/* Controls */}
       <div className="flex items-center gap-3 mt-1">
-        {!allDone && cur && !cur.is_ai && (
+        {!allDone && cur && !cur.is_ai && !auto && (
           <button type="button" onClick={spin} disabled={spinning} className="btn-go">
             {spinning ? 'Spinning…' : `Spin for ${cur.name}`}
           </button>
         )}
-        {!allDone && cur && cur.is_ai && (
+        {!allDone && cur && (cur.is_ai || auto) && (
           <p className="min-h-11 text-lg">{cur.name} is spinning…</p>
         )}
         {allDone && (

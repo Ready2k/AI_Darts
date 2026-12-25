@@ -27,6 +27,17 @@ if ! "$SCRIPT_DIR/scripts/check_cameras.sh"; then
     fi
 fi
 
+# An update can bring new packages.
+if [[ "$SCRIPT_DIR/frontend/package-lock.json" -nt "$SCRIPT_DIR/frontend/node_modules/.package-lock.json" ]]; then
+    echo "Installing Frontend packages..."
+    (cd "$SCRIPT_DIR/frontend" && npm install)
+    touch "$SCRIPT_DIR/frontend/node_modules/.package-lock.json"
+fi
+
+echo "Building the phone pages..."
+(cd "$SCRIPT_DIR/frontend" && npm run build:phone -- --logLevel error) \
+    || echo "⚠️  Could not build the phone pages. Everything else still works."
+
 if [[ "$FRONTEND_MODE" == "production" ]]; then
     echo "Building optimized Frontend..."
     (cd "$SCRIPT_DIR/frontend" && npm run build)
@@ -51,6 +62,8 @@ echo "==========================================================="
 echo "Darts Web App is running!"
 echo "Backend:  http://localhost:8000"
 echo "Frontend: http://localhost:5173 (Open this in your browser)"
+echo "Phones:   choose \"Play with phones\" on that page. If macOS asks whether"
+echo "          Python may accept incoming connections, choose Allow."
 echo "Press Ctrl+C to stop both."
 echo "==========================================================="
 

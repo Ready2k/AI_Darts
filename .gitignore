@@ -48,3 +48,5 @@ frontend/.eslintcache
 frontend/.vite/
 tournament.json
 nemesis.json
+phone_players.json
+frontend/dist-phone/

@@ -15,6 +15,14 @@ const KEY = 'earnedGear'
 const idOf = (gear) => `${gear.part}:${gear.option}`
 const earnedIds = () => { const ids = load(KEY, []); return Array.isArray(ids) ? ids : [] }
 
+// For sharing what has been earned between the main screen and phones.
+export const sharedGear = earnedIds
+export const learnGear = (ids) => {
+  const already = earnedIds()
+  const fresh = ids.filter((id) => !already.includes(id))
+  if (fresh.length) store(KEY, [...already, ...fresh])
+}
+
 // Records whatever this game state has just earned. Returns the new pieces.
 export function earnGear(game) {
   if (!game) return []

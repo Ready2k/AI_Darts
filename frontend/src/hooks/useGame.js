@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { WS_URL } from '../config/api'
+import { setGuests } from '../config/avatars'
 
 // Live game state pushed over the WebSocket, reconnecting when it drops.
 export function useGame() {
@@ -15,6 +16,7 @@ export function useGame() {
       ws.onmessage = (e) => {
         let data
         try { data = JSON.parse(e.data) } catch { return }
+        setGuests(data.characters)   // before anything draws them
         setGame(data)
       }
       ws.onclose = () => { if (!stopped) retry = setTimeout(connect, 1000) }

@@ -3,7 +3,7 @@
 // the live game state pushed over the WebSocket plus the shared throw-animation
 // state from App. It reuses the broadcast presentational parts (walk-on cards,
 // flanking caricatures, lower-third score panels) and the cin-* stylesheet.
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useEffectEvent, useRef, useCallback } from 'react'
 import { Volume2, VolumeX, Move, Pause, Play, Maximize2, Minimize2, Undo2 } from 'lucide-react'
 import BroadcastBoard from './BroadcastBoard'
 import { CSS, WalkOnCard, RulesCard, H2HCard, SideChar, Panel, Confetti, WinReplay } from './broadcastParts'
@@ -19,11 +19,14 @@ import { ThrowState } from '../config/timing'
 import { API_URL } from '../config/api'
 import { load, store } from '../config/storage'
 import AutodartsStatus from '../components/AutodartsStatus'
+import JibeSwitch from '../components/JibeSwitch'
 import ModeBoard from '../components/ModeBoard'
 import Winner from '../components/Winner'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useReaction } from '../hooks/useReaction'
 import { analyzeCheckoutAttempt, boardTargets, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, lastThrower, panelScore, panelSub } from '../gameInfo'
+
+const RULES_DWELL = 9000   // ms the rules stay up when nobody is there to press the button
 
 // One colour per player, muted enough to sit on the green stage.
 const COLORS = ['#4fb3bf', '#e08a3c', '#a58bd6', '#7fb86b', '#e2c044', '#d9646c']
@@ -259,7 +262,7 @@ function activeProgress(game, i) {
   return null
 }
 
-export default function CinematicGame({ game, avatarMap = {}, animState, throwing, config, cameraSrc, onExit, onNavigate, onAssignNumbers, onPause }) {
+export default function CinematicGame({ game, avatarMap = {}, animState, throwing, config, cameraSrc, handsFree = false, onExit, onNavigate, onAssignNumbers, onPause }) {
   const input = useBoardInput(game, config)
   const reaction = useReaction(game)
   const [muted, setMuted] = useState(!sound.enabled)
@@ -484,6 +487,16 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     sound.say('<speak><prosody rate="0.85" pitch="+1st">Game <break time="200ms"/> on!</prosody></speak>', { rate: 0.9, priority: true })
     setPhase('match')
   }
+
+  // With phones in hand nobody is at this screen to press "Let's play", so the
+  // rules card moves on by itself, and at once if a dart is already in.
+  const moveOn = useEffectEvent(startMatch)
+  const dartIn = (game?.dart_seq ?? 0) > 0
+  useEffect(() => {
+    if (!handsFree || phase === 'match' || phase === 'spin' || (!dartIn && phase !== 'rules')) return undefined
+    const t = setTimeout(moveOn, dartIn ? 0 : RULES_DWELL)
+    return () => clearTimeout(t)
+  }, [handsFree, phase, dartIn])
 
   // Spin-the-wheel finished → push the chosen numbers to the backend, then play.
   const confirmNumbers = async (numbers) => {
@@ -937,6 +950,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
             </button>
           </>
         )}
+        <JibeSwitch party={game.party} />
         <button type="button" onClick={toggleFullscreen} className="btn px-3" aria-label={isFullscreen ? 'Leave full screen' : 'Full screen'}>
           {isFullscreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
         </button>
@@ -971,6 +985,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
         <KillerSpin
           players={cinPlayers.map((cp, i) => ({ ...cp, is_ai: players[i]?.is_ai }))}
           accent={theme.accent}
+          auto={handsFree}
           onConfirm={confirmNumbers}
         />
       )}

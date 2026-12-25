@@ -1,11 +1,14 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useGame } from './hooks/useGame'
+import { useDecor } from './hooks/useDecor'
 import { useConfig } from './hooks/useConfig'
 import { useThrowAnimation } from './hooks/useThrowAnimation'
 import { ThrowState } from './config/timing'
 import { API_URL, post } from './config/api'
+import { withGuests } from './config/avatars'
 import { load, store } from './config/storage'
 import GearToast from './components/GearToast'
+import JibeBubble from './components/JibeBubble'
 import ReviewDialog from './components/ReviewDialog'
 import CinematicDemo from './cinematic/CinematicDemo'
 import CinematicGame from './cinematic/CinematicGame'
@@ -13,6 +16,7 @@ import { unlockAudio, sound } from './cinematic/audio'
 import { visitTotalToSpeech } from './cinematic/scoreSpeech'
 import { SCRIPTS } from './cinematic/scripts'
 import Play from './screens/Play'
+import Lobby from './screens/Lobby'
 import Match from './screens/Match'
 import Cups from './screens/Cups'
 import Stats from './screens/Stats'
@@ -23,7 +27,7 @@ const NAV = [['play', 'Play'], ['cups', 'Cups'], ['stats', 'Stats'], ['settings'
 const hasGame = (g) => g && g.running !== false && Array.isArray(g.players)
 
 function App() {
-  const [screen, setScreen] = useState('play')   // play | cups | stats | settings | match
+  const [screen, setScreen] = useState('play')   // play | cups | stats | settings | match | lobby
   const game = useGame()
   const [config, saveConfig] = useConfig()
   // Player-name → avatar-id map. Persisted so a mid-match reload keeps the
@@ -177,26 +181,52 @@ function App() {
   const goToMatch = () => { setStaleGame(game?.dart_seq ? game : null); setScreen('match') }
 
   const live = hasGame(game)
+  const party = game?.party
+  const avatars = withGuests(avatarMap, game?.characters)
+  useDecor(avatarMap, party)
+
+  // A phone started a game: show it, whatever is on this screen.
+  const [seenStarts, setSeenStarts] = useState(null)
+  if (party && live && party.starts !== seenStarts) {
+    // Reloading this page mid-match doesn't count as a start.
+    if (seenStarts != null) goToMatch()
+    setSeenStarts(party.starts)
+  } else if (party && !live && seenStarts == null) setSeenStarts(party.starts)
+  // Closing and reopening the server starts the count again.
+  if (!party && seenStarts != null) setSeenStarts(null)
+
+  // Resolves to whether phones can join. The full show goes on this screen.
+  const openParty = async () => {
+    chooseView(true)
+    const res = party ? { ok: true } : await post('/party/open')
+    if (res?.ok) setScreen('lobby')
+    return !!res?.ok
+  }
+  const leaveMatch = (to) => setScreen(to === 'play' && party ? 'lobby' : to)
+  // The phones' lobby is home while a party is open: a game that ends goes back to it.
+  const onLobby = !!party && (screen === 'lobby' || (screen === 'match' && !live))
   const onMatch = screen === 'match' && live && hasGame(uiGame) && (!staleGame || (game !== staleGame && uiGame !== staleGame))
-  const shownScreen = screen === 'match' ? 'play' : screen
+  const shownScreen = screen === 'match' || screen === 'lobby' ? 'play' : screen
 
   return (
     <>
       {onMatch ? (
         broadcast ? (
           <CinematicGame
-            game={uiGame} avatarMap={avatarMap} animState={animState} throwing={animatingTurn}
+            game={uiGame} avatarMap={avatars} handsFree={!!party} animState={animState} throwing={animatingTurn}
             config={config}
             cameraSrc={config.source !== 'autodarts' && config.cameras_present ? `${API_URL}/stream/detect` : null}
             onExit={() => chooseView(false)}
-            onNavigate={setScreen}
+            onNavigate={leaveMatch}
             onAssignNumbers={(numbers) => post('/game/killer/numbers', { numbers })}
             onPause={(paused) => post('/game/pause', { paused })}
           />
         ) : (
-          <Match game={uiGame} config={config} avatarMap={avatarMap} throwing={animatingTurn}
-            onBroadcast={() => chooseView(true)} onNavigate={setScreen} />
+          <Match game={uiGame} config={config} avatarMap={avatars} throwing={animatingTurn}
+            onBroadcast={() => chooseView(true)} onNavigate={leaveMatch} />
         )
+      ) : onLobby ? (
+        <Lobby party={party} avatars={avatars} live={live && !game.over} onNavigate={setScreen} />
       ) : (
         <div className="min-h-dvh">
           <header className="bg-pit">
@@ -209,8 +239,9 @@ function App() {
                       shownScreen === id ? 'bg-sisal text-ink' : 'text-sisal hover:bg-panel'}`}>{label}</button>
                 ))}
               </nav>
+              {party && <button type="button" onClick={() => setScreen('lobby')} className="btn ml-auto">Phone lobby</button>}
               {live && (
-                <button type="button" onClick={() => setScreen('match')} className="btn ml-auto">
+                <button type="button" onClick={() => setScreen('match')} className={`btn ${party ? '' : 'ml-auto'}`}>
                   {game.over ? 'See result' : 'Back to match'}
                 </button>
               )}
@@ -223,10 +254,10 @@ function App() {
           )}
           <main className="max-w-[1320px] mx-auto px-4 sm:px-8 py-6 sm:py-8">
             {shownScreen === 'play' && (
-              <Play config={config} onStarted={(avatars) => { rememberAvatars(avatars); goToMatch() }} />
+              <Play config={config} onPhones={openParty} onStarted={(avatars) => { rememberAvatars(avatars); goToMatch() }} />
             )}
             {shownScreen === 'cups' && (
-              <Cups cup={game?.tournament} game={live ? game : null} avatarMap={avatarMap}
+              <Cups cup={game?.tournament} game={live ? game : null} avatarMap={avatars}
                 onStart={async (cup, avatars) => { unlockAudio(); rememberAvatars(avatars); await post('/tournament/new', cup); goToMatch() }}
                 onPlay={async () => { unlockAudio(); await post('/tournament/next'); goToMatch() }}
                 onNavigate={setScreen} />
@@ -242,6 +273,7 @@ function App() {
 
       {demoScript && <CinematicDemo script={demoScript} onExit={() => setDemoScript(null)} />}
       <GearToast game={uiGame} />
+      <JibeBubble jibe={party?.jibe} spoken={party?.rules.jibes === 'spoken'} game={onMatch ? uiGame : null} avatars={avatars} />
       {hasGame(uiGame) && uiGame.review && <ReviewDialog game={uiGame} />}
     </>
   )

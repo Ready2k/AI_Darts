@@ -24,6 +24,7 @@ import ai
 import autodarts_adapter
 import tournament
 import request_guard
+from party import RULES as PARTY_RULES, party
 
 # ── Persistent detection config ─────────────────────────────────────────────────
 # Precedence: env var > server_config.json > hardcoded default.
@@ -64,7 +65,7 @@ def current_state():
     t = tournament.state()
     if t is not None:
         s["tournament"] = t
-    return s
+    return party.add_to_main_state(s)
 
 
 class GameHub:
@@ -159,6 +160,7 @@ async def lifespan(app):
     finally:
         watcher.cancel()
         ai_task.cancel()
+        await party.close()
         if _autodarts_task is not None:
             _autodarts_task.cancel()
         # Let the worker release the cameras.
@@ -485,11 +487,53 @@ def tournament_end():
 @app.post("/api/game/end")
 def end_game():
     """Abandon the current game (no winner recorded)."""
-    with detect.GAME_LOCK:
-        detect.GAME = None
-    detect.STATUS["game_gen"] += 1
-    detect.dbg.stop()
+    detect.end_game()
     return {"ok": True}
+
+
+# ── Phone multiplayer: the main screen's side (phones talk to party.py) ────────
+
+@app.post("/api/party/open")
+async def party_open(request: Request):
+    """Let phones on the home network join. Body: see Party.set_decor()."""
+    party.set_decor(await _json_object(request))
+    try:
+        await party.open()
+    except OSError as e:
+        raise HTTPException(503, f"Phones can't connect: {e}")
+    return {"ok": True}
+
+
+@app.post("/api/party/close")
+async def party_close():
+    await party.close()
+    return {"ok": True}
+
+
+@app.post("/api/party/decor")
+async def party_decor(request: Request):
+    party.set_decor(await _json_object(request))
+    return {"ok": True}
+
+
+@app.post("/api/party/rules")
+async def party_rules(request: Request):
+    """Body: any of {start, jibes}. The choices are in party.RULES."""
+    data = await _json_object(request)
+    for key, choices in PARTY_RULES.items():
+        if key in data:
+            if data[key] not in choices:
+                raise HTTPException(400, f"{key} must be one of {', '.join(choices)}")
+            party.rules[key] = data[key]
+    return {"ok": True, "rules": party.rules}
+
+
+@app.post("/api/party/remove")
+async def party_remove(request: Request):
+    phone = party.phone_named((await _json_object(request)).get("name"))
+    if phone:
+        await party.remove(phone)
+    return {"ok": phone is not None}
 
 
 @app.post("/api/shutdown")
