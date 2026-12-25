@@ -224,95 +224,102 @@ function Legs({ look }) {
 }
 
 // ── Arms and hands ──────────────────────────────────────────────────────────
-const SLEEVE = 20
-const HAND_SCALE = 1.12
+const FOREARM = 14
+const SLEEVE = 22
+const HAND = 'M-6.3,-4H6.3Q14,0 14,9Q14,15 10,20L4,14.5A6,6 0 1 0 -4,14.5L-10,20Q-14,15 -14,9Q-14,0 -6.3,-4Z'
 
-// A sleeve from the shoulder `from`, curving through `bend` to the cuff `end`,
-// with the forearm and C-shaped hand as one shape reaching to `hand`. Without
-// `hand` it carries straight on in the direction the sleeve ends. The hand is
-// drawn first, so the wrist always tucks inside the sleeve. `children` is what
-// the hand holds, drawn upright with its gripping point at (0,0).
-function Arm({ from, bend, end, hand, skin, colour, children }) {
-  let [x, y] = hand || end
-  if (!hand) {
-    const reach = 27 / Math.hypot(end[0] - bend[0], end[1] - bend[1])
-    x += (end[0] - bend[0]) * reach
-    y += (end[1] - bend[1]) * reach
-  }
-  const dx = x - end[0]
-  const dy = y - end[1]
-  const wrist = Math.hypot(dx, dy) / HAND_SCALE
-  const angle = (Math.atan2(-dx, dy) * 180) / Math.PI
+// An arm is one curve from shoulder to wrist: four [x, y] points of a cubic
+// Bézier. The sleeve covers the first `cuff` (0-1) of that same curve and the
+// hand carries on in the direction it ends, so nothing can look stuck on.
+const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]
+const curve = ([a, b, c, d]) => `M${a} C${b} ${c} ${d}`
+function curveUpTo([a, b, c, d], t) {
+  const ab = mix(a, b, t), bc = mix(b, c, t), cd = mix(c, d, t)
+  const abc = mix(ab, bc, t), bcd = mix(bc, cd, t)
+  return [a, ab, abc, mix(abc, bcd, t)]
+}
+const curveBetween = (points, from, to) =>
+  curveUpTo(curveUpTo(points, to).reverse(), 1 - from / to).reverse()
+
+// `along(n)` is the point n past the wrist, in the direction the arm ends.
+function wristOf([, , c, d]) {
+  const length = Math.hypot(d[0] - c[0], d[1] - c[1])
+  const dx = (d[0] - c[0]) / length
+  const dy = (d[1] - c[1]) / length
+  return { angle: (Math.atan2(-dx, dy) * 180) / Math.PI, along: (n) => [d[0] + dx * n, d[1] + dy * n] }
+}
+
+// Forearm and sleeve. Drawn before the body, which hides the shoulder end.
+function Limb({ arm: { points, cuff, sleeve }, skin }) {
+  const cut = { fill: 'none', strokeLinecap: 'butt' }
   return (
     <g>
-      <g transform={`translate(${x} ${y})`}>
-        {children}
-        <g transform={`rotate(${angle}) scale(${HAND_SCALE})`}>
-          <Shape d={`M-6,${-wrist}h12V-10.5A13,13 0 0 1 8.5,9.8L3.9,4.2A5.6,5.6 0 1 0 -3.9,4.2L-8.5,9.8A13,13 0 0 1 -6,-10.5Z`} fill={skin} />
-          <Flat d={`M3,${-wrist}h3V-10.5A13,13 0 0 1 8.5,9.8L6.8,7.8A10,10 0 0 0 3,-9Z`} />
-        </g>
-      </g>
-      <Tube d={`M${from} Q${bend} ${end}`} colour={colour} w={SLEEVE} />
+      <path d={curve(points)} stroke={INK} strokeWidth={FOREARM + 6} {...cut} />
+      <path d={curve(points)} stroke={skin} strokeWidth={FOREARM} {...cut} />
+      <path d={curve(curveUpTo(points, cuff + 0.025))} stroke={INK} strokeWidth={SLEEVE + 6} {...cut} />
+      <path d={curve(curveUpTo(points, cuff))} stroke={sleeve} strokeWidth={SLEEVE} {...cut} />
+      <path d={curve(curveBetween(points, cuff - 0.12, cuff))} stroke="rgba(0,0,0,0.2)" strokeWidth={SLEEVE} {...cut} />
     </g>
   )
 }
 
-// Shoulder position, how far the build pushes the arms out, and sleeve colours.
-function armFrame(look) {
-  const [a, b] = BUILDS[look.build]
-  const sleeve = look.top === 'vest' ? '#f3efe4' : look.shirt
-  const halves = takesPrint(look) && look.print === 'halves'
-  return {
-    left: 103 - a, right: 97 + a,
-    out: Math.max(0, b - 44) + (look.build === 'broad' ? 4 : 0),
-    sleeveL: sleeve, sleeveR: halves ? look.trim : sleeve,
-  }
-}
-
-function HoldingArm({ look, pose, flip }) {
-  const { left, out, sleeveL } = armFrame(look)
-  const { held, skin } = look
-  const raised = pose === 'celebrate'
-  const item = held !== 'none' && held !== 'guitar' && (
-    <g transform={`translate(0 -4) rotate(${raised ? -8 : 5})`}><HeldItem held={held} flip={flip} /></g>
+// Hand, drawn after the body. `children` is what it holds, with its gripping
+// point at (0,0).
+function Hand({ arm: { points }, skin, children }) {
+  const { angle, along } = wristOf(points)
+  return (
+    <g>
+      {children && <g transform={`translate(${along(10)})`}>{children}</g>}
+      <g transform={`translate(${points[3]}) rotate(${angle}) scale(1.1)`}><Shape d={HAND} fill={skin} /></g>
+      {/* Covers the outline between hand and forearm. */}
+      <path d={`M${along(-7)} L${along(1)}`} stroke={skin} strokeWidth={FOREARM} fill="none" />
+    </g>
   )
-  const arm = raised
-    ? { from: [left, 178], bend: [30 - out / 2, 172], end: [18 - out / 3, 142], hand: [9 - out / 6, 104] }
-    : item
-      ? { from: [left, 180], bend: [left - 22 - out, 200], end: [32 - out, 218], hand: [22 - out, 184] }
-      : { from: [left, 180], bend: [left - 14 - out, 196], end: [50 - out, 212] }
-  return <Arm {...arm} skin={skin} colour={sleeveL}>{item}</Arm>
 }
 
-function ThrowingArm({ look, pose }) {
-  const { right, out, sleeveR } = armFrame(look)
-  const shared = { skin: look.skin, colour: sleeveR }
-  switch (pose) {
-    case 'aim':
-      return (
-        <Arm {...shared} from={[right, 180]} bend={[right + 34, 190]} end={[right + 38, 170]} hand={[184, 126]}>
-          <HeldDart look={look} rot={-90} scale={1.1} />
-        </Arm>
-      )
-    case 'throw':
-      return <Arm {...shared} from={[right, 178]} bend={[right + 16, 176]} end={[right + 32, 168]} hand={[203, 151]} />
-    case 'celebrate':
-      return (
-        <Arm {...shared} from={[right, 178]} bend={[170 + out / 2, 172]} end={[182 + out / 3, 142]} hand={[191 + out / 6, 104]}>
-          <HeldDart look={look} rot={155} />
-        </Arm>
-      )
-    default:
-      return (
-        <>
-          <Arm {...shared} from={[right, 180]} bend={[right + 14 + out, 196]} end={[150 + out, 212]}>
-            {pose !== 'defeated' && <HeldDart look={look} rot={68} />}
-          </Arm>
-          {pose === 'defeated' && <g transform="translate(176 276) rotate(82) scale(0.9)"><DartShape look={look} /></g>}
-        </>
-      )
+const hasHandItem = (look) => look.held !== 'none' && look.held !== 'guitar'
+
+// Both arms for a pose. Wider builds push the arms out.
+function armsFor(look, pose) {
+  const [a, b] = BUILDS[look.build]
+  const wide = Math.max(a + 4, b)
+  const out = (wide - 44) / 3
+  const mirror = (points) => points.map(([x, y]) => [200 - x, y])
+  const shoulder = 108 - a
+  const down = [[shoulder, 182], [94 - wide, 186], [86 - wide, 206], [88 - wide, 226]]
+  const up = [[shoulder, 184], [46 - out, 190], [14 - out, 166], [14 - out, 122]]
+  const holding = [[shoulder, 182], [104 - wide, 232], [66 - wide, 256], [74 - wide, 184]]
+  const aiming = [[200 - shoulder, 184], [166 + out, 208], [214, 212], [192, 146]]
+  const throwing = [[200 - shoulder, 182], [156 + out, 186], [176 + out, 176], [198, 154]]
+
+  const shirt = look.top === 'vest' ? '#f3efe4' : look.shirt
+  const left = pose === 'celebrate' ? { points: up, cuff: 0.62 }
+    : hasHandItem(look) ? { points: holding, cuff: 0.8 }
+      : { points: down, cuff: 0.66 }
+  const right = pose === 'celebrate' ? { points: mirror(up), cuff: 0.62 }
+    : pose === 'aim' ? { points: aiming, cuff: 0.66 }
+      : pose === 'throw' ? { points: throwing, cuff: 0.62 }
+        : { points: mirror(down), cuff: 0.66 }
+  return {
+    left: { ...left, sleeve: shirt },
+    right: { ...right, sleeve: takesPrint(look) && look.print === 'halves' ? look.trim : shirt },
   }
 }
+
+const HoldingHand = ({ look, arm, pose, flip }) => (
+  <Hand arm={arm} skin={look.skin}>
+    {hasHandItem(look) && (
+      <g transform={`translate(0 -3) rotate(${pose === 'celebrate' ? -6 : 5})`}><HeldItem held={look.held} flip={flip} /></g>
+    )}
+  </Hand>
+)
+
+const DART_IN_HAND = { idle: { rot: 58 }, celebrate: { rot: 150 }, aim: { rot: -90, scale: 1.1 } }
+const ThrowingHand = ({ look, arm, pose }) => (
+  <Hand arm={arm} skin={look.skin}>
+    {DART_IN_HAND[pose] && <HeldDart look={look} {...DART_IN_HAND[pose]} />}
+  </Hand>
+)
 
 // ── Head ────────────────────────────────────────────────────────────────────
 const HEADS = {
@@ -604,7 +611,7 @@ function Head({ look, pose, id, dots }) {
 }
 
 // ── The whole figure ────────────────────────────────────────────────────────
-const VIEWS = { full: '-20 -14 240 302', bust: '8 -20 184 184' }
+const VIEWS = { full: '-30 -14 260 302', bust: '8 -20 184 184' }
 const TILT = { defeated: 'rotate(7 100 150) translate(0 6)', celebrate: 'rotate(-4 100 150)' }
 
 export default function Caricature({ look, variant, pose = 'idle', framing = 'full', flip = false, className = '', style }) {
@@ -612,6 +619,7 @@ export default function Caricature({ look, variant, pose = 'idle', framing = 'fu
   const l = look || LOOKS[variant] || LOOKS.pubguy
   const [a, b] = BUILDS[l.build]
   const dots = `url(#${id}h)`
+  const arms = armsFor(l, pose)
   return (
     <svg viewBox={VIEWS[framing] || framing} className={className} style={style} aria-hidden="true">
       <defs>
@@ -628,16 +636,19 @@ export default function Caricature({ look, variant, pose = 'idle', framing = 'fu
         {l.held === 'guitar' && <g transform={NECK}><Shape d="M95,110h10v80h-10z" fill={WOOD} /><Shape d="M91,100h18v14h-18z" fill={BLACK} /></g>}
         <Fitted w={HEADS[l.head][0]}><HairBehind hair={l.hair} colour={l.hairColour} /></Fitted>
         {l.top === 'hoodie' && <Shape d={`M${102 - a},172 Q58,138 100,140 Q142,138 ${98 + a},172Z`} fill={l.shirt} />}
+        <Limb arm={arms.left} skin={l.skin} />
+        <Limb arm={arms.right} skin={l.skin} />
         <Legs look={l} />
         <Shape d="M88,140h24v28q-12,8 -24,0z" fill={l.skin} />
         <Flat d="M88,146h24v10q-12,8 -24,0z" />
         <Torso look={l} id={id} dots={dots} />
         {l.held === 'guitar' && <Guitar />}
-        <HoldingArm look={l} pose={pose} flip={flip} />
-        {/* An aiming arm comes in front of the face; otherwise the head is on top. */}
-        {pose !== 'aim' && <ThrowingArm look={l} pose={pose} />}
+        <HoldingHand look={l} arm={arms.left} pose={pose} flip={flip} />
+        {/* An aiming hand comes in front of the face; otherwise the head is on top. */}
+        {pose !== 'aim' && <ThrowingHand look={l} arm={arms.right} pose={pose} />}
+        {pose === 'defeated' && <g transform="translate(176 276) rotate(82) scale(0.9)"><DartShape look={l} /></g>}
         <g transform={TILT[pose]}><Head look={l} pose={pose} id={id} dots={dots} /></g>
-        {pose === 'aim' && <ThrowingArm look={l} pose={pose} />}
+        {pose === 'aim' && <ThrowingHand look={l} arm={arms.right} pose={pose} />}
       </g>
     </svg>
   )

@@ -19,7 +19,7 @@ const POSES = [['idle', 'Ready'], ['aim', 'Aiming'], ['celebrate', 'Winning'], [
 // The bit of the character each option's picture zooms in on.
 const CROPS = {
   eyes: '46 54 108 60', nose: '56 66 88 64', mouth: '50 96 100 68', beard: '10 60 180 180', specs: '30 44 140 80',
-  build: '-20 130 240 154', top: '20 134 160 116', print: '20 134 160 116', extra: '0 134 200 120', held: '-32 120 200 164',
+  build: '-30 130 260 154', top: '20 134 160 116', print: '20 134 160 116', extra: '0 134 200 120', held: '-36 110 200 170',
 }
 
 function OptionPicture({ part, look }) {
