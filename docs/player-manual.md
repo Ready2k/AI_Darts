@@ -41,7 +41,7 @@ The app remembers your last game, so next time you may only need to press **Star
 |---|---|
 | **Start on** (301, 501, 701) | *Any*: score from your first dart. *Double*: nothing counts until you hit a double. *Master*: a double or a treble gets you going. |
 | **Finish on** (301, 501, 701) | *Double*: your last dart must be a double or the bullseye. *Any*: any dart that lands you on exactly zero. |
-| **Best of** (301, 501, 701) | How many legs, at most. Best of 3 means first to win 2. The other games are always a single game, whatever you choose here. |
+| **Match** | *One game*, *Best of 3* (first to win 2) or *Best of 5* (first to win 3). It works for every game, and players take turns to start. Each of those games is called a leg. |
 | **Rounds** (Shanghai, Count Up) | How long the game lasts. |
 | **Lives**, **Arm with** (Killer) | See [Killer](#killer). |
 | **Race to** (Gotcha) | The score to land on exactly. |
@@ -161,7 +161,8 @@ your number; on the scoreboard, numbers are handed out from 20 down.
    one for a single, two for a double, three for a treble.
 3. **Mind your own number.** Once you are armed, hitting it costs *you* lives.
 
-Lose them all and you are out. The last one standing wins.
+Lose them all and you are out. The last one standing wins. In a best of 3 or 5, everyone keeps
+their number.
 
 ![Killer: everyone's number, lives and whether they are armed](manual/killer.webp)
 
@@ -209,7 +210,7 @@ worth. Miss with all three and you lose that much. Drop below 1 and you are out.
 
 For exactly two. One player **blocks**: each number they hit, from 20 to 15 and the bull,
 is dead. The other **scores** on whatever is still open. When everything is dead you swap
-jobs. The higher score wins.
+jobs. The higher score wins. In a best of 3 or 5, whoever starts a leg blocks first.
 
 ## Playing the computer
 
@@ -347,7 +348,7 @@ stopping the program at the end of the night (**Stop the server**).
 | Word | Meaning |
 |---|---|
 | **Visit** | One turn of three darts |
-| **Leg** | One game of 301, 501 or 701. Win enough legs to win the match. |
+| **Leg** | One game. Win enough legs to win the match. |
 | **T20, D18** | Treble 20, double 18 |
 | **Bull** | On its own in a list of darts, the red centre: 50 points |
 | **25** | The green ring around it |

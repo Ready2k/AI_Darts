@@ -18,6 +18,17 @@ function Marks({ n }) {
   )
 }
 
+// Legs won, where no score panel shows them.
+function Legs({ game, player }) {
+  return (
+    <span className="ml-2 inline-flex gap-1 align-middle" role="img" aria-label={`${player.legs} of ${game.legs_to_win} legs`}>
+      {Array.from({ length: game.legs_to_win }, (_, i) => (
+        <span key={i} className={`w-2.5 h-2.5 rounded-full border-2 border-current ${i < player.legs ? 'bg-current' : ''}`} />
+      ))}
+    </span>
+  )
+}
+
 function Table({ label, head, children }) {
   return (
     <div className="overflow-x-auto rounded-lg bg-panel">
@@ -29,7 +40,7 @@ function Table({ label, head, children }) {
   )
 }
 
-function CricketBoard({ game, hot }) {
+function CricketBoard({ game, hot, showLegs }) {
   const players = game.players
   const dead = (t) => players.every((p) => (p.state?.marks?.[t] ?? 0) >= 3)
   return (
@@ -44,7 +55,7 @@ function CricketBoard({ game, hot }) {
     )}>
       {players.map((p, i) => (
         <tr key={i} className={rowCls(i === hot)}>
-          <th scope="row" className="text-left px-2 sm:px-4 py-1.5 font-semibold">{p.name}</th>
+          <th scope="row" className="text-left px-2 sm:px-4 py-1.5 font-semibold">{p.name}{showLegs && <Legs game={game} player={p} />}</th>
           {TARGETS.map((t) => (
             <td key={t} className={dead(t) ? 'opacity-50' : ''}><Marks n={p.state?.marks?.[t] ?? 0} /></td>
           ))}
@@ -55,7 +66,7 @@ function CricketBoard({ game, hot }) {
   )
 }
 
-function BaseballBoard({ game, hot }) {
+function BaseballBoard({ game, hot, showLegs }) {
   const n = game.rounds ?? 9
   const cur = Math.min(game.round ?? 1, n)
   const innings = Array.from({ length: n }, (_, i) => i + 1)
@@ -71,7 +82,7 @@ function BaseballBoard({ game, hot }) {
     )}>
       {game.players.map((p, pi) => (
         <tr key={pi} className={rowCls(pi === hot)}>
-          <th scope="row" className="text-left px-2 sm:px-4 py-1.5 font-semibold">{p.name}</th>
+          <th scope="row" className="text-left px-2 sm:px-4 py-1.5 font-semibold">{p.name}{showLegs && <Legs game={game} player={p} />}</th>
           {innings.map((i) => <td key={i} className="px-2">{p.state?.innings?.[i - 1] ?? (i < cur ? 0 : '')}</td>)}
           <td className={headCls}>{p.score}</td>
         </tr>
@@ -80,7 +91,7 @@ function BaseballBoard({ game, hot }) {
   )
 }
 
-function KillerBoard({ game, hot }) {
+function KillerBoard({ game, hot, showLegs }) {
   const max = game.lives ?? Math.max(1, ...game.players.map((p) => p.state?.lives ?? 1))
   return (
     <Table label="Killer lives" head={(
@@ -95,7 +106,7 @@ function KillerBoard({ game, hot }) {
         const s = p.state ?? {}
         return (
           <tr key={i} className={`${rowCls(i === hot)} ${s.out ? 'opacity-45 animate-knockout' : ''}`}>
-            <th scope="row" className={`text-left px-2 sm:px-4 py-1.5 font-semibold ${s.out ? 'line-through' : ''}`}>{p.name}</th>
+            <th scope="row" className={`text-left px-2 sm:px-4 py-1.5 font-semibold ${s.out ? 'line-through' : ''}`}>{p.name}{showLegs && <Legs game={game} player={p} />}</th>
             <td className={headCls}>{s.number}</td>
             <td>
               <span className="inline-flex gap-1.5 align-middle" role="img" aria-label={`${s.lives ?? 0} of ${max} lives`}>
@@ -130,11 +141,11 @@ function HalveItStrip({ game }) {
 }
 
 // `hot` is the index of the player to light up: whoever is throwing, or the winner.
-export default function ModeBoard({ game, hot }) {
+export default function ModeBoard({ game, hot, showLegs = false }) {
   switch (game.mode) {
-    case 'Cricket': return <CricketBoard game={game} hot={hot} />
-    case 'Baseball': return <BaseballBoard game={game} hot={hot} />
-    case 'Killer': return <KillerBoard game={game} hot={hot} />
+    case 'Cricket': return <CricketBoard game={game} hot={hot} showLegs={showLegs && game.legs_to_win > 1} />
+    case 'Baseball': return <BaseballBoard game={game} hot={hot} showLegs={showLegs && game.legs_to_win > 1} />
+    case 'Killer': return <KillerBoard game={game} hot={hot} showLegs={showLegs && game.legs_to_win > 1} />
     case 'Halve It': return <HalveItStrip game={game} />
     default: return null
   }

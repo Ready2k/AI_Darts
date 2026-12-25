@@ -801,7 +801,8 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     if (!game || game.mode !== 'Gotcha') { prevGotchaRef.current = null; return }
     const cur = (game.players || []).map((p) => p.score ?? 0)
     const prev = prevGotchaRef.current
-    if (prev && prev.length === cur.length && cur.some((s, i) => s === 0 && prev[i] > 0)) {
+    if (prev && prev.length === cur.length && !/wins the (leg|set)/.test(game.message || '')
+      && cur.some((s, i) => s === 0 && prev[i] > 0)) {
       sound.ouch()
     }
     prevGotchaRef.current = cur
@@ -1044,7 +1045,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
 
           <div className="flex max-sm:flex-wrap gap-3 items-stretch px-4 pb-4 pt-2 z-30">
             {hasModeBoard(game) && game.mode !== 'Halve It' ? (
-              <div className="mx-auto w-full max-w-4xl"><ModeBoard game={game} hot={winnerIdx ?? activeIdx} /></div>
+              <div className="mx-auto w-full max-w-4xl"><ModeBoard game={game} hot={winnerIdx ?? activeIdx} showLegs /></div>
             ) : cinPlayers.map((cp, i) => (
               <Panel key={i} pl={cp} score={panelScore(game, players[i])} sub={panelSub(game, players[i])}
                 legs={players[i].legs} legsToWin={game.legs_to_win} stat={stat(players[i])}

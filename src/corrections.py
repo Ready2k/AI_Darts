@@ -61,6 +61,11 @@ class Corrections:
                 "pos": list(position) if position else None, "confidence": confidence})
         return list(visits.values())[::-1]
 
+    def last_thrower(self):
+        """Who threw the newest dart, as an index into `players`, or None. After
+        a leg that isn't always the player before `current`."""
+        return self.throws[self.dart_seq - 1]["p"] if self.dart_seq else None
+
     def correct_last(self, hit, position=None):
         """correct_dart() for the newest dart."""
         return self.correct_dart(self.dart_seq, hit, position)

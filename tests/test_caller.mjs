@@ -21,7 +21,7 @@ check('commentator is someone else', KOKORO_VOICES.every((v) => v.mate !== v.id 
 check('a phone keeps its voice', voiceFor('phone:Sam', 'bm_george') === voiceFor('phone:Sam', 'bm_george') && voiceFor('phone:Sam', 'bm_george') !== 'bm_george')
 
 const visit = (points, extra = {}) => ({
-  mode: 'X01', dart_seq: 6, current: 1, turn: [], message: '', players: [{ name: 'Sam', score: 400 }, { name: 'Kim', score: 380 }],
+  mode: 'X01', dart_seq: 6, current: 1, last_thrower: 0, turn: [], message: '', players: [{ name: 'Sam', score: 400 }, { name: 'Kim', score: 380 }],
   display_turn: points.map((p) => ({ points: p, label: String(p) })), ...extra })
 const support = (game) => supportFor({}, game, () => 0)
 check('low score', support(visit([5, 1, 1])) === 'supportLow')

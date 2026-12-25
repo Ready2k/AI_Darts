@@ -81,6 +81,7 @@ class BaseGame(Corrections):
 
         self.current = 0
         self.leg_starter = 0
+        self.leg_no = 1
         self.round_no = 1
         self.turn = []
         self.turn_pos = []
@@ -103,7 +104,8 @@ class BaseGame(Corrections):
     # ── subclass hooks ──────────────────────────────────────────────────────
 
     def _init_players(self):
-        """Set up per-player mode state."""
+        """Set up a leg: every player's score and mode state, and anything else
+        the mode changes during one. Runs again at the start of each leg."""
 
     def _apply(self, player, hit):
         """Apply one dart to `player`. Return (points_scored, message).
@@ -149,6 +151,7 @@ class BaseGame(Corrections):
             return self._event(hit, turn_over=False, message="Game over")
 
         self._push_undo(hit, position, confidence)
+        leg = self.leg_no
         p = self.player
         points, msg = self._apply(p, hit)
         p.total_points += points
@@ -161,30 +164,58 @@ class BaseGame(Corrections):
         self.turn_conf.append(confidence)
         self.message = msg
 
-        match_won = self.over
+        match_won = self.over         # this leg is won; _finish_leg() decides the match
         turn_over = match_won or len(self.turn) >= 3 or self._visit_should_end(p)
         if turn_over and not match_won:
             self._end_turn()
         elif match_won:
             p.total_darts += len(self.turn)
+            self._finish_leg()
 
-        return self._event(hit, turn_over=turn_over, match_won=match_won,
-                           message=msg)
+        return self._event(hit, turn_over=turn_over, message=self.message,
+                           leg_won=self.leg_no != leg or self.over)
 
     def _end_turn(self):
         p = self.player
         p.total_darts += len(self.turn)
         self._advance_player()
+        if self.over:
+            self._finish_leg()
 
-    def _advance_player(self):
+    def _finish_leg(self):
+        """The modes play one leg and set `winner` when it is won. Count that leg,
+        and start another one if it doesn't win the match."""
+        p = self.winner
+        p.legs += 1
+        set_won = p.legs >= self.legs_to_win
+        if set_won:
+            p.sets += 1
+            for q in self.players:
+                q.legs = 0
+            if p.sets >= self.sets_to_win:
+                return
+        self.winner = None
+        if self.turn:                 # won mid-visit, so the visit is still open
+            self._close_visit()
+        self.leg_no += 1
+        self.leg_starter = (self.leg_starter + 1) % len(self.players)
+        self.current = self.leg_starter
+        self.round_no = 1
+        self._init_players()
+        self.message = f"{p.name} wins the {'set' if set_won else 'leg'}"
+
+    def _close_visit(self):
         self.visit_no += 1
         self._last_visit_turn = list(self.turn)
         self._last_visit_pos = list(self.turn_pos)
         self._last_visit_conf = list(self.turn_conf)
-        self.current = (self.current + 1) % len(self.players)
         self.turn = []
         self.turn_pos = []
         self.turn_conf = []
+
+    def _advance_player(self):
+        self._close_visit()
+        self.current = (self.current + 1) % len(self.players)
         self._begin_visit()
         if self.current == self.leg_starter:
             self.round_no += 1
@@ -253,6 +284,7 @@ class BaseGame(Corrections):
             "players": [{**p.__dict__} for p in self.players],
             "current": self.current,
             "leg_starter": self.leg_starter,
+            "leg_no": self.leg_no,
             "round_no": self.round_no,
             "turn": list(self.turn),
             "turn_pos": list(self.turn_pos),
@@ -278,6 +310,7 @@ class BaseGame(Corrections):
             player.__dict__.update(copy.deepcopy(data))
         self.current = snap["current"]
         self.leg_starter = snap["leg_starter"]
+        self.leg_no = snap["leg_no"]
         self.round_no = snap["round_no"]
         self.turn = list(snap["turn"])
         self.turn_pos = list(snap["turn_pos"])
@@ -297,16 +330,16 @@ class BaseGame(Corrections):
 
     # ── serialisation ────────────────────────────────────────────────────────
 
-    def _event(self, hit, turn_over, message, match_won=False):
+    def _event(self, hit, turn_over, message, leg_won=False):
         return {
             "dart": len(self.turn),
             "label": hit.label,
             "points": hit.points,
             "remaining": self.player.score if not turn_over else None,
             "bust": False,
-            "leg_won": match_won,
-            "set_won": match_won,
-            "match_won": match_won,
+            "leg_won": leg_won,
+            "set_won": leg_won and not any(p.legs for p in self.players),
+            "match_won": self.over,
             "turn_over": turn_over,
             "message": message,
         }
@@ -328,6 +361,7 @@ class BaseGame(Corrections):
             "current": self.current,
             "round": self.round_no,
             "visits": self.recent_visits(),
+            "last_thrower": self.last_thrower(),
             "darts_left": self.darts_left,
             "dart_seq": self.dart_seq,
             "turn": [
@@ -590,7 +624,8 @@ class KillerGame(BaseGame):
 
     def _init_players(self):
         for i, p in enumerate(self.players):
-            num = self.NUMBER_POOL[i % len(self.NUMBER_POOL)]
+            # Numbers drawn on the wheel last the whole match.
+            num = p.state.get("number") or self.NUMBER_POOL[i % len(self.NUMBER_POOL)]
             p.state = {"number": num, "lives": self.lives0, "killer": False,
                        "out": False, "arm": 0}
             p.score = self.lives0
@@ -694,10 +729,7 @@ class KillerGame(BaseGame):
         return p.state["out"]
 
     def _advance_player(self):
-        self.visit_no += 1
-        self._last_visit_turn = list(self.turn)
-        self._last_visit_pos = list(self.turn_pos)
-        self._last_visit_conf = list(self.turn_conf)
+        self._close_visit()
         n = len(self.players)
         nxt = self.current
         for _ in range(n):
@@ -705,9 +737,6 @@ class KillerGame(BaseGame):
             if not self.players[nxt].state["out"]:
                 break
         self.current = nxt
-        self.turn = []
-        self.turn_pos = []
-        self.turn_conf = []
 
     def mode_label(self):
         arm = "double to arm" if self.arm_mode == "double" else "3 marks to arm"
@@ -816,10 +845,10 @@ class GotchaGame(BaseGame):
 
     def __init__(self, player_names, target=301, legs_to_win=1, sets_to_win=1):
         self.target_score = max(50, int(target or 301))
-        self._bust = False
         super().__init__(player_names, legs_to_win, sets_to_win)
 
     def _init_players(self):
+        self._bust = False
         for p in self.players:
             p.score = 0
             p.state = {}
@@ -882,10 +911,11 @@ class BaseballGame(BaseGame):
     _undo_also = ("rounds",)
 
     def __init__(self, player_names, rounds=9, legs_to_win=1, sets_to_win=1):
-        self.rounds = max(1, min(20, rounds or 9))
+        self.innings = max(1, min(20, rounds or 9))
         super().__init__(player_names, legs_to_win, sets_to_win)
 
     def _init_players(self):
+        self.rounds = self.innings    # a tie adds extra innings, for that leg only
         for p in self.players:
             p.score = 0
             p.state = {"innings": []}
@@ -999,13 +1029,9 @@ class Bobs27Game(BaseGame):
                 p.state["target"] = self._target_label()
 
     def _advance_player(self):
-        self.visit_no += 1
+        self._close_visit()
         # Skip busted players, and keep round tracking correct even when the
         # leg starter is out (the base wrap check would never fire then).
-        self._last_visit_turn = list(self.turn)
-        self._last_visit_pos = list(self.turn_pos)
-        self._last_visit_conf = list(self.turn_conf)
-        self.turn, self.turn_pos, self.turn_conf = [], [], []
         n = len(self.players)
         nxt = self.current
         for _ in range(n):
@@ -1053,19 +1079,20 @@ class ScramGame(BaseGame):
     def __init__(self, player_names, legs_to_win=1, sets_to_win=1):
         if len(player_names) != 2:
             raise ValueError("Scram is a 2-player game")
-        self.half = 1
-        self.killed = set()
-        self._half_over = False
         super().__init__(player_names, legs_to_win, sets_to_win)
 
     def _init_players(self):
+        self.half = 1
+        self.killed = set()
+        self._half_over = False
         for i, p in enumerate(self.players):
             p.score = 0
-            p.state = {"role": "blocker" if i == 0 else "scorer"}
+            p.state = {"role": "blocker" if i == self.blocker_idx else "scorer"}
 
     @property
     def blocker_idx(self):
-        return 0 if self.half == 1 else 1
+        """Whoever starts the leg blocks first."""
+        return self.leg_starter if self.half == 1 else 1 - self.leg_starter
 
     def _set_roles(self):
         b = self.blocker_idx
@@ -1099,7 +1126,7 @@ class ScramGame(BaseGame):
     def _finish_half(self, p, label):
         self._half_over = True
         if self.half == 1:
-            scorer = self.players[1]
+            scorer = self.players[1 - self.blocker_idx]
             self.half = 2
             self.killed = set()
             self._set_roles()

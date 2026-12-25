@@ -484,6 +484,7 @@ class X01Game(Corrections):
                 for h, pos, conf in zip(disp_turn, disp_pos, d_conf)
             ],
             "visits": self.recent_visits(),
+            "last_thrower": self.last_thrower(),
             "turn_points": sum(h.points for h in self.turn),
             "checkout": self.checkout_hint(),
             "message": self.message,
