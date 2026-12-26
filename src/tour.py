@@ -183,7 +183,8 @@ def says(career, average):
         v = VENUES[at]
         return f"{v['name']} wants you", f"{took} You’ve earned it. {v['about']} They’re better there."
     if last["wins"] == last["of"]:
-        return "That’s the way", f"{took} {VENUES[last['venue']]['prize']} is yours."
+        prize = VENUES[last["venue"]]["prize"]
+        return "That’s the way", f"{took} And you win {prize[0].lower()}{prize[1:]}."
     if last["wins"]:
         return "So close", f"{took} You won {last['wins']} of {last['of']}. Next time you finish it."
     return "We go again", f"No shame in it. {took} Do a session with me before the next one."

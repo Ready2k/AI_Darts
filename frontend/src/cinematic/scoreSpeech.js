@@ -16,11 +16,6 @@ export function numberWords(n) {
 export const GAME_SHOT = { text: 'Game shot!', delivery: 'roar' }
 export const GAME_ON = { text: 'Game on!', delivery: 'big' }
 
-// A player's walk-on: "Introducing... Sam. The Slammer!"
-export const walkOnCall = (name, nick) => ({
-  text: `<speak>Introducing... <break time="200ms"/> ${name}. <break time="50ms"/> ${nick}!</speak>`, delivery: 'big',
-})
-
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 
 export function visitCall(total, { bust = false, legWon = false } = {}) {

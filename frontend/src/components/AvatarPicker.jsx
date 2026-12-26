@@ -4,6 +4,7 @@ import ArtStylePicker from './ArtStylePicker'
 import Avatar from './Avatar'
 import Dialog from './Dialog'
 import PersonaEditor from './PersonaEditor'
+import WalkOnPreview from '../cinematic/WalkOnPreview'
 import { getAllPersonas, getAvatar, isCustomId } from '../config/avatars'
 
 // The player's portrait; pressing it opens every persona to choose from.
@@ -52,7 +53,7 @@ export default function AvatarPicker({ selectedId, onChange, playerName, kit }) 
         </Dialog>
       )}
       {editing && (
-        <PersonaEditor persona={editing.persona} onSave={onSaved} onClose={() => setEditing(null)} />
+        <PersonaEditor persona={editing.persona} playerName={playerName} Preview={WalkOnPreview} onSave={onSaved} onClose={() => setEditing(null)} />
       )}
     </>
   )

@@ -1,11 +1,12 @@
-"""Record the caller's fixed lines: every score, every finish, the commentator's
-lines without a name in them.
+"""Record the caller's fixed lines: every score, every finish, the walk-ons and
+celebrations, and the commentator's lines without a name in them.
 
 Making a line takes the browser a few seconds, which is too slow for a score, so
 these ship with the app as frontend/public/voices/<voice>.bin (one small mp3
 after another) and <voice>.json (which bytes hold which line). Run it again after changing the wording
-in scoreSpeech.js or commentary.js, or a speed in voices.js. A line that isn't
-in a pack still works; it is just made on the spot.
+in scoreSpeech.js, showSpeech.js or commentary.js, or a speed in voices.js: only
+new lines are recorded, the others are kept (add --all to record every one
+again). A line that isn't in a pack still works; it is just made on the spot.
 
 Needs ffmpeg, node, `npm install` done in frontend/, and
     pip install kokoro-onnx soundfile
@@ -47,9 +48,10 @@ def lines():
               if (r := checkout.suggest(score, darts, double_out))}
     script = """
         import { callerLines } from './src/cinematic/scoreSpeech.js'
+        import { showLines } from './src/cinematic/showSpeech.js'
         import { commentatorLines } from './src/cinematic/commentary.js'
         import { DELIVERY } from './src/cinematic/voices.js'
-        const all = [...callerLines(JSON.parse(process.argv[1])), ...commentatorLines()]
+        const all = [...callerLines(JSON.parse(process.argv[1])), ...showLines(), ...commentatorLines()]
         console.log(JSON.stringify(all.map((l) => ({ text: l.text, speed: DELIVERY[l.delivery].speed }))))"""
     out = subprocess.run(["node", "--input-type=module", "-e", script, json.dumps(sorted(routes))],
                          cwd=FRONTEND, check=True, capture_output=True, text=True).stdout
@@ -75,34 +77,48 @@ def mp3(pcm):
                           input=pcm.tobytes(), check=True, capture_output=True).stdout
 
 
-def record(model, voice):
+def recorded(voice):
+    """The clips already made: {"speed|text": mp3}."""
+    if not (OUT / f"{voice}.json").exists():
+        return {}
+    data = (OUT / f"{voice}.bin").read_bytes()
+    index = json.loads((OUT / f"{voice}.json").read_text("utf-8"))
+    return {key: data[at:at + size] for key, (at, size) in index.items()}
+
+
+def record(model, voice, everything=False):
     style = np.fromfile(FRONTEND / f"node_modules/kokoro-js/voices/{voice}.bin", np.float32).reshape(-1, 1, 256)
     lang = "en-gb" if voice[0] == "b" else "en-us"
-    todo = [(x, phonemes(x["text"], lang)) for x in lines()]
+    wanted = {f"{x['speed']}|{x['text']}": x for x in lines()}
+    kept = {} if everything else {k: v for k, v in recorded(voice).items() if k in wanted}
+    todo = [(k, x["speed"], phonemes(x["text"], lang)) for k, x in wanted.items() if k not in kept]
     options = onnxruntime.SessionOptions()
     options.intra_op_num_threads = 1
     session = onnxruntime.InferenceSession(model, options)
 
     def make(item):
-        line, said = item
+        _, speed, said = item
         ids = [DEFAULT_VOCAB[c] for c in said if c in DEFAULT_VOCAB]
         return trim(session.run(None, {"tokens": [[0, *ids, 0]], "style": style[len(ids)],
-                                       "speed": np.array([line["speed"]], np.float32)})[0].ravel())
+                                       "speed": np.array([speed], np.float32)})[0].ravel())
 
-    index, clips, at = {}, [], 0
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        for n, ((line, _), clip) in enumerate(zip(todo, pool.map(lambda x: mp3(make(x)), todo))):
-            index[f"{line['speed']}|{line['text']}"] = [at, len(clip)]
-            clips.append(clip)
-            at += len(clip)
+        for n, ((key, *_), clip) in enumerate(zip(todo, pool.map(lambda x: mp3(make(x)), todo))):
+            kept[key] = clip
             if n % 100 == 0:
                 print(f"{voice}: {n} of {len(todo)}", flush=True)
+    index, clips, at = {}, [], 0
+    for key in wanted:
+        index[key] = [at, len(kept[key])]
+        clips.append(kept[key])
+        at += len(kept[key])
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / f"{voice}.bin").write_bytes(b"".join(clips))
     (OUT / f"{voice}.json").write_text(json.dumps(index, separators=(",", ":")), "utf-8")
-    print(f"{voice}: {len(todo)} lines, {at / 1e6:.1f} MB")
+    print(f"{voice}: {len(todo)} new of {len(index)} lines, {at / 1e6:.1f} MB")
 
 
 if __name__ == "__main__":
-    for name in sys.argv[2:]:
-        record(sys.argv[1], name)
+    model_path, *names = [a for a in sys.argv[1:] if a != "--all"]
+    for name in names:
+        record(model_path, name, everything="--all" in sys.argv)

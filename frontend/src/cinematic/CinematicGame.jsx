@@ -3,22 +3,28 @@
 // the live game state pushed over the WebSocket plus the shared throw-animation
 // state from App. It reuses the broadcast presentational parts (walk-on cards,
 // flanking caricatures, lower-third score panels) and the cin-* stylesheet.
-import { useState, useEffect, useEffectEvent, useRef, useCallback } from 'react'
+import { useState, useEffect, useEffectEvent, useReducer, useRef, useCallback } from 'react'
 import { Volume2, VolumeX, Move, Pause, Play, Maximize2, Minimize2, Undo2 } from 'lucide-react'
 import BroadcastBoard from './BroadcastBoard'
-import { CSS, WalkOnCard, RulesCard, H2HCard, SideChar, Panel, Confetti, WinReplay } from './broadcastParts'
+import { CSS, RulesCard, SideChar, Panel, WinReplay } from './broadcastParts'
 import { themeFor } from './modeThemes'
 import { dartTilt, toBoardDarts } from './geometry'
-import CrowdRow from '../art/CrowdRow'
 import KillerSpin from './KillerSpin'
-import { sound, crowd } from './audio'
+import { sound } from './audio'
+import * as hall from './hall'
+import ShowStage from './ShowStage'
+import { BLANK, makeShow } from './show'
+import { nameLine, nickLine, nth, wonLine } from './showSpeech'
 import { commentaryOn, commentatorLines, pickLine } from './commentary'
-import { GAME_ON, walkOnCall } from './scoreSpeech'
+import { GAME_ON } from './scoreSpeech'
 import { callsFinish, useFinishCall } from '../hooks/useFinishCall'
+import { useCrowd } from '../hooks/useCrowd'
 import { useIntroStage } from '../hooks/useIntroStage'
 import { useSupport } from '../hooks/useSupport'
 import { getAvatar, NEMESIS_NAME } from '../config/avatars'
 import { wearKit } from '../config/looks'
+import { venueOf } from '../config/venues'
+import { walkLength, walkOnOf } from '../config/walkons'
 import { ThrowState } from '../config/timing'
 import { API_URL } from '../config/api'
 import { load, store } from '../config/storage'
@@ -29,7 +35,7 @@ import Winner from '../components/Winner'
 import CorrectBar from '../components/CorrectBar'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useReaction } from '../hooks/useReaction'
-import { analyzeCheckoutAttempt, boardTargets, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, lastThrower, panelScore, panelSub } from '../gameInfo'
+import { analyzeCheckoutAttempt, boardTargets, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, lastThrower, panelScore, panelSub, winStats } from '../gameInfo'
 
 const RULES_DWELL = 9000   // ms the rules stay up when nobody is there to press the button
 
@@ -195,8 +201,8 @@ function toCinPlayer(p, idx, avatarMap, kit) {
     color: COLORS[idx] || COLORS[0],
     cardBg: av.bg,
     theme: av.theme,
+    walkOn: walkOnOf(av),
     catchphrase: av.catchphrase || null,
-    bio: p.darts > 0 ? `Average ${p.avg}` : 'Stepping up to the oche',
   }
 }
 
@@ -267,25 +273,34 @@ function activeProgress(game, i) {
   return null
 }
 
+// Who walked on last: a rematch gets the short version.
+let walkedLast = null
+
+// The line under a player's name while they wait behind the door.
+function factAbout(p, record) {
+  if (!record?.played) return p.is_ai ? 'Plays without nerves, or arms' : 'First match on this stage'
+  const average = record.average ? `, averaging ${Math.round(record.average)}` : ''
+  return `Won ${record.won} of ${record.played}${average}`
+}
+
 export default function CinematicGame({ game, avatarMap = {}, animState, throwing, config, cameraSrc, handsFree = false, onExit, onNavigate, onPause }) {
   const input = useBoardInput(game, config)
   const reaction = useReaction(game)
   const [muted, setMuted] = useState(!sound.enabled)
   const [isFullscreen, setIsFullscreen] = useState(false)
-  const [phase, setPhase] = useState('match') // 'walkon' | 'match'
-  useFinishCall(game, phase === 'match')
+  const [phase, setPhase] = useState('match') // 'walkon' | 'h2h' | 'rules' | 'spin' | 'match'
+  const [celebrating, setCelebrating] = useState(null)  // the dart_seq that won a set, while that is shown
   const [walkonIdx, setWalkonIdx] = useState(0)
   const [bigCall, setBigCall] = useState(null)
-  const [crowdReact, setCrowdReact] = useState(false)  // visual crowd roar bounce
-  const [winScene, setWinScene] = useState(null)       // { winnerIdx, pos, replaying } once per game-over
-  const [h2h, setH2h] = useState(null)                 // head-to-head record (2-player only)
-  const h2hRef = useRef(null)                          // mirror for use inside timers
+  const [winScene, setWinScene] = useState(null)       // { winnerIdx, pos, step: 'replay' | 'final' | 'result' } once per game-over
+  const [arrivedLate] = useState(() => !!game?.over)   // opened on a finished match: only the result
 
   const winFiredRef = useRef(null)   // game-over signature already shown (once-only guard)
 
   const seenSigRef = useRef(null)
-  const crowdReactTimer = useRef(null)
-  const walkTimers = useRef([])
+  const setTimer = useRef(null)
+  const intro = useRef(0)            // goes up when the introductions are cut short
+  const chantRef = useRef(null)      // the winner's name in a few voices, once somebody is close to a set
   const prevSeqRef = useRef(game?.dart_seq ?? 0)
   const bigCallTimer = useRef(null)
   const prevKillerRef = useRef(null)
@@ -294,9 +309,16 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   const prevTurnRef = useRef(null)
   const turnIntroTimer = useRef(null)   // defers the next-player call so the visit total speaks first
   const prevProgressRef = useRef(null)
-  const prevCheckoutRef = useRef(false)
   const wasOnCheckoutRef = useRef(false)   // owned by the big-call effect (miss detection)
   const prevLeaderRef = useRef(null)
+
+  // The arena and the scenes played in it.
+  const showRef = useRef(null)
+  const [scene, setScene] = useReducer((s, patch) => ({ ...s, ...patch }), BLANK)
+  const [getArena] = useState(() => () => showRef.current?.arena())
+  const [getActors] = useState(() => () => showRef.current.actors())
+  const [show] = useState(() => makeShow({ ui: setScene, getArena, getActors }))
+  const venue = venueOf(game)
 
   // ── Draggable camera inset ────────────────────────────────────────────────
   // Position is the inset's top-left within the board stage, in px. null = the
@@ -361,6 +383,61 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     (game?.mode ?? '') + ':' + (game?.start_score ?? '') + ':' + (game?.lives ?? game?.rounds ?? '')
   const isFresh = !!game && !game.over && (game.dart_seq ?? 0) === 0
 
+  const showRules = () => {
+    intro.current++
+    setPhase('rules')
+    sound.say(rulesFor(game).say, { rate: 0.96, priority: true })
+  }
+
+  // Every player walks on, two of them then face each other, and the rules follow.
+  // Each step takes as long as it takes: show.js waits for the voices.
+  const introduce = async (from, facts) => {
+    const mine = ++intro.current
+    const cut = () => mine !== intro.current
+    const length = walkLength()
+    const who = players.map((p) => p.name).join('\n')
+    // Several long walk-ons in a row would keep everybody waiting.
+    const brief = length === 'short' || players.length > 2 || walkedLast === who
+    if (length !== 'off') {
+      for (let i = from; i < players.length; i++) {
+        setWalkonIdx(i)
+        setPhase('walkon')
+        const { records } = await facts
+        if (cut()) return
+        const record = records.find((r) => r.name === players[i].name)
+        if (!await show.play('walk', { venue, players: cinPlayers, i, first: i === 0, brief, fact: factAbout(players[i], record) }) || cut()) return
+      }
+      walkedLast = who
+      const { h2h } = await facts
+      if (cut()) return
+      if (h2h) {
+        setPhase('h2h')
+        if (!await show.play('face', { venue, players: cinPlayers, h2h }) || cut()) return
+      }
+    }
+    showRules()
+  }
+  const factsRef = useRef(null)
+  const begin = useEffectEvent(() => {
+    sound.stop()
+    const get = (path) => fetch(`${API_URL}${path}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    const [a, b] = players
+    const known = Promise.all([
+      get('/leaderboard'),
+      players.length === 2 ? get(`/h2h?a=${encodeURIComponent(a.name)}&b=${encodeURIComponent(b.name)}`) : null,
+    ]).then(([records, h2h]) => ({ records: Array.isArray(records) ? records : [], h2h }))
+    // No match waits for its trivia.
+    factsRef.current = Promise.race([known, new Promise((r) => setTimeout(r, 1500, { records: [], h2h: null }))])
+    // Lines with these names in them take a while to make, so start now.
+    if (walkLength() !== 'off') for (const pl of cinPlayers) for (const l of [nickLine(pl.nick), nameLine(pl.name)]) sound.prepare(l.text, l)
+    sound.prepare(rulesFor(game).say, { rate: 0.96 })
+    for (const p of players) {
+      if (!p.is_ai) sound.prepare(`${p.name}.`, { delivery: 'tense' })
+      if (commentaryOn()) for (const l of commentatorLines(p.name, p.is_ai)) sound.prepare(l.text, l)
+    }
+    introduce(0, factsRef.current)
+  })
+
   useEffect(() => {
     if (!game) return
     // A rematch has the same signature, so forget it once a match is over.
@@ -368,131 +445,55 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     if (sig === seenSigRef.current) return
     seenSigRef.current = sig
 
-    walkTimers.current.forEach(clearTimeout)
-    walkTimers.current = []
+    if (isFresh && players.length >= 1) queueMicrotask(begin)
+    else setTimeout(() => setPhase('match'), 0)
+  }, [sig, isFresh, game, players.length])
 
-    // Walk-on: every player gets a 3s blister-pack card, then a rules card
-    // explaining the mode, then play. The camera feed is mounted throughout
-    // (see render) so it warms up during the intro. Deferred (setTimeout 0) to
-    // avoid synchronous setState.
-    if (isFresh && players.length >= 1) {
-      const intro = cinPlayers
-      const rules = rulesFor(game)
-      const announce = (pl) => {
-        sound.cheer(false)
-        sound.walkOnTheme(pl.theme)   // persona entrance sting
-        const call = walkOnCall(pl.name, pl.nick)
-        sound.say(call.text, { ...call, priority: true })
-        if (pl.catchphrase) sound.say(pl.catchphrase, { who: 'mate', delivery: 'excited', priority: true })
-      }
-      sound.stop()
-      // Lines with these names in them take a while to make, so start now.
-      for (const pl of intro) {
-        const call = walkOnCall(pl.name, pl.nick)
-        sound.prepare(call.text, call)
-        if (pl.catchphrase) sound.prepare(pl.catchphrase, { who: 'mate', delivery: 'excited' })
-      }
-      sound.prepare(rules.say, { rate: 0.96 })
-      for (const p of players) {
-        if (!p.is_ai) sound.prepare(`${p.name}.`, { delivery: 'tense' })
-        if (commentaryOn()) for (const l of commentatorLines(p.name, p.is_ai)) sound.prepare(l.text, l)
-      }
-      // Card dwell tracks the announcement length: a player with a catchphrase
-      // gets a longer beat, so the spoken intros don't drift behind the cards
-      // across a 3-6 player field.
-      let walkAt = 0
-      intro.forEach((pl, i) => {
-        walkTimers.current.push(setTimeout(() => {
-          setPhase('walkon'); setWalkonIdx(i); announce(pl)
-        }, walkAt))
-        walkAt += pl.catchphrase ? 4400 : 3200
+  // ── What the arena shows ──────────────────────────────────────────────────
+  // A set is celebrated until it has been, or until the next dart or an undo.
+  if (celebrating != null && celebrating !== game?.dart_seq) setCelebrating(null)
+  const celebration = winScene?.step === 'final' ? 'final'
+    : phase === 'match' && celebrating != null && !throwing && !game.over ? 'set' : null
+  const live = phase === 'match' && !celebration
+  const playScene = useEffectEvent(() => {
+    const winner = celebration === 'final' ? winScene.winnerIdx : lastThrower(game)
+    const p = players[winner]
+    if (celebration === 'set') {
+      return show.play('set', { venue, players: cinPlayers, winner, sets: players.map((q) => q.sets ?? 0), chant: chantRef.current })
+    }
+    return show.play('final', {
+      venue, players: cinPlayers, winner, title: `${p.name} wins`.toUpperCase(), stats: winStats(game, p).slice(0, 4),
+      final: !!game.tour?.final, brief: p.is_ai || walkLength() !== 'full',
+    })
+  })
+  useEffect(() => {
+    if (celebration) {
+      playScene().then((done) => {
+        if (!done) return
+        if (celebration === 'set') setCelebrating(null)
+        else setWinScene((w) => w && { ...w, step: 'result' })
       })
-      const afterWalkons = walkAt
-      const showRules = () => {
-        setPhase('rules')
-        sound.cheer(false)
-        sound.say(rules.say, { rate: 0.96, priority: true })
-      }
-      // For 2-player games, slot a brief "tale of the tape" H2H card between the
-      // walk-ons and the rules. Fetch is fire-and-forget; if it fails or there's
-      // no data the card simply renders nothing and we fall straight to rules —
-      // the match is never blocked.
-      const twoUp = players.length === 2
-      if (twoUp) {
-        const [pa, pb] = players
-        h2hRef.current = null
-        // Deferred (microtask) so we don't setState synchronously in the effect.
-        Promise.resolve().then(() => setH2h(null))
-        fetch(`${API_URL}/h2h?a=${encodeURIComponent(pa.name)}&b=${encodeURIComponent(pb.name)}`)
-          .then((r) => r.ok ? r.json() : null)
-          .then((d) => { if (d) setH2h(d) })
-          .catch(() => {})
-        const H2H_DWELL = 4500
-        walkTimers.current.push(setTimeout(() => {
-          // If the fetch failed entirely, skip the card and go straight to rules
-          // so we never show a blank screen.
-          const data = h2hRef.current
-          if (!data) { showRules(); return }
-          setPhase('h2h')
-          // A short needle line — revenge match vs first meeting.
-          if (!data.never_met) {
-            sound.say(`<speak>A rivalry <prosody pitch="+1st">renewed.</prosody> <break time="300ms"/> ${pa.name} versus ${pb.name}.</speak>`, { who: 'mate', delivery: 'tense' })
-          } else {
-            sound.say(`<speak>First meeting — <break time="200ms"/> <prosody pitch="+1st">${pa.name}</prosody> against <prosody pitch="+1st">${pb.name}.</prosody></speak>`, { who: 'mate', delivery: 'tense' })
-          }
-          walkTimers.current.push(setTimeout(showRules, H2H_DWELL))
-        }, afterWalkons))
-      } else {
-        // Rules card stays up until the user clicks "Let's play" — no auto-close.
-        walkTimers.current.push(setTimeout(showRules, afterWalkons))
-      }
-    } else {
-      walkTimers.current.push(setTimeout(() => setPhase('match'), 0))
-    }
-  }, [sig, isFresh, game, players.length, cinPlayers])
+    } else if (phase === 'match') show.rest('match', venue)
+    else if (phase === 'rules' || phase === 'spin') show.rest('hall', venue)
+  }, [celebration, phase, venue, show])
+  useEffect(() => () => show.stop(), [show])
+  useCrowd(game, live && !winScene, getArena)
+  useFinishCall(game, live)
 
-  useEffect(() => { h2hRef.current = h2h }, [h2h])
-
-  useEffect(() => () => walkTimers.current.forEach(clearTimeout), [])
-
-  // ── Crowd ambience bed ────────────────────────────────────────────────────
-  // Start the looping crowd murmur once the match is live; tear it down when we
-  // leave 'match' (rules/spin/walk-on) and on unmount. roar()/hush() are fired
-  // from the big-call and checkout effects below.
+  // The crowd can only chant a name it has rehearsed: a few voices saying it,
+  // made while the player is throwing for the set.
+  const setBeckons = game?.sets_to_win > 1 && !!game?.checkout && !game.over
+    && (players[game.current]?.legs ?? 0) + 1 >= game.legs_to_win ? players[game.current].name : null
   useEffect(() => {
-    if (phase === 'match') {
-      crowd.start()
-      crowd.setIntensity(0.45)
-    } else {
-      crowd.stop()
-    }
-    return () => crowd.stop()
-  }, [phase])
+    if (setBeckons) chantRef.current = sound.voices(`${setBeckons}!`, ['fan:0', 'fan:1', 'fan:2', 'fan:3'], { delivery: 'big' })
+  }, [setBeckons])
 
-  // ── Checkout hush ─────────────────────────────────────────────────────────
-  // When a player is on a finish (game.checkout present), drop the crowd to a
-  // tense near-silence; restore the resting intensity once the checkout clears.
-  useEffect(() => {
-    if (phase !== 'match') { prevCheckoutRef.current = false; return }
-    const onCheckout = !!game?.checkout && !game?.over
-    if (onCheckout && !prevCheckoutRef.current) {
-      crowd.hush()
-    } else if (!onCheckout && prevCheckoutRef.current) {
-      crowd.setIntensity(0.45)   // restore murmur after the attempt
-    }
-    prevCheckoutRef.current = onCheckout
-  }, [game, phase])
-
-  const skipIntro = () => {
-    walkTimers.current.forEach(clearTimeout)
-    walkTimers.current = []
-    sound.stop()
-    sound.say(rulesFor(game).say, { rate: 0.96, priority: true })
-    setPhase('rules')
-  }
+  const skipIntro = () => { sound.stop(); showRules() }
+  const skipWalkOn = () => { sound.stop(); introduce(walkonIdx + 1, factsRef.current) }
 
   const beginPlay = () => {
-    sound.cheer(false)
+    intro.current++
+    setTimeout(() => hall.shout('cheer', 0.7), 300)
     sound.say(GAME_ON.text, { ...GAME_ON, priority: true })
     setPhase('match')
   }
@@ -500,8 +501,8 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   // User confirms the rules card → Killer goes to the spin-the-wheel number
   // pick first; every other mode starts play immediately.
   const startMatch = () => {
-    walkTimers.current.forEach(clearTimeout)
-    walkTimers.current = []
+    intro.current++
+    if (phase !== 'rules') sound.stop()
     if ((game?.mode) === 'Killer') {
       sound.say('<speak><prosody rate="fast" pitch="+2st">Spin for your numbers!</prosody></speak>', { delivery: 'lift', priority: true })
       setPhase('spin')
@@ -511,19 +512,20 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   }
 
   // With phones in hand nobody is at this screen to press "Let's play", so the
-  // rules card moves on by itself, and at once if a dart is already in. A dart
-  // also ends Killer's wheel, because numbers can't change after it.
+  // rules card moves on by itself. A dart ends the introductions at once, and
+  // Killer's wheel too, because numbers can't change after it.
   const advance = () => (phase === 'spin' ? beginPlay() : startMatch())
-  const moveOn = useEffectEvent(advance)
   const dartIn = (game?.dart_seq ?? 0) > 0
+  const moveOn = useEffectEvent(() => (dartIn ? beginPlay() : advance()))
   useEffect(() => {
-    if (phase === 'match' || (phase === 'spin' ? !dartIn : !handsFree || (!dartIn && phase !== 'rules'))) return undefined
+    if (phase === 'match' || (!dartIn && !(handsFree && phase === 'rules'))) return undefined
     const t = setTimeout(moveOn, dartIn ? 0 : RULES_DWELL)
     return () => clearTimeout(t)
   }, [handsFree, phase, dartIn])
 
   // Phones can press "Let's play" and "Start game" too.
-  useIntroStage(phase === 'match' ? null : phase === 'spin' ? 'spin' : 'cards', game?.party?.go, advance, sig)
+  useIntroStage(phase === 'match' ? (celebration === 'set' ? 'show' : null) : phase === 'spin' ? 'spin' : 'cards', game?.party?.go, advance, sig,
+    phase === 'walkon' ? players[walkonIdx]?.name : null)
 
   // ── Big-call overlay on visit completion (180 / game shot) ────────────────
   useEffect(() => {
@@ -599,8 +601,10 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       call = { ...th.win }
       line = pickLine('win', { name: game.winner || 'The winner' })
     }
-    else if (/wins the set/i.test(msg)) call = { text: 'GAME SHOT', sub: 'AND THE SET' }
-    else if (/wins the leg/i.test(msg)) call = { text: 'GAME SHOT', sub: 'THE LEG' }
+    else if (/wins the leg/i.test(msg)) {
+      const n = game.players.reduce((sum, p) => sum + (p.legs ?? 0), 0)
+      call = { text: 'Game shot', sub: `${nth(n).replace(/^./, (c) => c.toUpperCase())} leg, ${thrower}`, leg: n }
+    }
     else if (/SHANGHAI/i.test(msg)) call = { text: 'SHANGHAI', sub: 'INSTANT WIN' }
     // Halve It: the chop landed — big red call with the surviving total.
     else if (mode === 'Halve It' && /HALVED to (\d+)/.test(msg)) {
@@ -654,49 +658,35 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     else if (x01 && total === 180) { call = { text: '180', sub: 'MAXIMUM' }; line = pickLine('visitTotal', { name: thrower }) }
     else if (x01 && total >= 100) { call = { text: String(total), sub: 'BIG SCORE' }; line = pickLine('visitTotal', { name: thrower }) }
 
+    // A set gets a scene of its own, after the call for a finish worth one.
+    if (/wins the set/i.test(msg)) {
+      clearTimeout(setTimer.current)
+      setTimer.current = setTimeout(() => setCelebrating(seq), call ? 3000 : 0)
+    }
+    if (call?.leg) {
+      sound.say(wonLine('leg', call.leg).text, { ...wonLine('leg', call.leg), priority: true })
+      sound.say(nameLine(thrower).text, { ...nameLine(thrower), priority: true })
+    }
+
     if (call) {
-      let roarType = 'normal'
-      if (feat && feat.text === 'NINE DARTER') {
-        roarType = 'nine-darter'
-      } else if (game.over) {
-        roarType = 'win'
-      } else if (x01 && total === 180) {
-        roarType = '180'
-      }
-      crowd.roar(roarType)   // crowd swells on every big moment (audio)
-      
-      if (roarType === '180') {
-        setTimeout(() => crowd.singChant('stand-up'), 1500)
-      } else if (roarType === 'win' || roarType === 'nine-darter') {
-        setTimeout(() => crowd.singChant('chase-the-sun'), 1500)
-      }
-      // Visual partner: bounce the crowd silhouettes. Re-arm so back-to-back
-      // big calls each retrigger the bounce. Deferred (setTimeout 0) to avoid a
-      // synchronous setState inside the effect body.
-      clearTimeout(crowdReactTimer.current)
-      setTimeout(() => {
-        setCrowdReact(false)
-        requestAnimationFrame(() => setCrowdReact(true))
-      }, 0)
-      crowdReactTimer.current = setTimeout(() => setCrowdReact(false), 1200)
       if (line) sound.remark(line, { delivery: call.elim ? 'warm' : 'excited', priority: priorityLine || !!game.over })
       clearTimeout(bigCallTimer.current)
       // Deferred to avoid synchronous setState inside the effect body.
       setTimeout(() => setBigCall(call), 0)
       // Feats linger a touch longer than the standard 2.2s big call.
-      bigCallTimer.current = setTimeout(() => setBigCall(null), call.feat ? 3000 : 2200)
+      bigCallTimer.current = setTimeout(() => setBigCall(null), call.feat ? 3000 : call.leg ? 3600 : 2200)
     }
   }, [game])
 
-  useSupport(game, phase === 'match')
+  useSupport(game, live)
 
-  useEffect(() => () => { clearTimeout(bigCallTimer.current); clearTimeout(crowdReactTimer.current); clearTimeout(turnIntroTimer.current) }, [])
+  useEffect(() => () => { clearTimeout(bigCallTimer.current); clearTimeout(setTimer.current); clearTimeout(turnIntroTimer.current) }, [])
 
   // ── Win-moment finale (visual only) ───────────────────────────────────────
-  // On game-over, after the themed big-call has had its moment, raise the shared
-  // win scene: a slow-mo replay of the winning dart (board position from
-  // game.last_dart_pos, falling back to the last display_turn dart with a pos),
-  // then the winner card with real stats. Guarded so it fires exactly once per
+  // On game-over, after the themed big-call has had its moment: a slow-mo replay
+  // of the winning dart (board position from game.last_dart_pos, falling back to
+  // the last display_turn dart with a pos), the celebration in the arena, then the
+  // winner card with real stats. Guarded so it fires exactly once per
   // game-over — keyed on the winner name so a fresh game (winner cleared) re-arms
   // it. The commentary's `win` line owns the audio.
   const winTimerRef = useRef(null)
@@ -728,9 +718,9 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     // Defer until the big-call/confetti beat has played (it lives ~2.2s).
     clearTimeout(winTimerRef.current)
     winTimerRef.current = setTimeout(() => {
-      setWinScene({ winnerIdx: wIdx, pos, replaying: !!pos })
-    }, 2400)
-  }, [game, players])
+      setWinScene({ winnerIdx: wIdx, pos, step: arrivedLate ? 'result' : pos ? 'replay' : 'final' })
+    }, arrivedLate ? 0 : 2400)
+  }, [game, players, arrivedLate])
 
   useEffect(() => () => clearTimeout(winTimerRef.current), [])
 
@@ -815,7 +805,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   // active player needs ("{player} needs 1"); within a turn, play a success cue
   // the instant their progress advances (e.g. ATC idx ↑, Shanghai score ↑). ───
   useEffect(() => {
-    if (phase !== 'match' || !game || game.over) {
+    if (!live || !game || game.over) {
       prevTurnRef.current = null
       prevProgressRef.current = null
       clearTimeout(turnIntroTimer.current)
@@ -857,14 +847,14 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       sound.kerching()   // they hit what they needed
     }
     prevProgressRef.current = prog
-  }, [game, phase])
+  }, [game, live])
 
   // ── Lead-change call (X01) ────────────────────────────────────────────────
   // Track who's nearest a finish (lowest score). When the leader changes mid-
   // match, the co-commentator (lower pitch) calls it. Only fires once a few
   // darts are in so the start-of-leg tie doesn't trigger it.
   useEffect(() => {
-    if (phase !== 'match' || !game || game.over || (game.mode ?? 'X01') !== 'X01') {
+    if (!live || !game || game.over || (game.mode ?? 'X01') !== 'X01') {
       prevLeaderRef.current = null
       return
     }
@@ -877,7 +867,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       sound.remark(pickLine('leadChange', { leader }), { delivery: 'excited' })
     }
     prevLeaderRef.current = leader
-  }, [game, phase])
+  }, [game, live])
 
   // ── Full-screen focus mode ────────────────────────────────────────────────
   // Puts the cinematic stage itself into browser fullscreen (Fullscreen API,
@@ -944,28 +934,28 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
 
   return (
     <div ref={stageRef}
-      className={`relative w-full h-dvh overflow-hidden bg-pit text-sisal ${crowdReact ? 'cin-crowd-react' : ''}`}>
+      className="relative w-full h-dvh overflow-hidden bg-pit text-sisal">
       <style>{CSS}</style>
-      <div className="cin-bg" />
-      <div className="cin-spot cin-spot-a" />
-      <div className="cin-spot cin-spot-b" />
-      {/* Crowd silhouettes: a darkened band low on the stage, behind the board
-          and the SideChar panels (z below them). Idle sway always; bounces when
-          the root carries .cin-crowd-react on a big moment. */}
-      <div className="cin-crowd">
-        <div className="cin-crowd-sway w-full h-full">
-          <CrowdRow accent={theme.accent} />
-        </div>
-      </div>
+      <ShowStage ref={showRef} players={cinPlayers} scene={scene} playing={!!celebration || phase === 'walkon' || phase === 'h2h'} />
+      {/* Keeps the top bar readable in the brighter rooms. */}
+      <div className="absolute inset-x-0 top-0 h-28 z-20 pointer-events-none bg-gradient-to-b from-pit/90 to-transparent" />
 
       {/* Top bar */}
       <div className="absolute top-0 inset-x-0 flex flex-wrap items-center gap-2 px-4 py-3 z-50">
         <h1 className="heading mr-auto">{gameTitle(game)}</h1>
         <AutodartsStatus status={game.autodarts} />
         {(phase === 'walkon' || phase === 'h2h') && (
-          <button type="button" onClick={skipIntro} className="btn">Skip to rules</button>
+          <>
+            {phase === 'walkon' && walkonIdx < players.length - 1 && <button type="button" onClick={skipWalkOn} className="btn">Skip this walk-on</button>}
+            <button type="button" onClick={skipIntro} className="btn">Skip to rules</button>
+          </>
         )}
-        {phase === 'match' && !game.over && (
+        {celebration && (
+          <button type="button" className="btn" onClick={() => { sound.stop(); if (celebration === 'set') setCelebrating(null); else setWinScene({ ...winScene, step: 'result' }) }}>
+            {celebration === 'set' ? 'Back to the match' : 'Skip to the result'}
+          </button>
+        )}
+        {live && !game.over && (
           <>
             <button type="button" className="btn" onClick={input.undo}><Undo2 className="w-4 h-4" /> Undo dart</button>
             <button type="button" className={`btn ${input.correcting ? 'bg-sisal border-sisal text-ink' : ''}`}
@@ -995,15 +985,6 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
         </div>
       )}
 
-      {/* Walk-on intro */}
-      {phase === 'walkon' && <WalkOnCard key={walkonIdx} pl={cinPlayers[walkonIdx]} />}
-
-      {/* Head-to-head "tale of the tape" (2-player games, between walk-ons and
-          rules). Renders only with both players; H2HCard no-ops without data. */}
-      {phase === 'h2h' && cinPlayers.length === 2 && (
-        <H2HCard a={cinPlayers[0]} b={cinPlayers[1]} h2h={h2h} theme={theme} onContinue={skipIntro} />
-      )}
-
       {/* Rules / how-to-play card */}
       {phase === 'rules' && <RulesCard rules={rulesFor(game)} players={cinPlayers} onStart={startMatch} theme={theme} />}
 
@@ -1019,7 +1000,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
 
       {/* Match stage */}
       {phase === 'match' && (
-        <div className="absolute inset-0 z-10 flex flex-col pt-16 max-sm:pt-32">
+        <div className={`absolute inset-0 z-10 flex flex-col pt-16 max-sm:pt-32 ${celebration ? 'invisible' : ''}`}>
           <div className="cin-stage flex-1 relative flex items-center justify-center min-h-0">
             <div className="cin-board-glow" />
             <div className="cin-zoom cin-board">
@@ -1051,7 +1032,8 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
               <div className="mx-auto w-full max-w-4xl"><ModeBoard game={game} hot={winnerIdx ?? activeIdx} showLegs /></div>
             ) : cinPlayers.map((cp, i) => (
               <Panel key={i} pl={cp} score={panelScore(game, players[i])} sub={panelSub(game, players[i])}
-                legs={players[i].legs} legsToWin={game.legs_to_win} stat={stat(players[i])}
+                legs={players[i].legs} legsToWin={game.legs_to_win}
+                sets={players[i].sets} setsToWin={game.sets_to_win} stat={stat(players[i])}
                 mirror={players.length === 2 && i === 1} active={activeIdx === i} won={winnerIdx === i}
                 visitDarts={activeIdx === i ? visit : []} />
             ))}
@@ -1059,9 +1041,6 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
           {game.mode === 'Halve It' && <div className="px-4 pb-4 z-30"><ModeBoard game={game} /></div>}
         </div>
       )}
-
-      {/* Win confetti — themed to the mode's palette */}
-      {phase === 'match' && game.over && <Confetti colors={theme.confetti} />}
 
       {/* Big calls (themed win / elimination / big score) */}
       {bigCall && (
@@ -1087,19 +1066,19 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       )}
 
       {/* Win-moment finale: slow-mo winning-dart replay, then the result. */}
-      {winScene?.replaying && cinPlayers[winScene.winnerIdx] && (
+      {winScene?.step === 'replay' && cinPlayers[winScene.winnerIdx] && (
         <WinReplay
           winner={cinPlayers[winScene.winnerIdx]}
           pos={winScene.pos}
           rot={dartTilt((game.display_turn?.length ?? 1) - 1)}
           mode={game.mode ?? 'X01'}
-          onDone={() => setWinScene((w) => w && { ...w, replaying: false })}
+          onDone={() => setWinScene((w) => w && { ...w, step: w.seen ? 'result' : 'final' })}
         />
       )}
-      {winScene && !winScene.replaying && (
+      {winScene?.step === 'result' && (
         <div className="absolute inset-0 z-[55]">
           <Winner game={game} avatarMap={avatarMap} onNavigate={onNavigate}
-            onReplay={winScene.pos ? () => setWinScene({ ...winScene, replaying: true }) : undefined} />
+            onReplay={winScene.pos ? () => setWinScene({ ...winScene, step: 'replay', seen: true }) : undefined} />
         </div>
       )}
 

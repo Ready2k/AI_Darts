@@ -39,6 +39,7 @@ import ai
 import coach
 import detect
 import history
+import venues
 from autodarts_adapter import notation_to_hit
 from files import replace_text
 
@@ -52,7 +53,8 @@ MAX_PLAYERS = 6
 MAX_BODY = 16 * 1024
 JIBE_LENGTH = 60
 JIBE_SHOWN = 6.0        # seconds a jibe stays on the main screen
-AI_WAIT = 180           # the longest the computer waits for Killer's numbers
+AI_WAIT = 300           # the longest the computer waits for the introductions
+AI_WAIT_SHOW = 40       # and for a celebration during the match
 JIBE_COOLDOWN = 3.0     # seconds before the same phone may send another
 WRONG_CODES = 10        # wrong codes allowed a minute, over all phones
 
@@ -69,7 +71,7 @@ MODES = {
 }
 # new_game() keeps the last game's value for anything left out, so send it all.
 _BASE_GAME = {"start_score": 501, "double_in": False, "check_in": "straight",
-              "lives": 3, "killer_in": "marks", "sets_to_win": 1, "debug": False}
+              "lives": 3, "killer_in": "marks", "debug": False}
 
 RULES = {"start": ("anyone", "host"), "jibes": ("spoken", "shown", "off")}
 
@@ -96,11 +98,14 @@ def clean_persona(raw):
             and re.fullmatch(r"[A-Za-z]{1,20}", k) and re.fullmatch(r"#?[A-Za-z0-9]{1,20}", v)}
     bg = raw.get("bg")
     theme = raw.get("theme")
+    walk_on = raw.get("walkOn")
     return {
         "name": clean_text(raw.get("name"), 24),
         "look": look,
         "bg": bg if isinstance(bg, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", bg) else "#7fa8cf",
         "theme": theme if isinstance(theme, str) and re.fullmatch(r"[a-z]{1,20}", theme) else "fanfare",
+        # Empty means the entrance that goes with the music (config/walkons.js).
+        "walkOn": walk_on if isinstance(walk_on, str) and re.fullmatch(r"[a-z]{1,20}", walk_on) else "",
         "catchphrase": clean_text(raw.get("catchphrase"), 60),
     }
 
@@ -174,7 +179,7 @@ class Party:
         self.phones = []            # in the order they joined; the first is the host
         self.rules = {"start": "anyone", "jibes": "spoken"}
         self.setup = {"mode": "501", "players": [], "computer": True,
-                      "level": "Semi Pro", "best_of": 1, "double_out": True}
+                      "level": "Semi Pro", "best_of": 1, "sets": 1, "double_out": True, "venue": venues.DEFAULT}
         self.code = None
         self.addresses = []
         self.port = None
@@ -183,6 +188,7 @@ class Party:
         self.last_start = None      # its new_game() values, for a rematch
         self.phone_game = None      # the game object a phone started
         self.intro = (None, None)   # (game, what the main screen shows before it)
+        self.walking = None         # whose walk-on that is
         self.go = 0                 # goes up when a phone moves the intro on
         self.mac_characters = {}    # player name → character chosen on the main screen
         self.decor = {"art": "ink", "gear": []}
@@ -365,7 +371,8 @@ class Party:
 
     def change_setup(self, data):
         s = dict(self.setup)
-        for key, allowed in (("mode", MODES), ("level", LEVELS), ("best_of", BEST_OF)):
+        for key, allowed in (("mode", MODES), ("level", LEVELS), ("best_of", BEST_OF), ("sets", BEST_OF),
+                             ("venue", venues.VENUES)):
             if key in data:
                 if isinstance(data[key], bool) or not isinstance(data[key], (str, int)) or data[key] not in allowed:
                     raise HTTPException(400, f"unknown {key}")
@@ -391,7 +398,10 @@ class Party:
         if s["mode"] == "Scram" and len(players) != 2:
             raise HTTPException(409, "Scram needs exactly two players.")
         config = {**_BASE_GAME, "mode": s["mode"], "double_out": s["double_out"],
-                  "legs_to_win": math.ceil(s["best_of"] / 2), **MODES[s["mode"]], "players": players}
+                  "legs_to_win": math.ceil(s["best_of"] / 2),
+                  # A set is made of legs, so one game can't have sets.
+                  "sets_to_win": math.ceil(s["sets"] / 2) if s["best_of"] > 1 else 1,
+                  **MODES[s["mode"]], "players": players, "venue": s["venue"]}
         self._begin(config)
 
     def rematch(self):
@@ -408,13 +418,16 @@ class Party:
         self.jibe = None
         self.starts += 1
 
-    def set_intro(self, stage):
+    def set_intro(self, stage, player=None):
         """What the main screen shows before the first dart: "cards" (walk-ons
-        and rules), "spin" (Killer's wheel) or None once play has begun."""
-        game = detect.GAME
-        self.intro = (game, stage)
-        waits = stage and getattr(game, "mode", None) == "Killer"
-        detect.STATUS["ai_waits_until"] = time.monotonic() + AI_WAIT if waits else 0
+        and rules, `player` being the one walking on), "spin" (Killer's wheel)
+        or None once play has begun. "show" is a celebration during the match,
+        which phones needn't know about. The computer waits for all of them."""
+        wait = AI_WAIT_SHOW if stage == "show" else AI_WAIT if stage else 0
+        detect.STATUS["ai_waits_until"] = time.monotonic() + wait if wait else 0
+        stage = None if stage == "show" else stage
+        self.intro = (detect.GAME, stage)
+        self.walking = clean_text(player, 40) or None if stage == "cards" else None
 
     def intro_stage(self):
         game, stage = self.intro
@@ -474,7 +487,7 @@ class Party:
         if jibe and time.monotonic() - jibe["at"] > JIBE_SHOWN:
             jibe = None
         return {"rules": self.rules, "setup": self.setup, "people": self._people(),
-                "starts": self.starts, "intro": self.intro_stage(), "go": self.go,
+                "starts": self.starts, "intro": self.intro_stage(), "walking": self.walking, "go": self.go,
                 "jibe": jibe and {k: jibe[k] for k in ("n", "name", "text", "cheer")}}
 
     def add_to_main_state(self, state):

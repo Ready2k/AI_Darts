@@ -1,24 +1,14 @@
-// Demo sound design: WebAudio-synthesised dart thuds / whooshes / crowd swells,
-// plus SpeechSynthesis for the referee and MC. No audio assets needed.
+// Dart sounds and everything spoken. The crowd and the walk-on music are in hall.js.
 // Kokoro in-browser neural TTS is the primary speech backend unless one of this
 // computer's own voices is selected; speechSynthesis is the fallback.
 
+import { audioContext as ac } from './context'
+import * as hall from './hall'
 import { shapeVoice } from './shapeVoice'
 import { DELIVERY, KOKORO_VOICES, voiceFor } from './voices'
 
-let ctx = null
 let noiseBuf = null
 let enabled = true
-
-function ac() {
-  if (!ctx) {
-    const AC = window.AudioContext || window.webkitAudioContext
-    if (!AC) return null
-    ctx = new AC()
-  }
-  if (ctx.state === 'suspended') ctx.resume()
-  return ctx
-}
 
 function noise(c) {
   if (!noiseBuf) {
@@ -31,467 +21,7 @@ function noise(c) {
   return src
 }
 
-// ── Crowd ambience bed ───────────────────────────────────────────────────────
-// Real audio crowd bed consisting of two looping layers: crowd-ambient.mp3 (pub murmur)
-// and crowd-active.mp3 (louder crowd play-time). We crossfade between them based on
-// the intensity (setIntensity). A one-shot crowd-roar.mp3 is triggered on big moments.
-//
-// MEMORY: the two beds are long (76s and 198s) and `decodeAudioData` expands an
-// mp3 to float32 PCM — 27 MB and 70 MB respectively, ~97 MB resident for two
-// files that are 6.6 MB on disk. That is the single largest allocation in the
-// tab and it made the cinematic UI marginal on 3–4 GB tablets. So the beds are
-// STREAMED through <audio> + MediaElementAudioSourceNode, which the browser
-// pulls progressively and never holds as full PCM. Gain/crossfade/looping all
-// behave identically; the only thing a media element can't do is the
-// playbackRate layering used for the one-shots below, which is why roar/chant
-// stay as decoded AudioBuffers.
-const BED_SRC = {
-  ambient: '/crowd-ambient.mp3?v=2',
-  active:  '/crowd-active.mp3?v=2',
-}
-
-// One-shots, decoded to AudioBuffer (they're pitch-shifted and layered).
-// Loaded lazily on first use rather than eagerly at match start: `chant` in
-// particular only fires on a nine-darter, so most matches never pay its 7 MB.
-const ONESHOT_SRC = {
-  roar:  '/crowd-roar.mp3?v=2',
-  chant: '/Nine_Dart_Looped_End.mp3?v=2',
-}
-
-const crowdState = {
-  running: false,
-  base: 0.45,       // current resting intensity (0..1)
-
-  // Audio nodes
-  ambientGain: null,
-  activeGain: null,
-  masterGain: null,
-}
-
-// Streamed beds: { el, node, gain } per key, created once and reused across
-// start/stop. A media element may only be passed to createMediaElementSource
-// ONCE — a second call on the same element throws — so these are cached rather
-// than rebuilt each start.
-const _beds = {}
-
-// Lazily-decoded one-shot buffers, plus in-flight promises so concurrent
-// callers share a single fetch+decode.
-const _oneshots = {}
-const _oneshotLoads = {}
-
-let _clinkInterval = null
-
-function playGlassClink(t) {
-  const c = ac(); if (!c) return
-  try {
-    const osc1 = c.createOscillator()
-    const osc2 = c.createOscillator()
-    const gain = c.createGain()
-    
-    osc1.type = 'sine'
-    const f1 = 2500 + Math.random() * 900
-    const f2 = f1 * 1.14
-    osc1.frequency.setValueAtTime(f1, t)
-    osc2.frequency.setValueAtTime(f2, t)
-    
-    gain.gain.setValueAtTime(0, t)
-    gain.gain.linearRampToValueAtTime(0.01, t + 0.003)
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22)
-    
-    osc1.connect(gain)
-    osc2.connect(gain)
-    gain.connect(c.destination)
-    
-    osc1.start(t)
-    osc2.start(t)
-    osc1.stop(t + 0.25)
-    osc2.stop(t + 0.25)
-  } catch {
-    // no-op
-  }
-}
-
-/**
- * Get (creating on first call) the streamed <audio> bed for `key`.
- * Returns { el, node, gain } or null if audio isn't available.
- */
-function bed(key) {
-  const c = ac()
-  if (!c) return null
-  if (_beds[key]) return _beds[key]
-
-  try {
-    const el = document.createElement('audio')
-    el.src = BED_SRC[key]
-    el.loop = true
-    el.preload = 'auto'
-    el.crossOrigin = 'anonymous'
-    // Keep it out of the document; it's only an audio source for the graph.
-    el.style.display = 'none'
-
-    const node = c.createMediaElementSource(el)
-    const gain = c.createGain()
-    gain.gain.value = 0
-    node.connect(gain)
-
-    _beds[key] = { el, node, gain }
-    return _beds[key]
-  } catch (err) {
-    console.error(`Crowd: failed to create streamed bed "${key}":`, err)
-    return null
-  }
-}
-
-/**
- * Lazily fetch + decode a one-shot into an AudioBuffer, memoised.
- * Concurrent callers share one in-flight load; a failed load is not cached,
- * so a later call retries.
- */
-function loadOneshot(key) {
-  if (_oneshots[key]) return Promise.resolve(_oneshots[key])
-  if (!_oneshotLoads[key]) {
-    _oneshotLoads[key] = fetchAudioBuffer(ONESHOT_SRC[key]).then((buf) => {
-      if (buf) _oneshots[key] = buf
-      else delete _oneshotLoads[key]
-      return buf
-    })
-  }
-  return _oneshotLoads[key]
-}
-
-async function fetchAudioBuffer(url) {
-  const c = ac()
-  if (!c) return null
-  try {
-    const response = await fetch(url)
-    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`)
-    const arrayBuffer = await response.arrayBuffer()
-    return await c.decodeAudioData(arrayBuffer)
-  } catch (err) {
-    console.error(`Failed to load audio buffer from ${url}:`, err)
-    return null
-  }
-}
-
-function updateCrossfade(t, duration = 0.6) {
-  if (!crowdState.running) return
-  const c = ac(); if (!c) return
-  
-  const v = crowdState.base
-  
-  // Equal-power crossfade curves
-  const ambientVol = Math.cos(v * Math.PI / 2)
-  const activeVol = Math.sin(v * Math.PI / 2)
-  
-  // Scale to appropriate background bed volumes (max 0.08)
-  const maxBedVolume = 0.08
-  const targetAmbient = ambientVol * maxBedVolume
-  const targetActive = activeVol * maxBedVolume
-
-  if (crowdState.ambientGain) {
-    const g = crowdState.ambientGain.gain
-    g.cancelScheduledValues(t)
-    g.setValueAtTime(g.value, t)
-    g.linearRampToValueAtTime(targetAmbient, t + duration)
-  }
-
-  if (crowdState.activeGain) {
-    const g = crowdState.activeGain.gain
-    g.cancelScheduledValues(t)
-    g.setValueAtTime(g.value, t)
-    g.linearRampToValueAtTime(targetActive, t + duration)
-  }
-
-  if (crowdState.masterGain) {
-    const g = crowdState.masterGain.gain
-    g.cancelScheduledValues(t)
-    g.setValueAtTime(g.value, t)
-    g.linearRampToValueAtTime(1.0, t + duration)
-  }
-}
-
-export const crowd = {
-  async start() {
-    if (!enabled) return
-    if (crowdState.running) return
-    crowdState.running = true
-    console.log("Crowd: start() called.")
-
-    const c = ac(); if (!c) return
-
-    const t = c.currentTime
-    console.log("Crowd: starting audio sources...")
-
-    // Create master gain for the background bed
-    crowdState.masterGain = c.createGain()
-    crowdState.masterGain.gain.setValueAtTime(0, t)
-    crowdState.masterGain.gain.linearRampToValueAtTime(1, t + 1.2)
-    crowdState.masterGain.connect(c.destination)
-
-    // Streamed beds: playback starts as soon as enough has buffered, so there's
-    // no up-front decode to wait on. play() is a promise and can reject if the
-    // autoplay gate hasn't been cleared — non-fatal, the bed just stays silent.
-    const ambient = bed('ambient')
-    if (ambient) {
-      crowdState.ambientGain = ambient.gain
-      ambient.gain.connect(crowdState.masterGain)
-      ambient.el.play().catch((err) =>
-        console.warn("Crowd: ambient bed blocked from playing:", err))
-    }
-
-    const active = bed('active')
-    if (active) {
-      crowdState.activeGain = active.gain
-      active.gain.connect(crowdState.masterGain)
-      active.el.play().catch((err) =>
-        console.warn("Crowd: active bed blocked from playing:", err))
-    }
-
-    updateCrossfade(t)
-
-    // Start random background glass clinks for pub atmosphere
-    if (_clinkInterval) clearInterval(_clinkInterval)
-    _clinkInterval = setInterval(() => {
-      if (!crowdState.running) return
-      if (Math.random() < 0.35) {
-        const timeOffset = Math.random() * 2.0
-        const ctx_ = ac()
-        if (ctx_) playGlassClink(ctx_.currentTime + timeOffset)
-      }
-    }, 7000)
-  },
-
-  stop() {
-    console.log("Crowd: stop() called.")
-    crowdState.running = false
-    const c = ctx
-    const t = c ? c.currentTime : 0
-
-    if (_clinkInterval) {
-      clearInterval(_clinkInterval)
-      _clinkInterval = null
-    }
-
-    // Pause (don't tear down) the streamed beds — the element + its
-    // MediaElementAudioSourceNode are reused on the next start(), and the
-    // browser keeps the buffered audio rather than refetching it.
-    const pauseBeds = () => {
-      for (const key of Object.keys(BED_SRC)) {
-        const b = _beds[key]
-        if (!b) continue
-        try { b.el.pause(); b.el.currentTime = 0 } catch { /* not ready yet */ }
-        try { b.gain.disconnect() } catch { /* already disconnected */ }
-      }
-    }
-
-    if (c && crowdState.masterGain) {
-      try {
-        crowdState.masterGain.gain.cancelScheduledValues(t)
-        crowdState.masterGain.gain.setValueAtTime(crowdState.masterGain.gain.value, t)
-        crowdState.masterGain.gain.linearRampToValueAtTime(0.0001, t + 0.3)
-        setTimeout(pauseBeds, 350)
-      } catch { /* node already disconnected */
-        pauseBeds()
-      }
-    } else {
-      pauseBeds()
-    }
-
-    crowdState.ambientGain = null
-    crowdState.activeGain = null
-    crowdState.masterGain = null
-  },
-
-  setIntensity(v) {
-    crowdState.base = Math.max(0, Math.min(1, v))
-    if (!enabled || !crowdState.running) return
-    const c = ac(); if (!c) return
-    updateCrossfade(c.currentTime, 0.6)
-  },
-
-  hush() {
-    if (!enabled || !crowdState.running || !crowdState.masterGain) return
-    const c = ac(); if (!c) return
-    const t = c.currentTime
-    const g = crowdState.masterGain.gain
-    g.cancelScheduledValues(t)
-    g.setValueAtTime(g.value, t)
-    g.linearRampToValueAtTime(0.05, t + 0.5) // fade bed down to 5% volume
-  },
-
-  roar(type = 'normal') {
-    console.log(`Crowd: roar(${type}) triggered. running:`, crowdState.running, "enabled:", enabled)
-    if (!enabled || !crowdState.running) return
-    // Lazily decoded on first roar. Previously this bailed out when the buffer
-    // hadn't loaded yet, silently swallowing the roar; now it loads and then
-    // plays. Re-check `running` after the await — the phase may have changed.
-    loadOneshot('roar').then((buf) => {
-      if (buf && enabled && crowdState.running) crowd._playRoar(type, buf)
-    })
-  },
-
-  _playRoar(type, roarBuffer) {
-    const c = ac(); if (!c) return
-    const t = c.currentTime
-
-    // Define layers based on the roar type to create a rich, dense crowd sound
-    let layers
-    if (type === '180') {
-      layers = [
-        { delay: 0.0, rate: 1.0, gain: 0.35 },
-        { delay: 0.08, rate: 1.06, gain: 0.25 }
-      ]
-    } else if (type === 'nine-darter') {
-      layers = [
-        { delay: 0.0, rate: 1.0, gain: 0.4 },
-        { delay: 0.12, rate: 0.92, gain: 0.3 },   // deep stadium wave
-        { delay: 0.25, rate: 1.12, gain: 0.25 }   // ecstatic high-pitched cheer
-      ]
-    } else if (type === 'win') {
-      layers = [
-        { delay: 0.0, rate: 1.0, gain: 0.4 },
-        { delay: 0.18, rate: 0.95, gain: 0.32 },  // second wave
-        { delay: 0.4, rate: 1.05, gain: 0.28 },   // third wave
-        { delay: 0.75, rate: 0.88, gain: 0.22 }   // deep stadium rumble/re-swell
-      ]
-    } else { // 'normal'
-      layers = [
-        { delay: 0.0, rate: 1.0, gain: 0.28 }
-      ]
-    }
-
-    // Play each layer
-    layers.forEach(layer => {
-      try {
-        const src = c.createBufferSource()
-        src.buffer = roarBuffer
-        src.playbackRate.setValueAtTime(layer.rate, t)
-
-        const g = c.createGain()
-        g.gain.setValueAtTime(0, t + layer.delay)
-        g.gain.linearRampToValueAtTime(layer.gain, t + layer.delay + 0.15)
-        
-        // Decay envelope depends on type
-        let duration = 4.5
-        if (type === 'nine-darter') duration = 6.5
-        else if (type === 'win') duration = 8.0
-        
-        g.gain.setValueAtTime(layer.gain, t + layer.delay + duration * 0.3)
-        g.gain.exponentialRampToValueAtTime(0.0001, t + layer.delay + duration)
-
-        src.connect(g).connect(c.destination)
-        src.start(t + layer.delay)
-        src.stop(t + layer.delay + duration + 0.1)
-      } catch (err) {
-        console.error("Failed to play crowd roar layer:", err)
-      }
-    })
-
-    // Ensure the bed's masterGain is restored
-    if (crowdState.masterGain) {
-      const g = crowdState.masterGain.gain
-      g.cancelScheduledValues(t)
-      g.setValueAtTime(g.value, t)
-      g.linearRampToValueAtTime(1.0, t + 0.1)
-    }
-
-    // Temporarily boost active bed to blend with the roar
-    if (crowdState.activeGain) {
-      const g = crowdState.activeGain.gain
-      g.cancelScheduledValues(t)
-      g.setValueAtTime(g.value, t)
-      g.linearRampToValueAtTime(0.12, t + 0.3)
-      g.linearRampToValueAtTime(Math.sin(crowdState.base * Math.PI / 2) * 0.08, t + 3.0)
-    }
-  },
-
-  singChant(type = 'chase-the-sun') {
-    console.log(`Crowd: singing chant "${type}" triggered.`)
-    if (!enabled) return
-    // Fully lazy: the chant only fires on a nine-darter / win, so most matches
-    // never fetch or decode it at all.
-    loadOneshot('chant').then((buf) => {
-      if (buf && enabled) crowd._playChant(type, buf)
-    })
-  },
-
-  _playChant(type, chantBuffer) {
-    const c = ac(); if (!c) return
-    const t = c.currentTime
-
-    try {
-      const src = c.createBufferSource()
-      src.buffer = chantBuffer
-
-      const gainNode = c.createGain()
-      // Fade in over 0.3s
-      gainNode.gain.setValueAtTime(0, t)
-      gainNode.gain.linearRampToValueAtTime(0.35, t + 0.3)
-
-      let playCount = 1
-      if (type === 'chase-the-sun' || type === 'nine-darter' || type === 'win') {
-        playCount = 2
-      }
-
-      const duration = chantBuffer.duration * playCount
-      
-      // Safe fade-out: start fade-out at 1.0s before the end, but no earlier than t + 0.4s
-      const fadeStart = Math.max(0.4, duration - 1.0)
-      gainNode.gain.setValueAtTime(0.35, t + fadeStart)
-      gainNode.gain.exponentialRampToValueAtTime(0.0001, t + duration)
-
-      if (playCount > 1) {
-        src.loop = true
-        src.start(t)
-        src.stop(t + duration)
-      } else {
-        src.loop = false
-        src.start(t)
-      }
-
-      src.connect(gainNode).connect(c.destination)
-    } catch (err) {
-      console.error("Failed to play crowd chant:", err)
-    }
-  }
-}
-
-// ── Walk-on theme stings ─────────────────────────────────────────────────────
-// A few sequenced oscillator notes per persona vibe. Synth-only; respects mute.
-const THEME_SEQS = {
-  // Low horn fifths — Viking warhorn.
-  viking: { type: 'sawtooth', gain: 0.18, notes: [
-    [98.0, 0, 0.5], [147.0, 0, 0.5], [98.0, 0.55, 0.7], [196.0, 0.55, 0.7],
-  ] },
-  // Power chord — root + fifth + octave, all at once, gritty.
-  rockstar: { type: 'square', gain: 0.12, notes: [
-    [110, 0, 0.9], [164.8, 0, 0.9], [220, 0, 0.9], [330, 0.18, 0.7],
-  ] },
-  // Twangy major triad arpeggio — cowboy.
-  cowboy: { type: 'triangle', gain: 0.16, notes: [
-    [196, 0, 0.25], [246.9, 0.18, 0.25], [293.7, 0.36, 0.45], [392, 0.6, 0.5],
-  ] },
-  // Mysterious rising minor — ninja / shadow.
-  ninja: { type: 'sine', gain: 0.16, notes: [
-    [220, 0, 0.3], [261.6, 0.22, 0.3], [329.6, 0.44, 0.6],
-  ] },
-  // Shimmering arpeggio up — wizard.
-  wizard: { type: 'triangle', gain: 0.14, notes: [
-    [261.6, 0, 0.22], [329.6, 0.14, 0.22], [392, 0.28, 0.22], [523.3, 0.42, 0.5],
-  ] },
-  // Bright synth stab — cyberpunk / neon.
-  cyber: { type: 'sawtooth', gain: 0.12, notes: [
-    [440, 0, 0.18], [440, 0.2, 0.18], [587.3, 0.4, 0.5], [880, 0.4, 0.5],
-  ] },
-  // Pubby oompah two-note — the local.
-  pub: { type: 'square', gain: 0.13, notes: [
-    [130.8, 0, 0.28], [196, 0.3, 0.28], [130.8, 0.6, 0.28], [261.6, 0.6, 0.5],
-  ] },
-  // Regal trumpet fanfare — default / posh.
-  fanfare: { type: 'square', gain: 0.13, notes: [
-    [392, 0, 0.18], [392, 0.2, 0.18], [392, 0.4, 0.18], [523.3, 0.6, 0.7], [659.3, 0.6, 0.7],
-  ] },
-}
+const plainText = (text) => text.replace(/<[^>]*>/g, '')
 
 // Must be called from a user-gesture call stack (the demo button click).
 export function unlockAudio() {
@@ -726,9 +256,13 @@ function _playVoice(clip, item) {
   const level = c.createGain()
   level.gain.value = Math.min(1, Math.max(0, item.volume ?? 1)) * how.loud
   src.connect(level).connect(_voiceChain(c))
+  hall.duck(buf.duration)   // the music makes room
   return new Promise((resolve) => {
     _current = src
-    src.onended = () => { if (_current === src) _current = null; resolve() }
+    const over = () => { clearTimeout(late); if (_current === src) _current = null; resolve() }
+    // Until somebody clicks, a browser holds the sound back and it never ends.
+    const late = setTimeout(over, buf.duration * 1000 + 1500)
+    src.onended = over
     src.start()
   })
 }
@@ -966,15 +500,19 @@ function parseSSML(raw) {
 // `priority` lines (walk-on intros, rules, game-shot) always play through.
 let _speechQ = []
 let _speaking = false
+let _saying = null   // the item being spoken
 let _turn = 0   // goes up when speech is cut off, so an old line can't move the queue on
 
 function _clearSpeech() {
+  const cut = [..._speechQ, _saying]
   _speechQ = []
+  _saying = null
   _speaking = false
   _turn++
   try { _current?.stop() } catch { /* already over */ }
   _current = null
   try { window.speechSynthesis?.cancel() } catch { /* no-op */ }
+  for (const item of cut) item?.done?.()
 }
 
 // A line as queue items, one for each part between <break>s.
@@ -1030,12 +568,13 @@ function _drainSpeech() {
   const now = Date.now()
   // Skip droppable lines that have aged out — speaking them now would lag play.
   while (_speechQ.length && _speechQ[0].drop && now - _speechQ[0].t > _speechQ[0].ttl) {
-    _speechQ.shift()
+    _speechQ.shift().done?.()
   }
   const item = _speechQ.shift()
   if (!item) return
   const turn = _turn
   _speaking = true
+  _saying = item
   const neural = _isKokoroVoiceSelected() && !_kokoroError
   // While this one is heard, get the next one ready.
   if (neural && _speechQ[0]) _render(item).then(() => _speechQ[0] && _render(_speechQ[0])).catch(() => {})
@@ -1043,6 +582,8 @@ function _drainSpeech() {
   spoken.then(() => {
     if (turn !== _turn) return
     _speaking = false
+    _saying = null
+    item.done?.()
     _drainSpeech()
   })
 }
@@ -1051,10 +592,8 @@ export const sound = {
   get enabled() { return enabled },
   setEnabled(v) {
     enabled = v
-    if (!v) {
-      _clearSpeech()
-      crowd.stop()      // silence the ambience bed on mute
-    }
+    hall.setOn(v)
+    if (!v) _clearSpeech()
   },
 
   // Dart leaving the hand.
@@ -1102,9 +641,10 @@ export const sound = {
     click.start(t); click.stop(t + 0.05)
   },
 
-  // Crowd swell — bigger=true for 180s and the game shot.
+  // Crowd swell — bigger=true for 180s and the game shot. In broadcast view the
+  // crowd in the hall sees to it.
   cheer(big = false) {
-    if (!enabled) return
+    if (!enabled || hall.isOpen()) return
     const c = ac(); if (!c) return
     const t = c.currentTime
     const dur = big ? 2.6 : 1.4
@@ -1246,27 +786,6 @@ export const sound = {
     o.start(t); o.stop(t + 0.52)
   },
 
-  // Walk-on entrance sting — a few sequenced notes themed to the persona.
-  // themeId falls back to a regal fanfare for anything unmapped.
-  walkOnTheme(themeId) {
-    if (!enabled) return
-    const c = ac(); if (!c) return
-    const seq = THEME_SEQS[themeId] || THEME_SEQS.fanfare
-    const t0 = c.currentTime + 0.02
-    seq.notes.forEach(([freq, at, dur]) => {
-      const o = c.createOscillator()
-      o.type = seq.type
-      o.frequency.value = freq
-      const g = c.createGain()
-      const start = t0 + at
-      g.gain.setValueAtTime(0.0001, start)
-      g.gain.exponentialRampToValueAtTime(seq.gain, start + 0.02)
-      g.gain.exponentialRampToValueAtTime(0.0001, start + dur)
-      o.connect(g).connect(c.destination)
-      o.start(start); o.stop(start + dur + 0.05)
-    })
-  },
-
   // Everything spoken goes through here, one line at a time. `priority: true`
   // marks a must-play line (walk-on intro, rules, game-shot) that is never
   // dropped; `ttl` is how long a droppable line may wait before it's skipped.
@@ -1283,7 +802,41 @@ export const sound = {
   },
 
   // Take back lines that haven't been spoken yet.
-  unsay(tag) { _speechQ = _speechQ.filter((i) => i.tag !== tag) },
+  unsay(tag) {
+    const gone = _speechQ.filter((i) => i.tag === tag)
+    _speechQ = _speechQ.filter((i) => i.tag !== tag)
+    for (const item of gone) item.done?.()
+  },
+
+  // Say a line and wait until it is over, or was skipped or cut off. With the
+  // sound off it takes about as long as saying it would, so a show keeps its pace.
+  speak(text, opts = {}) {
+    if (!text) return Promise.resolve()
+    if (!enabled) return new Promise((r) => setTimeout(r, 350 + plainText(text).length * 60))
+    const items = _items(text, opts)
+    if (!items.length) return Promise.resolve()
+    return new Promise((done) => {
+      items.at(-1).done = done
+      _speechQ.push(...items)
+      _drainSpeech()
+    })
+  },
+
+  // Settles once a line is ready to be spoken at once, or can't be made at all.
+  // The browser's first ever line can take a long time, so never wait for this alone.
+  ready(text, opts = {}) {
+    if (!enabled || !_isKokoroVoiceSelected() || _kokoroError) return Promise.resolve()
+    return Promise.allSettled(_items(text, opts).map(_render))
+  },
+
+  // One line in several voices, for a crowd to shout: [{ pcm, rate }], or none
+  // if they can't be made.
+  async voices(text, whos, opts = {}) {
+    if (!enabled || !_isKokoroVoiceSelected() || _kokoroError) return []
+    const made = []
+    for (const who of whos) try { made.push(await _render(_items(text, { ...opts, who })[0])) } catch { /* fewer voices, then */ }
+    return made
+  },
 
   // The commentator's remark about a visit. Held back a moment so the score is
   // called first, and only one a visit: the first asked for wins.
@@ -1304,8 +857,6 @@ export const sound = {
     _prepareAhead()
   },
 
-  stop() {
-    _clearSpeech()
-    crowd.stop()
-  },
+  // Cut off the voices. The crowd and the music are hall.js's.
+  stop() { _clearSpeech() },
 }

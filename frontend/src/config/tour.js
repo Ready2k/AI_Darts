@@ -5,19 +5,19 @@ import { LOOKS } from './looks'
 
 const plain = { ...LOOKS.pubguy, hat: 'none', beard: 'none' }
 const PEOPLE = {
-  dave: ['Dave Next Door', { name: 'The Borrower', look: { ...plain, hair: 'side', shirt: '#2f5fb3', skin: '#f0c8a0', specs: 'round' }, bg: '#7fa8cf', theme: 'pub', catchphrase: 'Came round to borrow a drill. Never left.' }],
-  pat: ['Auntie Pat', { name: 'The Caravan', look: { ...plain, build: 'mid', hair: 'curl', hairColour: '#b9bcc2', shirt: '#d8568c', specs: 'round', held: 'none', extra: 'scarf' }, bg: '#e3b04b', theme: 'pub', catchphrase: 'Won a caravan at darts in 1987. Mentions it.' }],
-  kev: ['Kev from Work', { name: 'The Nine to Five', look: { ...plain, build: 'slim', hat: 'beanie', hatColour: '#e8772e', beard: 'stubble', shirt: '#3a4452', skin: '#a56a42' }, bg: '#8cbf98', theme: 'pub', catchphrase: 'Says he’s rusty. Brought his own darts.' }],
-  local: ['The Local', { name: 'Last Orders', look: LOOKS.pubguy, bg: '#7fa8cf', theme: 'pub', catchphrase: 'That’s their stool, that’s their board.' }],
-  hammer: ['The Hammer', { name: 'The Demolition Job', look: LOOKS.hammer, bg: '#e3b04b', theme: 'rockstar', catchphrase: 'Throws hard, scores in lumps.' }],
-  ninja: ['Shadow Dart', { name: 'The Quiet One', look: LOOKS.ninja, bg: '#8cbf98', theme: 'ninja', catchphrase: 'You won’t hear them coming.' }],
-  viking: ['Iron Dane', { name: 'The Longship', look: LOOKS.viking, bg: '#365a78', theme: 'viking', catchphrase: 'Loud on the way in, louder on a 180.' }],
-  posh: ['Lord Double', { name: 'The Silver Spoon', look: LOOKS.posh, bg: '#8cbf98', theme: 'fanfare', catchphrase: 'Never misses a double and never lets you forget it.' }],
-  rockstar: ['The Axe Man', { name: 'Three Chords', look: LOOKS.rockstar, bg: '#c4222e', theme: 'rockstar', catchphrase: 'Wants an encore. Don’t give them one.' }],
-  cyber: ['Neon Shark', { name: 'The Deep End', look: LOOKS.cyberpunk, bg: '#b295d0', theme: 'cyber', catchphrase: 'Smells a missed double from the car park.' }],
-  machine: ['The Machine', { name: 'Number One in the World', look: LOOKS.machine, bg: '#365a78', theme: 'cyber', catchphrase: 'Does not blink. Does not miss much either.' }],
-  cowboy: ['Lone Shooter', { name: 'High Noon', look: LOOKS.cowboy, bg: '#e3b04b', theme: 'cowboy', catchphrase: 'Quick on the draw, slow on the doubles.' }],
-  wizard: ['Grand Magus', { name: 'The Conjurer', look: LOOKS.wizard, bg: '#d98a72', theme: 'wizard', catchphrase: 'Finishes from places you’ve never been.' }],
+  dave: ['Dave Next Door', { name: 'The Borrower', look: { ...plain, hair: 'side', shirt: '#2f5fb3', skin: '#f0c8a0', specs: 'round' }, bg: '#7fa8cf', theme: 'pub', walkOn: 'local', catchphrase: 'Came round to borrow a drill. Never left.' }],
+  pat: ['Auntie Pat', { name: 'The Caravan', look: { ...plain, build: 'mid', hair: 'curl', hairColour: '#b9bcc2', shirt: '#d8568c', specs: 'round', held: 'none', extra: 'scarf' }, bg: '#e3b04b', theme: 'pub', walkOn: 'auto', catchphrase: 'Won a caravan at darts in 1987. Mentions it.' }],
+  kev: ['Kev from Work', { name: 'The Nine to Five', look: { ...plain, build: 'slim', hat: 'beanie', hatColour: '#e8772e', beard: 'stubble', shirt: '#3a4452', skin: '#a56a42' }, bg: '#8cbf98', theme: 'pub', walkOn: 'rookie', catchphrase: 'Says he’s rusty. Brought his own darts.' }],
+  local: ['The Local', { name: 'Last Orders', look: LOOKS.pubguy, bg: '#7fa8cf', theme: 'pub', walkOn: 'local', catchphrase: 'That’s their stool, that’s their board.' }],
+  hammer: ['The Hammer', { name: 'The Demolition Job', look: LOOKS.hammer, bg: '#e3b04b', theme: 'rockstar', walkOn: 'party', catchphrase: 'Throws hard, scores in lumps.' }],
+  ninja: ['Shadow Dart', { name: 'The Quiet One', look: LOOKS.ninja, bg: '#8cbf98', theme: 'ninja', walkOn: 'lights', catchphrase: 'You won’t hear them coming.' }],
+  viking: ['Iron Dane', { name: 'The Longship', look: LOOKS.viking, bg: '#365a78', theme: 'viking', walkOn: 'pyro', catchphrase: 'Loud on the way in, louder on a 180.' }],
+  posh: ['Lord Double', { name: 'The Silver Spoon', look: LOOKS.posh, bg: '#8cbf98', theme: 'fanfare', walkOn: 'royal', catchphrase: 'Never misses a double and never lets you forget it.' }],
+  rockstar: ['The Axe Man', { name: 'Three Chords', look: LOOKS.rockstar, bg: '#c4222e', theme: 'riff', walkOn: 'rock', catchphrase: 'Wants an encore. Don’t give them one.' }],
+  cyber: ['Neon Shark', { name: 'The Deep End', look: LOOKS.cyberpunk, bg: '#b295d0', theme: 'techno', walkOn: 'techno', catchphrase: 'Smells a missed double from the car park.' }],
+  machine: ['The Machine', { name: 'Number One in the World', look: LOOKS.machine, bg: '#365a78', theme: 'cyber', walkOn: 'lights', catchphrase: 'Does not blink. Does not miss much either.' }],
+  cowboy: ['Lone Shooter', { name: 'High Noon', look: LOOKS.cowboy, bg: '#e3b04b', theme: 'cowboy', walkOn: 'auto', catchphrase: 'Quick on the draw, slow on the doubles.' }],
+  wizard: ['Grand Magus', { name: 'The Conjurer', look: LOOKS.wizard, bg: '#d98a72', theme: 'wizard', walkOn: 'legend', catchphrase: 'Finishes from places you’ve never been.' }],
 }
 
 export const tourId = (id) => `tour:${id}`

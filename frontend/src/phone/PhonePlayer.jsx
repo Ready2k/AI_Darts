@@ -3,12 +3,11 @@ import { Pencil, Shuffle } from 'lucide-react'
 import Caricature from '../art/Caricature'
 import Avatar from '../components/Avatar'
 import PersonaEditor from '../components/PersonaEditor'
-import { AVATARS, getAvatar } from '../config/avatars'
+import { AVATARS, draftOf, getAvatar } from '../config/avatars'
 import { randomLook } from '../config/looks'
 import { useAsk } from './useAsk'
 
 const presets = AVATARS.filter((a) => !a.isNemesis)
-const draftOf = ({ name, look, bg, theme, catchphrase }) => ({ name, look, bg, theme, catchphrase })
 
 export default function PhonePlayer({ ask, name, avatars, onLeave }) {
   const { busy, error, send } = useAsk(ask)

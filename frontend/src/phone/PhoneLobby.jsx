@@ -1,7 +1,8 @@
 import Avatar from '../components/Avatar'
 import Segmented from '../components/Segmented'
-import { GAMES, LENGTHS } from '../config/games'
+import { GAMES, LENGTHS, SETS } from '../config/games'
 import { NEMESIS_NAME } from '../config/avatars'
+import { VENUES } from '../config/venues'
 import { useAsk } from './useAsk'
 
 const X01 = ['301', '501', '701']
@@ -79,8 +80,18 @@ export default function PhoneLobby({ ask, name, party, avatars, mayStart }) {
             <Segmented label="Finish on" value={setup.double_out} onChange={(v) => change({ double_out: v })} options={[[false, 'Any'], [true, 'Double']]} />
           </>
         )}
-        <span className="text-mute">Match</span>
+        <span className="text-mute">{setup.best_of > 1 && setup.sets > 1 ? 'Each set' : 'Match'}</span>
         <Segmented label="Match length" value={setup.best_of} onChange={(v) => change({ best_of: v })} options={LENGTHS} className="[&>button]:px-2" />
+        {setup.best_of > 1 && (
+          <>
+            <span className="text-mute">Sets</span>
+            <Segmented label="Sets" value={setup.sets} onChange={(v) => change({ sets: v })} options={SETS} className="[&>button]:px-2" />
+          </>
+        )}
+        <span className="text-mute">Arena</span>
+        <select value={setup.venue} aria-label="Arena" onChange={(e) => change({ venue: e.target.value })} className="field w-full">
+          {VENUES.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+        </select>
       </section>
 
       <div className="sticky -bottom-4 -mx-4 -mb-4 mt-auto px-4 py-3 bg-baize border-t border-line flex flex-col gap-2">

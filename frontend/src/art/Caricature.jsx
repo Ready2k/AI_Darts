@@ -220,7 +220,7 @@ function Legs({ look }) {
   return [-1, 1].map((side) => {
     const x = 100 + side * half
     return (
-      <g key={side}>
+      <g key={side} className={side < 0 ? 'leg leg-l' : 'leg leg-r'}>
         <Shape d={`M${x - 11},224h22v40h-22z`} fill={look.legs} />
         <Shape d={`M${x - (side < 0 ? 17 : 12)},272 v-6 q2,-7 11,-7 h2 q13,1 15,13Z`} fill={BLACK} />
       </g>
@@ -334,11 +334,19 @@ function armsFor(look, pose) {
   const onHip = [[200 - shoulder, 182], [132 + wide, 188], [134 + wide, 226], [109 + wide, 222]]
   const toBrow = [[200 - shoulder, 184], [172 + out, 206], [214 + out, 176], [176, 116]]
 
+  const outWide = [[shoulder, 184], [50 - out, 206], [20 - out, 200], [-4 - out, 172]]
+  const signing = [[200 - shoulder, 184], [164 + out, 210], [190 + out, 214], [214 + out, 190]]
+  const toEar = [[200 - shoulder, 184], [176 + out, 206], [224 + out, 170], [180, 108]]
+  const toLips = [[200 - shoulder, 184], [170 + out, 222], [168 + out, 198], [118, 152]]
+  const strum = [[200 - shoulder, 184], [170 + out, 206], [160 + out, 236], [118, 222]]
+
   const shirt = look.top === 'vest' ? '#f3efe4' : look.shirt
-  const left = pose === 'celebrate' ? { points: up, cuff: 0.62 }
+  const left = pose === 'celebrate' || pose === 'rockout' ? { points: up, cuff: 0.62 }
+    : pose === 'open' ? { points: outWide, cuff: 0.62 }
     : hasHandItem(look) ? { points: holding, cuff: 0.8 }
       : { points: down, cuff: 0.66 }
-  const right = pose === 'celebrate' ? { points: mirror(up), cuff: 0.62 }
+  const right = pose === 'celebrate' || pose === 'wave' ? { points: mirror(up), cuff: 0.62 }
+    : { open: 1, sign: 1, listen: 1, shh: 1, rockout: 1 }[pose] ? { points: { open: mirror(outWide), sign: signing, listen: toEar, shh: toLips, rockout: strum }[pose], cuff: 0.62 }
     : pose === 'aim' ? { points: aiming, cuff: 0.66 }
       : pose === 'throw' ? { points: throwing, cuff: 0.62 }
         : pose === 'proud' ? { points: onHip, cuff: 0.62 }
@@ -361,11 +369,13 @@ const HoldingHand = ({ look, arm, pose, flip }) => (
 const DART_IN_HAND = { idle: { rot: 58 }, celebrate: { rot: 150 }, aim: { rot: -90, scale: 1.1 } }
 const ThrowingHand = ({ look, arm, pose }) => (
   <Hand arm={arm} look={look}>
+    {pose === 'sign' && <Shape d="M-5,-26h10v40l-5,10l-5,-10z" fill="#2f5fb3" />}
+    {pose === 'shh' && <Shape d="M-6,-34q6,-9 12,0v34h-12z" fill={look.skin} />}
     {DART_IN_HAND[pose] && <HeldDart look={look} {...DART_IN_HAND[pose]} />}
   </Hand>
 )
 // Hands that come in front of the face; otherwise the head is on top.
-const HAND_OVER_FACE = ['aim', 'wince']
+const HAND_OVER_FACE = ['aim', 'wince', 'listen', 'shh']
 
 // ── Head ────────────────────────────────────────────────────────────────────
 const HEADS = {
@@ -624,6 +634,7 @@ function Hat({ hat, colour, trim }) {
 // Poses with an expression of their own.
 const FACES = {
   celebrate: ['joy', 'grin'], defeated: ['sad', 'frown'],
+  wave: ['joy', 'grin'], open: ['proud', 'grin'], listen: ['wide', 'grin'], shh: ['proud', 'smirk'], rockout: ['shut', 'tongue'], nervous: ['wide', 'teeth'],
   proud: ['proud', 'grin'], wince: ['shut', 'teeth'], sulk: ['glum', 'pout'],
 }
 
@@ -679,6 +690,7 @@ function Head({ look, pose, id, dots }) {
 // ── The whole figure ────────────────────────────────────────────────────────
 const VIEWS = { full: '-30 -14 260 302', bust: '8 -20 184 184' }
 const TILT = {
+  listen: 'rotate(9 100 150)', rockout: 'rotate(-11 100 150)', nervous: 'translate(0 7)', open: 'translate(0 -5)',
   defeated: 'rotate(7 100 150) translate(0 6)', celebrate: 'rotate(-4 100 150)',
   proud: 'translate(0 -5)', wince: 'rotate(6 100 150)', sulk: 'rotate(-6 100 150) translate(0 8)',
 }

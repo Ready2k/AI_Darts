@@ -110,5 +110,15 @@ check("good config accepted", local.post("/api/config", json={
       "source": "native", "autodarts_url": "ws://localhost:3180/api/events"},
       headers=UI).status_code == 200)
 
+# ── the arena ──
+def played_in(**more):
+    local.post("/api/game/new", json={"players": ["A", "B"], "mode": "X01", "start_score": 501, **more}, headers=UI)
+    return local.get("/api/game", headers=UI).json().get("venue")
+
+
+check("a match is played in the arena picked", played_in(venue="home") == "home")
+check("the next one isn't, unless it says so", played_in() == "large")
+check("an unknown arena is the default", played_in(venue="moon") == "large" and played_in(venue=["home"]) == "large")
+
 print(f"\n{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

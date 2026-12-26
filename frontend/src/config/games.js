@@ -1,5 +1,7 @@
 // How long a match is: the most legs it can take. Offered for every game.
 export const LENGTHS = [[1, 'One game'], [3, 'Best of 3'], [5, 'Best of 5']]
+// Sets are made of those legs, so they are only offered with more than one.
+export const SETS = [[1, 'No sets'], [3, 'Best of 3'], [5, 'Best of 5']]
 
 // Every game on offer, grouped as the menus show it. Phones list the same ones;
 // src/party.py holds the rules a phone starts each of them with.

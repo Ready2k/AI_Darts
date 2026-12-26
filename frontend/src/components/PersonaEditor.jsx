@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Check, Lock, Shuffle, Trash2, Undo2 } from 'lucide-react'
+import { Check, Lock, Play, Shuffle, Trash2, Undo2 } from 'lucide-react'
 import Dialog from './Dialog'
 import Caricature, { DartShape } from '../art/Caricature'
-import { THEME_IDS, saveCustomPersona, deleteCustomPersona, isCustomId } from '../config/avatars'
+import { saveCustomPersona, deleteCustomPersona, isCustomId } from '../config/avatars'
 import { useArtStyle } from '../config/artStyle'
 import { lockedBy } from '../config/gear'
+import { TUNE_FOR, TUNE_NAMES, WALK_ONS, walkOnOf } from '../config/walkons'
 import { CARD_COLOURS, COLOURS, LOOKS, PARTS, randomLook, takesPrint, withoutLocked } from '../config/looks'
 
 const TABS = [
@@ -86,7 +87,8 @@ function Options({ part, look, bg, onPick, lockFor }) {
 // into a new one), or null to start fresh. onSave(savedPersona) fires after it is
 // stored, or with null after a delete; onClose dismisses. A phone passes its own
 // `save`, since its player lives on the server: that one is edited, never copied.
-export default function PersonaEditor({ persona, onSave, onClose, save: keep }) {
+// `Preview` plays the walk-on; phones have none, as they have no sound.
+export default function PersonaEditor({ persona, onSave, onClose, save: keep, playerName, Preview }) {
   const editingCustom = persona && isCustomId(persona.id)
   const editing = editingCustom || !!keep
   const [tab, setTab] = useState(0)
@@ -96,6 +98,8 @@ export default function PersonaEditor({ persona, onSave, onClose, save: keep }) 
   const [name, setName] = useState(persona?.name || '')
   const [bg, setBg] = useState(persona?.bg || CARD_COLOURS[1])
   const [theme, setTheme] = useState(persona?.theme || 'fanfare')
+  const [walkOn, setWalkOn] = useState(() => walkOnOf(persona))
+  const [watching, setWatching] = useState(false)
   const [catchphrase, setCatchphrase] = useState(persona?.catchphrase || '')
 
   const change = (next) => { setPast((p) => [...p.slice(-59), look]); setLook(next) }
@@ -107,7 +111,7 @@ export default function PersonaEditor({ persona, onSave, onClose, save: keep }) 
   const save = () => onSave?.((keep || saveCustomPersona)({
     // Editing a custom keeps its id; editing a built-in copies it into a new one.
     id: editingCustom ? persona.id : undefined,
-    name, look, bg, theme, catchphrase,
+    name, look, bg, theme, walkOn, catchphrase,
   }))
   const remove = () => { deleteCustomPersona(persona.id); onSave?.(null) }
 
@@ -161,11 +165,27 @@ export default function PersonaEditor({ persona, onSave, onClose, save: keep }) 
                   <input id="persona-catchphrase" value={catchphrase} maxLength={60} onChange={(e) => setCatchphrase(e.target.value)}
                     placeholder="e.g. Let’s have a look at that!" className="field w-full" />
                 </div>
+                <fieldset className="min-w-0">
+                  <legend className={label}>Entrance</legend>
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2">
+                    {Object.entries(WALK_ONS).map(([id, [title, about]]) => (
+                      <button key={id} type="button" aria-pressed={walkOn === id}
+                        onClick={() => { setWalkOn(id); if (TUNE_FOR[id]) setTheme(TUNE_FOR[id]) }}
+                        className={`text-left px-3 py-2 rounded-md border ${walkOn === id ? 'bg-sisal border-sisal text-ink' : 'bg-baize border-line hover:border-mute'}`}>
+                        <span className="block font-semibold">{title}</span>
+                        <span className="block text-[0.9375rem] leading-tight">{about}</span>
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
                 <div>
                   <label htmlFor="persona-theme" className={label}>Walk-on music</label>
-                  <select id="persona-theme" value={theme} onChange={(e) => setTheme(e.target.value)} className="field w-full capitalize">
-                    {THEME_IDS.map((t) => <option key={t} value={t}>{t}</option>)}
-                  </select>
+                  <div className="flex flex-wrap gap-2">
+                    <select id="persona-theme" value={theme} onChange={(e) => setTheme(e.target.value)} className="field flex-1">
+                      {Object.entries(TUNE_NAMES).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+                    </select>
+                    {Preview && <button type="button" className="btn" onClick={() => setWatching(true)}><Play className="w-4 h-4" /> Watch the walk-on</button>}
+                  </div>
                 </div>
                 <Swatches label="Card colour" colours={CARD_COLOURS} value={bg} onPick={setBg} />
               </>
@@ -173,6 +193,8 @@ export default function PersonaEditor({ persona, onSave, onClose, save: keep }) 
           </div>
         </div>
       </div>
+
+      {watching && <Preview player={{ name: playerName || name || 'New Player', nick: name || 'New Player', look, cardBg: bg, theme, walkOn, catchphrase }} onClose={() => setWatching(false)} />}
 
       <div className="flex flex-wrap items-center gap-2 sticky bottom-0 -mx-5 sm:-mx-6 -mb-5 sm:-mb-6 px-5 sm:px-6 py-3 bg-panel border-t border-line">
         {editingCustom && (

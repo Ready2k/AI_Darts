@@ -21,11 +21,14 @@ function Marks({ n }) {
 // Legs won, where no score panel shows them.
 function Legs({ game, player }) {
   return (
-    <span className="ml-2 inline-flex gap-1 align-middle" role="img" aria-label={`${player.legs} of ${game.legs_to_win} legs`}>
-      {Array.from({ length: game.legs_to_win }, (_, i) => (
-        <span key={i} className={`w-2.5 h-2.5 rounded-full border-2 border-current ${i < player.legs ? 'bg-current' : ''}`} />
-      ))}
-    </span>
+    <>
+      <span className="ml-2 inline-flex gap-1 align-middle" role="img" aria-label={`${player.legs} of ${game.legs_to_win} legs`}>
+        {Array.from({ length: game.legs_to_win }, (_, i) => (
+          <span key={i} className={`w-2.5 h-2.5 rounded-full border-2 border-current ${i < player.legs ? 'bg-current' : ''}`} />
+        ))}
+      </span>
+      {game.sets_to_win > 1 && <span className="ml-2 font-medium whitespace-nowrap">Sets {player.sets}</span>}
+    </>
   )
 }
 

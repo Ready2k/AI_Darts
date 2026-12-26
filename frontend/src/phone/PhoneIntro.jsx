@@ -57,14 +57,15 @@ function KillerNumber({ ask, name, game, mayControl }) {
 // Before the first dart, while the main screen introduces the players. Nobody
 // has to walk over to it: this moves it on.
 export default function PhoneIntro(props) {
-  const { ask, party, game, mayControl } = props
+  const { ask, party, game, mayControl, name } = props
+  const { walking } = party
   const { busy, error, send } = useAsk(ask)
   if (party.intro === 'spin') return <KillerNumber {...props} />
   return (
     <div className="flex flex-col flex-1 text-center">
       <div className="m-auto flex flex-col gap-3">
-        <h1 className="title">{gameTitle(game)}</h1>
-        <p className="text-lg text-mute">The players and the rules are on the main screen.</p>
+        <h1 className="title">{walking ? (walking === name ? 'You’re walking on!' : `${walking} is walking on`) : gameTitle(game)}</h1>
+        <p className="text-lg text-mute">{walking === name && walking ? 'This one is all yours. Take a bow.' : 'The players and the rules are on the main screen.'}</p>
       </div>
       {error && <p role="alert" className="font-semibold mb-2">{error}</p>}
       {mayControl && (
