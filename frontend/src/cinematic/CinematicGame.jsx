@@ -1051,7 +1051,8 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
               <div className="mx-auto w-full max-w-4xl"><ModeBoard game={game} hot={winnerIdx ?? activeIdx} showLegs /></div>
             ) : cinPlayers.map((cp, i) => (
               <Panel key={i} pl={cp} score={panelScore(game, players[i])} sub={panelSub(game, players[i])}
-                legs={players[i].legs} legsToWin={game.legs_to_win} stat={stat(players[i])}
+                legs={players[i].legs} legsToWin={game.legs_to_win}
+                sets={players[i].sets} setsToWin={game.sets_to_win} stat={stat(players[i])}
                 mirror={players.length === 2 && i === 1} active={activeIdx === i} won={winnerIdx === i}
                 visitDarts={activeIdx === i ? visit : []} />
             ))}

@@ -51,6 +51,7 @@ The app remembers your last game, so next time you may only need to press **Star
 | **Start on** (301, 501, 701) | *Any*: score from your first dart. *Double*: nothing counts until you hit a double. *Master*: a double or a treble gets you going. |
 | **Finish on** (301, 501, 701) | *Double*: your last dart must be a double or the bullseye. *Any*: any dart that lands you on exactly zero. |
 | **Match** | *One game*, *Best of 3* (first to win 2) or *Best of 5* (first to win 3). It works for every game, and players take turns to start. Each of those games is called a leg. |
+| **Sets** | Shown when a match has more than one leg. *No sets*, *Best of 3* or *Best of 5*: win enough legs to take a set, and enough sets to win the match. |
 | **Rounds** (Shanghai, Count Up) | How long the game lasts. |
 | **Lives**, **Arm with** (Killer) | See [Killer](#killer). |
 | **Race to** (Gotcha) | The score to land on exactly. |
@@ -70,7 +71,8 @@ player's darts may not count, or may count for you.
   **?** means not every camera saw that dart, so check it.
 - The line at the bottom says what to do next. When you can win this turn, it shows how:
   `T20 D18` means treble 20, then double 18.
-- The small circles by a name are legs won.
+- The small circles by a name are legs won. In a match with sets they start again for
+  each set, and **Sets** counts the sets won.
 - The numbers worth aiming at light up on the board in games that have targets.
 
 The buttons along the top:
@@ -454,7 +456,8 @@ stopping the program at the end of the night (**Stop the server**).
 | Word | Meaning |
 |---|---|
 | **Visit** | One turn of three darts |
-| **Leg** | One game. Win enough legs to win the match. |
+| **Leg** | One game. Win enough legs to win the match, or the set. |
+| **Set** | A group of legs. Only used if you pick sets for a longer match. |
 | **T20, D18** | Treble 20, double 18 |
 | **Bull** | On its own in a list of darts, the red centre: 50 points |
 | **25** | The green ring around it |

@@ -39,14 +39,17 @@ function DartSlots({ darts, active }) {
   )
 }
 
-function Legs({ game, player, active }) {
+function Legs({ game, player, active, stacked }) {
   if (game.legs_to_win <= 1) return null
   return (
-    <span className="ml-auto shrink-0 flex gap-1" role="img" aria-label={`${player.legs} of ${game.legs_to_win} legs`}>
-      {Array.from({ length: game.legs_to_win }, (_, i) => (
-        <span key={i} className={`w-3 h-3 rounded-full border-2 ${active ? 'border-ink' : 'border-mute'} ${
-          i < player.legs ? (active ? 'bg-ink' : 'bg-mute') : ''}`} />
-      ))}
+    <span className={`ml-auto shrink-0 flex ${stacked ? 'flex-col items-end gap-1 text-sm leading-none' : 'items-center gap-3'}`}>
+      {game.sets_to_win > 1 && <span className="font-semibold whitespace-nowrap">Sets {player.sets}</span>}
+      <span className="flex gap-1" role="img" aria-label={`${player.legs} of ${game.legs_to_win} legs`}>
+        {Array.from({ length: game.legs_to_win }, (_, i) => (
+          <span key={i} className={`w-3 h-3 rounded-full border-2 ${active ? 'border-ink' : 'border-mute'} ${
+            i < player.legs ? (active ? 'bg-ink' : 'bg-mute') : ''}`} />
+        ))}
+      </span>
     </span>
   )
 }
@@ -69,7 +72,7 @@ function PlayerPanel({ game, player, avatar, pose, active, darts, compact, chars
       {compact ? (
         <div className="score-row h-full flex flex-col lg:flex-row lg:items-center gap-1 lg:gap-3">
           <div className="score-info lg:flex-1 min-w-0 flex flex-col gap-1 lg:gap-1.5 max-lg:contents">
-            <div className="flex items-center gap-3 min-w-0">{face}{name}<Legs game={game} player={player} active={active} /></div>
+            <div className="flex items-center gap-3 min-w-0">{face}{name}<Legs game={game} player={player} active={active} stacked /></div>
             <p className={`sub font-medium max-lg:order-2 ${quiet}`}>{sub}</p>
             <div className="max-lg:order-3 empty:hidden">{slots}</div>
           </div>

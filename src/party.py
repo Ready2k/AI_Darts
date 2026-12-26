@@ -69,7 +69,7 @@ MODES = {
 }
 # new_game() keeps the last game's value for anything left out, so send it all.
 _BASE_GAME = {"start_score": 501, "double_in": False, "check_in": "straight",
-              "lives": 3, "killer_in": "marks", "sets_to_win": 1, "debug": False}
+              "lives": 3, "killer_in": "marks", "debug": False}
 
 RULES = {"start": ("anyone", "host"), "jibes": ("spoken", "shown", "off")}
 
@@ -174,7 +174,7 @@ class Party:
         self.phones = []            # in the order they joined; the first is the host
         self.rules = {"start": "anyone", "jibes": "spoken"}
         self.setup = {"mode": "501", "players": [], "computer": True,
-                      "level": "Semi Pro", "best_of": 1, "double_out": True}
+                      "level": "Semi Pro", "best_of": 1, "sets": 1, "double_out": True}
         self.code = None
         self.addresses = []
         self.port = None
@@ -365,7 +365,7 @@ class Party:
 
     def change_setup(self, data):
         s = dict(self.setup)
-        for key, allowed in (("mode", MODES), ("level", LEVELS), ("best_of", BEST_OF)):
+        for key, allowed in (("mode", MODES), ("level", LEVELS), ("best_of", BEST_OF), ("sets", BEST_OF)):
             if key in data:
                 if isinstance(data[key], bool) or not isinstance(data[key], (str, int)) or data[key] not in allowed:
                     raise HTTPException(400, f"unknown {key}")
@@ -391,7 +391,10 @@ class Party:
         if s["mode"] == "Scram" and len(players) != 2:
             raise HTTPException(409, "Scram needs exactly two players.")
         config = {**_BASE_GAME, "mode": s["mode"], "double_out": s["double_out"],
-                  "legs_to_win": math.ceil(s["best_of"] / 2), **MODES[s["mode"]], "players": players}
+                  "legs_to_win": math.ceil(s["best_of"] / 2),
+                  # A set is made of legs, so one game can't have sets.
+                  "sets_to_win": math.ceil(s["sets"] / 2) if s["best_of"] > 1 else 1,
+                  **MODES[s["mode"]], "players": players}
         self._begin(config)
 
     def rematch(self):

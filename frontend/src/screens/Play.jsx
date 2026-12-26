@@ -4,7 +4,7 @@ import AvatarPicker from '../components/AvatarPicker'
 import Segmented from '../components/Segmented'
 import { post } from '../config/api'
 import { load, store } from '../config/storage'
-import { GAMES, LENGTHS } from '../config/games'
+import { GAMES, LENGTHS, SETS } from '../config/games'
 import { NEMESIS_AVATAR_ID, NEMESIS_NAME } from '../config/avatars'
 import { unlockAudio } from '../cinematic/audio'
 
@@ -20,7 +20,7 @@ const ROUNDS = { 'Count Up': [5, 8, 10], Shanghai: [7, 10, 20] }
 const DEFAULTS = {
   game: '501',
   players: [{ name: 'Player 1', avatar: 'pubguy', is_ai: false, ai_level: 'Beginner' }],
-  checkIn: 'straight', doubleOut: true, legs: 3,
+  checkIn: 'straight', doubleOut: true, legs: 3, sets: 1,
   rounds: 8, lives: 3, killerIn: 'marks', gotchaTarget: 301,
 }
 
@@ -87,7 +87,7 @@ export default function Play({ config, onStarted, onPhones }) {
       rounds: game === 'Baseball' ? 9 : ROUNDS[game] ? setup.rounds : null,
       lives: game === 'Killer' ? setup.lives : null,
       killer_in: game === 'Killer' ? setup.killerIn : null,
-      legs_to_win: Math.ceil(setup.legs / 2), sets_to_win: 1,
+      legs_to_win: Math.ceil(setup.legs / 2), sets_to_win: setup.legs > 1 ? Math.ceil(setup.sets / 2) : 1,
       debug: load('debugRecording', false),
     })
     setBusy(false)
@@ -195,9 +195,14 @@ export default function Play({ config, onStarted, onPhones }) {
               <Segmented label="Race to" value={setup.gotchaTarget} onChange={(v) => set({ gotchaTarget: v })} options={numbers([201, 301, 501])} />
             </Rule>
           )}
-          <Rule label="Match">
+          <Rule label={setup.legs > 1 && setup.sets > 1 ? 'Each set' : 'Match'}>
             <Segmented label="Match length" value={setup.legs} onChange={(v) => set({ legs: v })} options={LENGTHS} className="[&>button]:px-1" />
           </Rule>
+          {setup.legs > 1 && (
+            <Rule label="Sets">
+              <Segmented label="Sets" value={setup.sets} onChange={(v) => set({ sets: v })} options={SETS} className="[&>button]:px-1" />
+            </Rule>
+          )}
         </div>
 
         {NOTES[game] && <p className="text-mute">{NOTES[game]}</p>}

@@ -87,9 +87,9 @@ check("bad JSON is a 400", phones.post("/api/setup", content=b"{", headers={"x-p
 check("the page can't be framed", "frame-ancestors 'none'" in ask("stats", token=sam, method="GET").headers["content-security-policy"])
 
 # ── setting up and starting ──
-for bad in ({"mode": "Chess"}, {"mode": ["501"]}, {"level": "God"}, {"best_of": 2}, {"best_of": True}):
+for bad in ({"mode": "Chess"}, {"mode": ["501"]}, {"level": "God"}, {"best_of": 2}, {"best_of": True}, {"sets": 2}):
     check(f"setup refused: {bad}", ask("setup", bad, sam).status_code == 400)
-ask("setup", {"players": ["Alex", "Sam", "Nobody"], "mode": "301", "best_of": 3, "double_out": False}, kim)
+ask("setup", {"players": ["Alex", "Sam", "Nobody"], "mode": "301", "best_of": 3, "sets": 5, "double_out": False}, kim)
 check("only people here can be picked", party.setup["players"] == ["Sam", "Alex"])
 party.rules["start"] = "host"
 check("host rule stops others", ask("start", token=alex).status_code == 403 and ask("setup", {"mode": "501"}, alex).status_code == 403)
@@ -104,7 +104,7 @@ check("host starts", ask("start", token=sam).status_code == 200)
 party.rules["start"] = "anyone"
 game = detect.GAME
 check("game has the right rules", [p.name for p in game.players] == ["Sam", "Alex"]
-      and game.start_score == 301 and game.legs_to_win == 2 and not game.double_out)
+      and game.start_score == 301 and game.legs_to_win == 2 and game.sets_to_win == 3 and not game.double_out)
 check("a second start is refused", ask("start", token=alex).status_code == 409)
 check("a rematch mid-game is refused", ask("rematch", token=alex).status_code == 409)
 

@@ -19,7 +19,8 @@ export function checkoutText(game) {
 }
 
 export function gameTitle(game) {
-  const legs = game.legs_to_win > 1 ? `, first to ${game.legs_to_win} legs` : ''
+  const legs = game.sets_to_win > 1 ? `, first to ${game.sets_to_win} sets`
+    : game.legs_to_win > 1 ? `, first to ${game.legs_to_win} legs` : ''
   if (MODE(game) !== 'X01') return (game.mode_label || game.mode) + legs
   const checkIn = { double: 'double in, ', master: 'master in, ' }[game.check_in] ?? ''
   return `${game.start_score}, ${checkIn}${game.double_out ? 'double out' : 'straight out'}${legs}`

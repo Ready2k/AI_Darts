@@ -148,7 +148,7 @@ export function H2HCard({ a, b, h2h, onContinue }) {
 // `sub` overrides the default "avg N" sub-line for modes where a 3-dart average
 // is meaningless (e.g. ATC progress). `legs`/`legsToWin` render best-of leg
 // pips under the score in multi-leg matches; single-leg games show nothing.
-export function Panel({ pl, score, sub, legs = 0, legsToWin = 1, stat, active, visitDarts, won, mirror = false }) {
+export function Panel({ pl, score, sub, legs = 0, legsToWin = 1, sets = 0, setsToWin = 1, stat, active, visitDarts, won, mirror = false }) {
   const avg = stat.darts ? ((3 * stat.pts) / stat.darts).toFixed(1) : '–'
   const hot = active || won
   return (
@@ -187,6 +187,7 @@ export function Panel({ pl, score, sub, legs = 0, legsToWin = 1, stat, active, v
             ))}
           </div>
         )}
+        {setsToWin > 1 && <div className="font-semibold leading-none whitespace-nowrap">Sets {sets}</div>}
       </div>
       </div>
     </section>
