@@ -5,6 +5,7 @@
 // below are fixed; players make their own in components/PersonaEditor.jsx, saved
 // in this browser's localStorage. See getAllPersonas().
 import { LOOKS, cleanLook } from './looks'
+import { TOUR_PERSONAS } from './tour'
 
 export const AVATARS = [
   { id: 'pubguy',   name: 'The Local',      look: LOOKS.pubguy,   bg: '#7fa8cf', theme: 'pub' },
@@ -105,5 +106,5 @@ export function deleteCustomPersona(id) {
 // Resolve any persona id (built-in or custom) → persona, falling back to the
 // first built-in so callers always get a usable shape.
 export function getAvatar(id) {
-  return guests[id] || getAllPersonas().find((a) => a.id === id) || AVATARS[0]
+  return guests[id] || [...getAllPersonas(), ...TOUR_PERSONAS].find((a) => a.id === id) || AVATARS[0]
 }

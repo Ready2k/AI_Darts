@@ -19,6 +19,8 @@ export default function Winner({ game, avatarMap, onNavigate, onReplay }) {
   const others = game.players.filter((_, i) => i !== index)
 
   const cupTie = isCupTie(game)
+  // Its result already counts, so there's no rematch and no undoing the last dart.
+  const settled = cupTie || !!game.tour
 
   const rematch = async () => {
     setState('busy')
@@ -63,8 +65,9 @@ export default function Winner({ game, avatarMap, onNavigate, onReplay }) {
         <div className="flex flex-wrap items-stretch gap-3">
           {cupTie
             ? <button type="button" className="btn-go" onClick={() => onNavigate('cups')}>Back to the cup</button>
+            : game.tour ? <button type="button" className="btn-go" onClick={() => onNavigate('tour')}>Back to the tour</button>
             : <button type="button" className="btn-go" disabled={state === 'busy'} onClick={rematch}>Rematch</button>}
-          {!cupTie && (
+          {!settled && (
             <button type="button" className="btn-quiet" onClick={() => onNavigate('play')}>Change game</button>
           )}
           <button type="button" className="btn-quiet" onClick={() => onNavigate('stats')}>See stats</button>
@@ -76,8 +79,7 @@ export default function Winner({ game, avatarMap, onNavigate, onReplay }) {
               <RotateCcw className="w-4 h-4" /> Replay the last dart
             </button>
           )}
-          {/* A cup tie's result is already in the bracket, so it can't be undone. */}
-          {!cupTie && <button type="button" onClick={() => post('/game/undo')} className="inline-flex items-center gap-2 min-h-11 font-semibold underline underline-offset-4">
+          {!settled && <button type="button" onClick={() => post('/game/undo')} className="inline-flex items-center gap-2 min-h-11 font-semibold underline underline-offset-4">
             <Undo2 className="w-4 h-4" /> Wrong dart? Undo it
           </button>}
         </div>

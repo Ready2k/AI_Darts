@@ -18,7 +18,7 @@ import { useFinishCall } from '../hooks/useFinishCall'
 import { useIntroStage } from '../hooks/useIntroStage'
 import { useReaction } from '../hooks/useReaction'
 import { post } from '../config/api'
-import { allSpun, boardTargets, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, panelScore, panelSub, shortLabel, lastThrower } from '../gameInfo'
+import { allSpun, boardTargets, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, homeScreen, panelScore, panelSub, shortLabel, lastThrower } from '../gameInfo'
 
 function DartSlots({ darts, active }) {
   return (
@@ -156,7 +156,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
   return (
     <div className="min-h-dvh lg:h-dvh flex flex-col gap-3 p-3 sm:p-4">
       <header className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => onNavigate('play')} className="btn px-3" aria-label="Leave the match screen; the game keeps going">
+        <button type="button" onClick={() => onNavigate(homeScreen(game))} className="btn px-3" aria-label="Leave the match screen; the game keeps going">
           <ArrowLeft className="w-5 h-5" />
         </button>
         <h1 className="heading px-1 mr-auto">{gameTitle(game)}</h1>
@@ -214,9 +214,9 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
       {dialog === 'cameras' && <CameraDialog kind="detect" onClose={() => setDialog(null)} />}
       {dialog === 'end' && (
         <Dialog title="End this game?" onClose={() => setDialog(null)}>
-          <p className="text-mute">The game stops here and no result is saved.</p>
+          <p className="text-mute">{game.tour ? 'The match stops here and doesn’t count. You can play it again.' : 'The game stops here and no result is saved.'}</p>
           <div className="flex flex-wrap gap-3">
-            <button type="button" className="btn-go text-[1.375rem]" onClick={() => { post('/game/end'); onNavigate('play') }}>End game</button>
+            <button type="button" className="btn-go text-[1.375rem]" onClick={() => { post('/game/end'); onNavigate(homeScreen(game)) }}>End game</button>
             <button type="button" className="btn" onClick={() => setDialog(null)}>Keep playing</button>
           </div>
         </Dialog>

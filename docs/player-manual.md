@@ -22,12 +22,13 @@ in the [getting started guide](getting-started.md).
 6. [Playing the computer](#playing-the-computer)
 7. [Playing with phones](#playing-with-phones)
 8. [Your character](#your-character)
-9. [Cups](#cups)
-10. [Stats](#stats)
-11. [The coach](#the-coach)
-12. [Settings](#settings)
-13. [If something goes wrong](#if-something-goes-wrong)
-14. [Darts words](#darts-words)
+9. [The tour](#the-tour)
+10. [Cups](#cups)
+11. [Stats](#stats)
+12. [The coach](#the-coach)
+13. [Settings](#settings)
+14. [If something goes wrong](#if-something-goes-wrong)
+15. [Darts words](#darts-words)
 
 ## Your first game
 
@@ -349,6 +350,34 @@ browser on the main computer, so clearing that browser's data locks it again.
 There are also three drawing styles, for everyone at once: comic ink, clean cut and arcade.
 
 ![The same character in comic ink, clean cut and arcade](manual/drawing-styles.webp)
+
+## The tour
+
+A career against the computer, from your own front room to the world final. Choose **Tour**,
+then pick whose tour it is. Everyone has their own.
+
+![Alex's road: two matches won at The Leisure Centre, and the final next](manual/tour.webp)
+
+| Venue | Opens at | A night there | Points |
+|---|---|---|---|
+| **The Front Room** | 0 points | One match against a mate | 10, or 40 for winning |
+| **The Crooked Dart** | 100 | Four players, two rounds | 20, 50, or 100 for winning it all |
+| **The Leisure Centre** | 350 | Eight players, three rounds | 40, 80, 140, or 250 for winning it all |
+| **The Big Stage** | 1000 | Eight players, three rounds, longer matches | 100, 200, 350, or 800 for winning it all |
+
+Every match is 501, finishing on a double. You get more points the further you go, and even a
+lost night earns some. Points never go down, so you always get there in the end.
+
+- **The first time**, The Gaffer has to see you throw. If you haven't played enough 501 yet,
+  you throw a leg on your own first.
+- **Your opponents** are chosen from your own average, so the tour is as hard for a beginner as
+  for a good player. They settle on your first night out and stay put after that: get better and
+  you start to beat them. Win the world final and they come back as good as you have become.
+- **Stop when you like.** Your place in a night is kept, so you can play the final another day.
+  **Go home** ends the night with the points you have won so far.
+- A match you end early doesn't count, and you can play it again.
+- **Ranking** shows where you stand among 64 computer players and everyone else on the tour here.
+  **Career** has every night so far, your average at each, and your prizes.
 
 ## Cups
 

@@ -20,6 +20,7 @@ export function checkoutText(game) {
 
 export function gameTitle(game) {
   const legs = game.legs_to_win > 1 ? `, first to ${game.legs_to_win} legs` : ''
+  if (game.tour) return game.tour.title + legs
   if (MODE(game) !== 'X01') return (game.mode_label || game.mode) + legs
   const checkIn = { double: 'double in, ', master: 'master in, ' }[game.check_in] ?? ''
   return `${game.start_score}, ${checkIn}${game.double_out ? 'double out' : 'straight out'}${legs}`
@@ -29,9 +30,12 @@ export function gameTitle(game) {
 // cup happens to be in progress.
 export function isCupTie(game) {
   const names = (game?.players ?? []).map((p) => p.name)
-  return names.length === 2 && !!game.tournament?.rounds?.some((round) => round.some((m) =>
+  return names.length === 2 && !game.tour && !!game.tournament?.rounds?.some((round) => round.some((m) =>
     m.a && m.b && names.includes(m.a.name) && names.includes(m.b.name)))
 }
+
+// The screen a match belongs to: where leaving it goes.
+export const homeScreen = (game) => (game.tour ? 'tour' : 'play')
 
 // The big number on a player's panel.
 export function panelScore(game, p) {
