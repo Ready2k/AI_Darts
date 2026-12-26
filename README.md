@@ -81,6 +81,7 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 - **The Gaffer**, your coach: picks four drills from your own darts, lights up the target, talks you through it and learns from how each drill went. Works from your phone too.
 - **Stats for nerds**: a heatmap of where your darts really land, the spot on the board you should aim at, your finishing routes and doubles, and your best and worst throws.
 - **3-dart average** chart, per-match history, and a cross-match **leaderboard** (wins, win-rate, average).
+- **Tour**: a career for each player against the computer, from the front room through the pub and the leisure centre to the world final, with a ranking to climb.
 - Single-elimination **cups** for 2 or more players, with matching **team kits**.
 
 ### 🔌 Pluggable detection source
@@ -187,7 +188,7 @@ python3 src/mock_autodarts.py
 ```
 
 ### Web UI screens
-**Play** (pick a game, players and rules) · **Match** (scoreboard or broadcast view, undo, click-to-correct, rematch) · **Cups** (knockouts) · **Stats** (averages, leaderboard, recent matches) · **Coach** (practice drills for each player) · **Settings** (match view, caller, detection source, camera line-up).
+**Play** (pick a game, players and rules) · **Match** (scoreboard or broadcast view, undo, click-to-correct, rematch) · **Tour** (a career against the computer) · **Cups** (knockouts) · **Stats** (averages, leaderboard, recent matches) · **Coach** (practice drills for each player) · **Settings** (match view, caller, detection source, camera line-up).
 
 ---
 

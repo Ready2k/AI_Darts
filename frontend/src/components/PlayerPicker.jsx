@@ -6,7 +6,7 @@ import { useFetched } from '../hooks/useFetched'
 
 // Everyone who has thrown darts here, whoever played last first, plus a place
 // for someone new.
-export default function PlayerPicker({ avatarMap, current, onPick, large = false }) {
+export default function PlayerPicker({ avatarMap, current, onPick, large = false, action = 'Coach them' }) {
   const people = useFetched('/coach/players')
   const [name, setName] = useState('')
   if (people.failed) return <p className="text-lg">The server can’t be reached.</p>
@@ -36,7 +36,7 @@ export default function PlayerPicker({ avatarMap, current, onPick, large = false
         <label className="flex flex-col gap-1 text-mute">Someone new
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="Name" autoComplete="off" className="field" />
         </label>
-        <button className="btn min-h-12" disabled={!name.trim()}>Coach them</button>
+        <button className="btn min-h-12" disabled={!name.trim()}>{action}</button>
       </form>
     </div>
   )

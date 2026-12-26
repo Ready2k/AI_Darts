@@ -18,6 +18,25 @@ LEVEL_SPREAD = {
     "Pro": 6.0,        # Tight spread: hits trebles frequently but not flawlessly
 }
 
+# A level can also be a number: the three-dart average to play at (tour mode).
+# (spread in mm, the average it gives), measured in matches of 501 double out
+# between equals. Alone on the board the same spread averages 5 to 20% less,
+# because nobody else finishes a leg while you're still after the double.
+SPREAD_AVERAGES = [(4, 126.8), (5, 117.8), (6, 108.8), (7, 100.5), (8, 93.7), (9, 87.1), (10, 81.2), (12, 71.1), (14, 62.7),
+                   (16, 55.8), (18, 50.2), (20, 46.1), (23, 41.1), (26, 37.3), (30, 33.3), (35, 29.8), (40, 26.8), (50, 21.4),
+                   (65, 17.1), (85, 12.2)]
+
+
+def spread_for(level):
+    """How far a computer player of this level misses, in mm."""
+    if not isinstance(level, (int, float)):
+        return LEVEL_SPREAD.get(level, 15.0)
+    table = SPREAD_AVERAGES
+    level = min(max(level, table[-1][1]), table[0][1])
+    for (tight, high), (wide, low) in zip(table, table[1:]):
+        if level >= low:
+            return tight + (wide - tight) * (high - level) / (high - low)
+
 # ── Recurring nemesis: "The Machine" ──────────────────────────────────────────
 # A named recurring AI rival whose difficulty ramps the more it has beaten the
 # human. The win count persists to nemesis.json (read lazily, written on wins).
@@ -29,6 +48,12 @@ _LEVEL_LADDER = ["Beginner", "Semi Pro", "Pro"]
 
 def is_nemesis(name):
     return (name or "").strip().lower() == NEMESIS_NAME.lower()
+
+
+def ramps(player):
+    """Whether this is the nemesis getting harder as it wins. On the tour it
+    plays at a set average instead."""
+    return is_nemesis(player.name) and not isinstance(player.ai_level, (int, float))
 
 
 def nemesis_state():
@@ -247,7 +272,7 @@ def execute_ai_throw(game, level):
     and pushing the hit to the game.
     """
     tx, ty = decide_target(game)
-    spread = LEVEL_SPREAD.get(level, 15.0)
+    spread = spread_for(level)
 
     # Apply Gaussian noise
     x = random.gauss(tx, spread)
@@ -310,7 +335,7 @@ async def ai_loop():
 
                 level = game.player.ai_level
                 # The nemesis ramps its effective difficulty by its win record.
-                if is_nemesis(game.player.name):
+                if ramps(game.player):
                     level = nemesis_effective_level(level)
                 need_step_up = not stepped_up
 

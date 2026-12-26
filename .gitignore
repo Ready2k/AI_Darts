@@ -49,6 +49,7 @@ frontend/.vite/
 tournament.json
 nemesis.json
 phone_players.json
+careers.json
 frontend/dist-phone/
 
 # Every dart thrown, by player: never commit (the repository is public)

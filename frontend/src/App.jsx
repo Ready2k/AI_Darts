@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useGame } from './hooks/useGame'
 import { useDecor } from './hooks/useDecor'
 import { useConfig } from './hooks/useConfig'
@@ -7,6 +7,7 @@ import { ThrowState } from './config/timing'
 import { API_URL, post } from './config/api'
 import { withGuests } from './config/avatars'
 import { load, store } from './config/storage'
+import { TOUR_AVATARS } from './config/tour'
 import GearToast from './components/GearToast'
 import JibeBubble from './components/JibeBubble'
 import ReviewDialog from './components/ReviewDialog'
@@ -18,18 +19,19 @@ import { SCRIPTS } from './cinematic/scripts'
 import Play from './screens/Play'
 import Lobby from './screens/Lobby'
 import Match from './screens/Match'
+import Tour from './screens/Tour'
 import Cups from './screens/Cups'
 import Stats from './screens/Stats'
 import Coach from './screens/Coach'
 import Practice from './screens/Practice'
 import SettingsScreen from './screens/SettingsScreen'
 
-const NAV = [['play', 'Play'], ['cups', 'Cups'], ['stats', 'Stats'], ['coach', 'Coach'], ['settings', 'Settings']]
+const NAV = [['play', 'Play'], ['tour', 'Tour'], ['cups', 'Cups'], ['stats', 'Stats'], ['coach', 'Coach'], ['settings', 'Settings']]
 
 const hasGame = (g) => g && g.running !== false && Array.isArray(g.players)
 
 function App() {
-  const [screen, setScreen] = useState('play')   // play | cups | stats | coach | settings | match | lobby
+  const [screen, setScreen] = useState('play')   // play | tour | cups | stats | coach | settings | match | lobby
   const game = useGame()
   const [config, saveConfig] = useConfig()
   // Player-name → avatar-id map. Persisted so a mid-match reload keeps the
@@ -184,8 +186,11 @@ function App() {
 
   const live = hasGame(game)
   const party = game?.party
-  const avatars = withGuests(avatarMap, game?.characters)
-  useDecor(avatarMap, party)
+  // On the tour the computer players come with their own characters.
+  const onTour = !!game?.tour
+  const ownAvatars = useMemo(() => (onTour ? { ...avatarMap, ...TOUR_AVATARS } : avatarMap), [avatarMap, onTour])
+  const avatars = withGuests(ownAvatars, game?.characters)
+  useDecor(ownAvatars, party)
 
   // A phone started a game: show it, whatever is on this screen.
   const [seenStarts, setSeenStarts] = useState(null)
@@ -205,8 +210,12 @@ function App() {
     return !!res?.ok
   }
   const [practising, setPractising] = useState(null)   // whose session the Coach screen shows
+  const [touring, setTouring] = useState(null)         // and whose career the Tour screen shows
   const onPractice = live && !!uiGame?.practice
-  const leaveMatch = (to) => setScreen(to === 'play' && party ? 'lobby' : to)
+  const leaveMatch = (to) => {
+    if (to === 'tour') setTouring(uiGame.tour.player)
+    setScreen(to === 'play' && party ? 'lobby' : to)
+  }
   // The phones' lobby is home while a party is open: a game that ends goes back to it.
   const onLobby = !!party && (screen === 'lobby' || (screen === 'match' && !live))
   const onMatch = screen === 'match' && live && hasGame(uiGame) && (!staleGame || (game !== staleGame && uiGame !== staleGame))
@@ -243,7 +252,7 @@ function App() {
               <nav aria-label="Main" className="flex gap-1 max-sm:order-last max-sm:w-full">
                 {NAV.map(([id, label]) => (
                   <button key={id} type="button" onClick={() => setScreen(id)} aria-current={shownScreen === id ? 'page' : undefined}
-                    className={`min-h-11 px-3 sm:px-4 rounded-md font-semibold max-sm:flex-1 ${
+                    className={`min-h-11 px-1 sm:px-4 rounded-md font-semibold max-sm:flex-1 max-sm:text-[0.9375rem] ${
                       shownScreen === id ? 'bg-sisal text-ink' : 'text-sisal hover:bg-panel'}`}>{label}</button>
                 ))}
               </nav>
@@ -263,6 +272,11 @@ function App() {
           <main className="flex-1 w-full max-w-[120rem] mx-auto px-4 sm:px-8 py-6 sm:py-8 short:py-4 flex flex-col">
             {shownScreen === 'play' && (
               <Play config={config} onPhones={openParty} onStarted={(avatars) => { rememberAvatars(avatars); goToMatch() }} />
+            )}
+            {shownScreen === 'tour' && (
+              <Tour avatarMap={avatars} picked={touring} onPick={setTouring} game={live ? game : null}
+                onStart={() => { unlockAudio(); goToMatch() }} onBack={() => setScreen('match')}
+                onCoach={() => { setPractising(touring); setScreen('coach') }} />
             )}
             {shownScreen === 'cups' && (
               <Cups cup={game?.tournament} game={live ? game : null} avatarMap={avatars}

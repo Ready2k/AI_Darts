@@ -25,6 +25,7 @@ import ai
 import autodarts_adapter
 import coach
 import throws
+import tour
 import tournament
 import request_guard
 from party import RULES as PARTY_RULES, clean_text, party
@@ -68,6 +69,8 @@ def current_state():
     t = tournament.state()
     if t is not None:
         s["tournament"] = t
+    if tour.tag():
+        s["tour"] = tour.tag()
     return party.add_to_main_state(s)
 
 
@@ -129,16 +132,17 @@ async def _watch_game():
                     print("Game is over, saving match history...")
                     history.save_match(detect.GAME)
                     # Nemesis: ramp its difficulty when it beats the humans.
-                    if detect.GAME.winner and ai.is_nemesis(detect.GAME.winner.name):
+                    if detect.GAME.winner and ai.ramps(detect.GAME.winner):
                         total = ai.nemesis_record_win()
                         print(f"[AI] {ai.NEMESIS_NAME} wins again — record now {total}")
                     # Advance the tournament bracket if a cup is in progress.
                     # Only the tie itself counts, not a friendly played mid-cup.
                     tie = tournament.current_match()
-                    if (tie and detect.GAME.winner
+                    if (tie and detect.GAME.winner and not tour.tag()
                             and {p.name for p in detect.GAME.players} == {tie["a"]["name"], tie["b"]["name"]}):
                         tournament.record_result(detect.GAME.winner.name)
                         print(f"[cup] {detect.GAME.winner.name} advances")
+                    await run_in_threadpool(tour.match_over, detect.GAME)
                 # Flush/close any debug recording so the video + telemetry are
                 # finalised and ready to zip up.
                 detect.dbg.stop()
@@ -642,6 +646,46 @@ async def coach_start(request: Request):
 async def coach_next():
     """Go on to the next drill, or finish the session after the last."""
     await run_in_threadpool(coach.next_drill)
+    return {"ok": True}
+
+
+def _tour_player(name):
+    name = clean_text(name, 40)
+    if not name:
+        raise HTTPException(400, "Whose tour is it?")
+    if tour.is_computer(name):
+        raise HTTPException(400, f"{name} is one of the computer players. Pick another name.")
+    return name
+
+
+@app.get("/api/tour")
+def tour_view(name: str):
+    """One player's career: the venues, tonight's opponents and the ranking. With
+    `needs`, they must throw that many more darts first."""
+    return tour.view(_tour_player(name))
+
+
+@app.post("/api/tour/play")
+async def tour_play(request: Request):
+    """Play the next match. Body: {name, venue}; `venue` (0 to 3) starts a night."""
+    data = await _json_object(request)
+    name, venue = _tour_player(data.get("name")), data.get("venue")
+    if venue is not None and (type(venue) is not int or not 0 <= venue < len(tour.VENUES)):
+        raise HTTPException(400, "unknown venue")
+    _match_in_the_way()
+    try:
+        await run_in_threadpool(tour.play, name, venue, data.get("debug") is True)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    return {"ok": True}
+
+
+@app.post("/api/tour/leave")
+async def tour_leave(request: Request):
+    """End the player's night with the matches won so far. Body: {name}."""
+    name = _tour_player((await _json_object(request)).get("name"))
+    _match_in_the_way()
+    await run_in_threadpool(tour.leave_night, name)
     return {"ok": True}
 
 

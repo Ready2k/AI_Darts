@@ -32,7 +32,7 @@ jobs:
         run: |
           .venv\Scripts\python.exe -m pip install -q httpx
           $failed = @()
-          foreach ($t in "game","games","corrections","throws","player_stats","coach","autocal","consensus","line_tips","autodarts_adapter","capture_background","server_security","party") {
+          foreach ($t in "game","games","corrections","throws","player_stats","coach","tour","autocal","consensus","line_tips","autodarts_adapter","capture_background","server_security","party") {
             Write-Host "== $t"
             .venv\Scripts\python.exe tests\test_$t.py
             if ($LASTEXITCODE) { $failed += $t }
