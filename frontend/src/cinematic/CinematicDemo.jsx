@@ -8,7 +8,8 @@ import BroadcastBoard from './BroadcastBoard'
 import { LOOKS } from '../config/looks'
 import { mmToPct } from './geometry'
 import { SCRIPTS } from './scripts'
-import { sound, crowd, waitForKokoro } from './audio'
+import { sound, waitForKokoro } from './audio'
+import { crowd } from './hall'
 import { deliveryForScore } from './voices'
 import CrowdRow from '../art/CrowdRow'
 import { CSS, WalkOnCard, SideChar, Panel, Confetti, WinnerCard } from './broadcastParts'
@@ -184,7 +185,7 @@ export default function CinematicDemo({ onExit, script = SCRIPTS[0] }) {
       sound.say('<speak><prosody rate="0.85" pitch="+1st">Game <break time="300ms"/> on!</prosody></speak>', { delivery: 'big' })
       sound.cheer(false)
       crowd.roar()
-      crowd.singChant('chase-the-sun')
+      crowd.sing()
       await W(2400)
       setBigCall(null)
 
@@ -218,7 +219,7 @@ export default function CinematicDemo({ onExit, script = SCRIPTS[0] }) {
           const isNineDarter = visit.call && /nine-dart|nine darts/i.test(visit.call)
           triggerCrowdRoar(isNineDarter ? 'nine-darter' : 'win')
           setTimeout(() => {
-            crowd.singChant('chase-the-sun')
+            crowd.sing()
           }, 1500)
           // visit.call may be SSML or plain text — say() handles both
           sound.say(visit.call, { delivery: 'roar' })
@@ -240,7 +241,7 @@ export default function CinematicDemo({ onExit, script = SCRIPTS[0] }) {
           sound.say(visit.call, { delivery: 'roar' })  // visit.call may be SSML
           setPose(p, 'celebrate')
           setTimeout(() => {
-            crowd.singChant('stand-up')
+            crowd.sing()
           }, 1500)
           await W(5000)
           setBigCall(null)

@@ -2,7 +2,7 @@
 
 A TV-style darts show for your own dartboard, with automatic scoring.
 
-Big Stage Darts follows every dart you throw at a real dartboard, runs a full multi-mode game engine, and presents it through a **cinematic, broadcast-style React UI** — complete with AI opponents, walk-on cards, live stats, and audio commentary. Three cameras watch the board, and [Autodarts](https://autodarts.com/downloads) reads the darts: that is the setup we play with and recommend. There is also an experimental detection engine of our own.
+Big Stage Darts follows every dart you throw at a real dartboard, runs a full multi-mode game engine, and presents it through a **cinematic, broadcast-style React UI** — complete with AI opponents, walk-ons, live stats, and audio commentary. Three cameras watch the board, and [Autodarts](https://autodarts.com/downloads) reads the darts: that is the setup we play with and recommend. There is also an experimental detection engine of our own.
 
 **Setting it up?** The [getting started guide](docs/getting-started.md) covers what to buy (no 3D printer needed), how it fits together and the first run.
 
@@ -65,7 +65,9 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 - Send **cheers and jibes** that pop up on the main screen and are read aloud (you can switch that off), and fix a misread dart without walking to the computer.
 
 ### 🎬 Cinematic broadcast mode
-- **Walk-on cards** and flanking **caricature art** for every player.
+- **Walk-ons**: eleven entrances and ten tunes to choose from, called by the announcer, for every player.
+- **Four arenas**, from the front room to the big stage, with a crowd that follows the game, and celebrations for a leg, a set and the match.
+- Flanking **caricature art** for every player.
 - **Character creator**: build your own player from heads, hair, hats, clothes, hands, props and darts. Your own flights show up in the board too.
 - Characters **react** to 180s, busts and missed doubles, come in **three drawing styles**, and wear **special gear** you earn by playing.
 - Themed, mode-specific **rules cards**, accent colours, emblems, and confetti palettes.

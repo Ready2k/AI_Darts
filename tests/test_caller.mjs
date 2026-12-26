@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync, statSync } from 'node:fs'
 import { callerLines, numberWords, requireCall, routeCall, visitCall } from '../frontend/src/cinematic/scoreSpeech.js'
+import { faceOffLine, nextLine, showLines, wonLine } from '../frontend/src/cinematic/showSpeech.js'
 import { commentatorLines } from '../frontend/src/cinematic/commentary.js'
 import { shapeVoice } from '../frontend/src/cinematic/shapeVoice.js'
 import { supportFor } from '../frontend/src/cinematic/support.js'
@@ -20,6 +21,14 @@ check('energy follows the score', ['low', 'plain', 'lift', 'big', 'roar'].join()
 check('commentator is someone else', KOKORO_VOICES.every((v) => v.mate !== v.id && voiceFor('mate', v.id) === v.mate))
 check('the coach is neither of them', KOKORO_VOICES.every((v) => ![v.id, v.mate].includes(voiceFor('coach', v.id))))
 check('a phone keeps its voice', voiceFor('phone:Sam', 'bm_george') === voiceFor('phone:Sam', 'bm_george') && voiceFor('phone:Sam', 'bm_george') !== 'bm_george')
+
+check('the third player is nobody’s opponent', nextLine('large', 2).text.includes('opponent') && !nextLine('large', 3).text.includes('opponent'))
+check('legs are counted', wonLine('leg', 3).text === 'And the third leg...' && wonLine('set', 40).text === 'And the latest set...')
+check('the face-off knows the record', new Set([{ never_met: true }, { a_wins: 2, b_wins: 2 }, { a_wins: 1, b_wins: 2 }].map((h) => faceOffLine(h).text)).size === 3)
+{
+  const recorded = new Set(showLines().map((l) => l.text))
+  check('every leg and set can be called', Array.from({ length: 30 }, (_, i) => i + 1).every((n) => recorded.has(wonLine('leg', n).text) && recorded.has(wonLine('set', n).text)))
+}
 
 const visit = (points, extra = {}) => ({
   mode: 'X01', dart_seq: 6, current: 1, last_thrower: 0, turn: [], message: '', players: [{ name: 'Sam', score: 400 }, { name: 'Kim', score: 380 }],
@@ -43,7 +52,7 @@ check('silence is safe', shapeVoice(new Float32Array(5000), 24000, { hold: 2 }).
 const routes = JSON.parse(execFileSync('python3', ['-c', `
 import json, sys; sys.path.insert(0, "src"); import checkout
 print(json.dumps(sorted({tuple(r) for o in (True, False) for s in range(1, 181) for d in (1, 2, 3) if (r := checkout.suggest(s, d, o))})))`]))
-const wanted = [...callerLines(routes), ...commentatorLines()].map((l) => `${DELIVERY[l.delivery].speed}|${l.text}`)
+const wanted = [...callerLines(routes), ...showLines(), ...commentatorLines()].map((l) => `${DELIVERY[l.delivery].speed}|${l.text}`)
 for (const { id } of KOKORO_VOICES.filter((v) => v.pack)) {
   const index = JSON.parse(readFileSync(`frontend/public/voices/${id}.json`))
   const missing = [...new Set(wanted)].filter((w) => !index[w])

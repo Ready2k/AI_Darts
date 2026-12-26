@@ -24,6 +24,7 @@ import game
 import games
 import history
 import line_tips
+import venues
 from platform_speech import command as speech_command
 from debug_recorder import recorder as dbg
 
@@ -51,8 +52,10 @@ GAME_CONFIG = {
 }
 
 
-def new_game(**overrides):
-    """(Re)start the X01 game. Thread-safe — called from the web API or 'N' key."""
+def new_game(venue=None, **overrides):
+    """(Re)start the X01 game. Thread-safe — called from the web API or 'N' key.
+    `venue` is the arena broadcast view shows; unlike the rules it isn't kept
+    from the last game."""
     global GAME
     for k, v in overrides.items():
         if v is not None and k in GAME_CONFIG:
@@ -79,6 +82,7 @@ def new_game(**overrides):
                 legs_to_win=GAME_CONFIG["legs_to_win"],
                 sets_to_win=GAME_CONFIG["sets_to_win"],
             )
+        GAME.venue = venues.valid(venue)
     STATUS["game_gen"] += 1
     STATUS["paused"] = False   # a pause belongs to the game it was pressed in
     STATUS["ai_waits_until"] = 0
@@ -177,7 +181,10 @@ def game_state():
     """Serialisable snapshot for the web UI (safe to call from another thread)."""
     with GAME_LOCK:
         d = GAME.to_dict() if GAME else None
+        venue = getattr(GAME, "venue", None)
     if d is not None:
+        if venue:
+            d["venue"] = venue
         d["detect_phase"] = STATUS["phase"]
         d["awaiting_clear"] = STATUS["awaiting_clear"]
         d["paused"] = STATUS.get("paused", False)

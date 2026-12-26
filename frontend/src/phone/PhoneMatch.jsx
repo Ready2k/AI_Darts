@@ -27,7 +27,9 @@ const LINES = {
 const subLine = (game, p) => panelSub(game, p) ?? (p.darts ? `Average ${p.avg.toFixed(1)}` : 'No average yet')
 
 function Legs({ game, player }) {
-  return game.legs_to_win > 1 ? <span>{player.legs} of {game.legs_to_win} legs</span> : null
+  if (game.legs_to_win <= 1) return null
+  if (game.sets_to_win > 1) return <span className="block">Sets {player.sets}, legs {player.legs} of {game.legs_to_win}</span>
+  return <span>{player.legs} of {game.legs_to_win} legs</span>
 }
 
 function Messages({ ask, party, kind, visit }) {

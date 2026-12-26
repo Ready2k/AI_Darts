@@ -19,7 +19,8 @@ export function checkoutText(game) {
 }
 
 export function gameTitle(game) {
-  const legs = game.legs_to_win > 1 ? `, first to ${game.legs_to_win} legs` : ''
+  const legs = game.sets_to_win > 1 ? `, first to ${game.sets_to_win} sets`
+    : game.legs_to_win > 1 ? `, first to ${game.legs_to_win} legs` : ''
   if (MODE(game) !== 'X01') return (game.mode_label || game.mode) + legs
   const checkIn = { double: 'double in, ', master: 'master in, ' }[game.check_in] ?? ''
   return `${game.start_score}, ${checkIn}${game.double_out ? 'double out' : 'straight out'}${legs}`
@@ -136,6 +137,7 @@ export function rematchPayload(game) {
     killer_in: game.arm_mode ?? null,
     legs_to_win: game.legs_to_win,
     sets_to_win: game.sets_to_win,
+    venue: game.venue,
   }
 }
 
@@ -214,8 +216,8 @@ export function reactionTo(prev, game) {
   if (!prev?.players || !game?.players || game.over || !((game.dart_seq ?? 0) > (prev.dart_seq ?? 0))) return null
   const visit = game.display_turn ?? []
   if (game.turn?.length || !visit.length) return null
-  if (/wins the (leg|set)/.test(game.message || '')) return null
   const index = lastThrower(game)
+  if (/wins the (leg|set)/.test(game.message || '')) return { index, pose: 'celebrate' }
   const player = game.players[index]
   if (/BUST(?!S)/.test(game.message || '')) return { index, pose: 'wince' }
   if (MODE(game) !== 'X01') return null

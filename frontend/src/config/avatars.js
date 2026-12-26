@@ -1,24 +1,25 @@
 // Characters: who a player can be. A persona is
-//   { id, name (nickname), look, bg (card colour), theme, catchphrase? }
-// `look` is what art/Caricature.jsx draws (see config/looks.js); `theme` keys
-// the walk-on entrance sting in cinematic/audio.js (THEME_SEQS). The built-ins
+//   { id, name (nickname), look, bg (card colour), theme, walkOn, catchphrase? }
+// `look` is what art/Caricature.jsx draws (see config/looks.js); `theme` is the
+// walk-on tune and `walkOn` the entrance (config/walkons.js). The built-ins
 // below are fixed; players make their own in components/PersonaEditor.jsx, saved
 // in this browser's localStorage. See getAllPersonas().
 import { LOOKS, cleanLook } from './looks'
+import { TUNE_NAMES, WALK_ONS, walkOnOf } from './walkons'
 
 export const AVATARS = [
-  { id: 'pubguy',   name: 'The Local',      look: LOOKS.pubguy,   bg: '#7fa8cf', theme: 'pub' },
-  { id: 'hammer',   name: 'The Hammer',     look: LOOKS.hammer,   bg: '#e3b04b', theme: 'rockstar', catchphrase: 'Mind your fingers!' },
-  { id: 'cyberpunk',name: 'Neon Shark',     look: LOOKS.cyberpunk,bg: '#b295d0', theme: 'cyber' },
-  { id: 'ninja',    name: 'Shadow Dart',    look: LOOKS.ninja,    bg: '#8cbf98', theme: 'ninja' },
-  { id: 'wizard',   name: 'Grand Magus',    look: LOOKS.wizard,   bg: '#d98a72', theme: 'wizard' },
-  { id: 'viking',   name: 'Iron Dane',      look: LOOKS.viking,   bg: '#365a78', theme: 'viking' },
-  { id: 'cowboy',   name: 'Lone Shooter',   look: LOOKS.cowboy,   bg: '#e3b04b', theme: 'cowboy' },
-  { id: 'rockstar', name: 'The Axe Man',    look: LOOKS.rockstar, bg: '#c4222e', theme: 'rockstar' },
-  { id: 'posh',     name: 'Lord Double',    look: LOOKS.posh,     bg: '#8cbf98', theme: 'fanfare' },
+  { id: 'pubguy',   name: 'The Local',      look: LOOKS.pubguy,   bg: '#7fa8cf', theme: 'pub', walkOn: 'local' },
+  { id: 'hammer',   name: 'The Hammer',     look: LOOKS.hammer,   bg: '#e3b04b', theme: 'rockstar', walkOn: 'party', catchphrase: 'Mind your fingers!' },
+  { id: 'cyberpunk',name: 'Neon Shark',     look: LOOKS.cyberpunk,bg: '#b295d0', theme: 'techno', walkOn: 'techno' },
+  { id: 'ninja',    name: 'Shadow Dart',    look: LOOKS.ninja,    bg: '#8cbf98', theme: 'ninja', walkOn: 'lights' },
+  { id: 'wizard',   name: 'Grand Magus',    look: LOOKS.wizard,   bg: '#d98a72', theme: 'wizard', walkOn: 'legend' },
+  { id: 'viking',   name: 'Iron Dane',      look: LOOKS.viking,   bg: '#365a78', theme: 'viking', walkOn: 'pyro' },
+  { id: 'cowboy',   name: 'Lone Shooter',   look: LOOKS.cowboy,   bg: '#e3b04b', theme: 'cowboy', walkOn: 'auto' },
+  { id: 'rockstar', name: 'The Axe Man',    look: LOOKS.rockstar, bg: '#c4222e', theme: 'riff', walkOn: 'rock' },
+  { id: 'posh',     name: 'Lord Double',    look: LOOKS.posh,     bg: '#8cbf98', theme: 'fanfare', walkOn: 'royal' },
   // Recurring AI nemesis. `isNemesis` flags it for setup (forces the player name
   // to NEMESIS_NAME so the backend's nemesis ramp + trash-talk engage).
-  { id: 'nemesis',  name: 'The Machine',    look: LOOKS.machine,  bg: '#365a78', theme: 'cyber',
+  { id: 'nemesis',  name: 'The Machine',    look: LOOKS.machine,  bg: '#365a78', theme: 'cyber', walkOn: 'lights',
     catchphrase: 'The Machine does not miss.', isNemesis: true },
 ]
 
@@ -26,8 +27,6 @@ export const AVATARS = [
 // on the backend so its difficulty ramp + trash-talk are recognised.
 export const NEMESIS_NAME = 'The Machine'
 export const NEMESIS_AVATAR_ID = 'nemesis'
-
-export const THEME_IDS = ['pub', 'cyber', 'ninja', 'wizard', 'viking', 'cowboy', 'rockstar', 'fanfare']
 
 const STORE_KEY = 'darts.personas'
 const CUSTOM_PREFIX = 'custom:'
@@ -89,7 +88,8 @@ export function saveCustomPersona(p) {
     name: ((p.name || '').trim().slice(0, 24)) || 'New Player',
     look: cleanLook(p.look),
     bg: /^#[0-9a-fA-F]{3,8}$/.test(p.bg || '') ? p.bg : '#7fa8cf',
-    theme: THEME_IDS.includes(p.theme) ? p.theme : 'fanfare',
+    theme: Object.hasOwn(TUNE_NAMES, p.theme ?? '') ? p.theme : 'fanfare',
+    walkOn: Object.hasOwn(WALK_ONS, p.walkOn ?? '') ? p.walkOn : 'classic',
     catchphrase: (p.catchphrase || '').trim().slice(0, 60),
   }
   const list = getCustomPersonas().filter((q) => q.id !== id)
@@ -101,6 +101,10 @@ export function saveCustomPersona(p) {
 export function deleteCustomPersona(id) {
   writeCustomPersonas(getCustomPersonas().filter((q) => q.id !== id))
 }
+
+// What is sent about a character when it goes from a phone to the server or back.
+export const draftOf = (p) =>
+  ({ name: p.name, look: p.look, bg: p.bg, theme: p.theme, walkOn: walkOnOf(p), catchphrase: p.catchphrase })
 
 // Resolve any persona id (built-in or custom) → persona, falling back to the
 // first built-in so callers always get a usable shape.
