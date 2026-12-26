@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { post } from '../config/api'
 import { useArtStyle } from '../config/artStyle'
-import { getAvatar } from '../config/avatars'
+import { draftOf, getAvatar } from '../config/avatars'
 import { sharedGear } from '../config/gear'
 
 // What phones need from this browser: the drawing style, the gear earned here
@@ -9,10 +9,7 @@ import { sharedGear } from '../config/gear'
 function decor(avatarMap, art) {
   return {
     art, gear: sharedGear(),
-    characters: Object.fromEntries(Object.entries(avatarMap).map(([name, id]) => {
-      const { name: nickname, look, bg, theme, catchphrase } = getAvatar(id)
-      return [name, { name: nickname, look, bg, theme, catchphrase }]
-    })),
+    characters: Object.fromEntries(Object.entries(avatarMap).map(([name, id]) => [name, draftOf(getAvatar(id))])),
   }
 }
 

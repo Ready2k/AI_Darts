@@ -59,8 +59,8 @@ export function SideChar({ pl, pose, side, active, defeated }) {
   return (
     <div className={`cin-sidechar max-sm:hidden ${side === 'left' ? 'left-[2%]' : 'right-[2%]'} ${slumpCls}`}
       style={{
-        opacity: active || finalPose !== 'idle' ? 1 : 0.55,
-        filter: active ? 'none' : 'saturate(0.6)',
+        // Darker rather than see-through: there is a crowd behind them.
+        filter: active || finalPose !== 'idle' ? 'none' : 'saturate(.6) brightness(.5)',
       }}>
       <div className={defeated ? 'cin-slump-inner' : motionCls}>
         <Caricature look={pl.look} variant={pl.variant} pose={finalPose}
@@ -102,52 +102,6 @@ export function RulesCard({ rules, players = [], onStart, theme }) {
 // `h2h` is the /api/h2h payload ({a_wins, b_wins, meetings, last_winner,
 // never_met}); `a`/`b` are the cinPlayers (a = h2h.a). Degrades gracefully when
 // h2h is null (renders nothing) — the caller must guard the phase too.
-function H2HSide({ pl, wins, side }) {
-  return (
-    <div className={`flex-1 flex flex-col items-center gap-2 ${side === 'r' ? 'order-3' : ''}`}>
-      <div className="w-24 h-24 rounded-full overflow-hidden shrink-0"
-        style={{ background: pl.cardBg }}>
-        <Caricature look={pl.look} variant={pl.variant} pose="idle" framing="bust" className="w-full h-full" />
-      </div>
-      <div className="font-score font-bold text-3xl truncate max-w-[12rem]">{pl.name}</div>
-      <div className="font-score font-bold text-8xl leading-none tabular-nums">{wins}</div>
-      <div className="text-dim">{wins === 1 ? 'win' : 'wins'}</div>
-    </div>
-  )
-}
-
-export function H2HCard({ a, b, h2h, onContinue }) {
-  if (!a || !b || !h2h) return null
-  const meetings = h2h.meetings || 0
-  const tale =
-    h2h.never_met ? 'First meeting'
-    : `${meetings} previous meeting${meetings === 1 ? '' : 's'}`
-  return (
-    <div className="absolute inset-0 z-20 flex items-center justify-center px-6">
-      <div className="cin-h2h">
-        <div className="cin-h2h-tale cin-rise2">{tale}</div>
-        <div className="flex items-stretch justify-center gap-2 mt-6">
-          <H2HSide pl={a} wins={h2h.a_wins || 0} side="l" />
-          <div className="order-2 flex flex-col items-center justify-center px-2">
-            <div className="font-score font-bold text-4xl text-dim leading-none">v</div>
-            {!h2h.never_met && h2h.last_winner && (
-              <div className="mt-3 text-dim text-center">Last won by<br /><strong className="text-ink">{h2h.last_winner}</strong></div>
-            )}
-          </div>
-          <H2HSide pl={b} wins={h2h.b_wins || 0} side="r" />
-        </div>
-        {onContinue && (
-          <button type="button" onClick={onContinue} className="btn-go mt-6 mx-auto cin-rise3">Continue</button>
-        )}
-      </div>
-    </div>
-  )
-}
-
-// ── Lower-third scoreboard ──────────────────────────────────────────────────
-// `sub` overrides the default "avg N" sub-line for modes where a 3-dart average
-// is meaningless (e.g. ATC progress). `legs`/`legsToWin` render best-of leg
-// pips under the score in multi-leg matches; single-leg games show nothing.
 export function Panel({ pl, score, sub, legs = 0, legsToWin = 1, sets = 0, setsToWin = 1, stat, active, visitDarts, won, mirror = false }) {
   const avg = stat.darts ? ((3 * stat.pts) / stat.darts).toFixed(1) : '–'
   const hot = active || won
@@ -183,7 +137,7 @@ export function Panel({ pl, score, sub, legs = 0, legsToWin = 1, sets = 0, setsT
         {legsToWin > 1 && (
           <div className="flex gap-1" role="img" aria-label={`${legs} of ${legsToWin} legs`}>
             {Array.from({ length: legsToWin }, (_, k) => (
-              <span key={k} className={`w-2.5 h-2.5 rounded-full border-2 border-current ${k < legs ? 'bg-current' : ''}`} />
+              <span key={k} className={`w-2.5 h-2.5 rounded-full border-2 border-current ${k < legs ? 'bg-current cin-land' : ''}`} />
             ))}
           </div>
         )}
@@ -405,6 +359,9 @@ export const CSS = `
 @keyframes cin-drama-in { 0% { opacity:0; transform:translateX(-50%) scale(2.4); }
   100% { opacity:1; transform:translateX(-50%) scale(1); } }
 
+.cin-land { animation: cin-land .7s cubic-bezier(.2,1.8,.3,1); }
+@keyframes cin-land { from { transform:scale(4); } }
+
 .cin-hint { margin-bottom:6px; padding:4px 1.5rem; border-radius:6px; background:var(--color-sisal); color:var(--color-ink);
   font-family:var(--font-score); font-weight:700; font-size:1.875rem; line-height:1.2; white-space:pre-wrap; text-align:center;
   animation: cin-up .4s both; z-index:30; }
@@ -446,9 +403,6 @@ export const CSS = `
   .cin-rules p { margin-top:.75rem; }
   .cin-rules .btn-go { margin-top:.75rem; min-height:3.25rem; }
 }
-.cin-h2h { width:min(40rem, 92vw); border-radius:12px; padding:1.875rem 2.125rem 1.75rem; text-align:center;
-  background:var(--color-sisal); color:var(--color-ink); animation: cin-pop-in .6s cubic-bezier(.2,1.4,.3,1) both; }
-.cin-h2h-tale { font-family:var(--font-score); font-size:clamp(2rem, 5vw, 3.25rem); font-weight:700; line-height:1; }
 .cin-rules-title { font-family:var(--font-score); font-size:clamp(3.5rem, 9vw, 6.5rem); line-height:.9; font-weight:700; }
 .cin-winner { width:min(35rem, 94vw); border-radius:12px; padding:1.875rem 1.75rem; text-align:center;
   background:var(--color-sisal); color:var(--color-ink); animation: cin-pop-in .6s cubic-bezier(.2,1.4,.3,1) both; }

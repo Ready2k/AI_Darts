@@ -5,7 +5,7 @@ import Dialog from '../components/Dialog'
 import QrCode from '../components/QrCode'
 import Segmented from '../components/Segmented'
 import { sound } from '../cinematic/audio'
-import { walkOnCall } from '../cinematic/scoreSpeech'
+import { nameLine, nickLine } from '../cinematic/showSpeech'
 import { post } from '../config/api'
 import { getAvatar, NEMESIS_NAME } from '../config/avatars'
 
@@ -13,8 +13,7 @@ function Person({ name, note, avatar, playing, onRemove }) {
   const persona = getAvatar(avatar)
   // A name takes the caller a while to get ready, so start while people wait.
   useEffect(() => {
-    const call = walkOnCall(name, persona.name)
-    sound.prepare(call.text, call)
+    for (const line of [nickLine(persona.name), nameLine(name)]) sound.prepare(line.text, line)
     sound.prepare(`${name}.`, { delivery: 'tense' })
   }, [name, persona.name])
   return (

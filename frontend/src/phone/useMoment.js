@@ -8,11 +8,12 @@ function momentIn(prev, game) {
   if (!prev?.players || !game?.players || game.practice) return null
   if (game.over) return prev.over || game.winner == null ? null : { kind: 'win', name: game.winner }
   const r = reactionTo(prev, game)
-  const kind = { proud: '180', wince: 'bust' }[r?.pose]
+  const kind = r?.pose === 'celebrate' ? (/wins the set/.test(game.message || '') ? 'set' : 'leg')
+    : { proud: '180', wince: 'bust' }[r?.pose]
   return kind ? { kind, name: game.players[r.index].name } : null
 }
 
-// The big moments a phone fills its screen with: a 180, a bust, the win. `moment`
+// The big moments a phone fills its screen with: a 180, a bust, a leg, a set, the win. `moment`
 // is { kind, name } while one shows. `winning` stays true from the winning dart
 // until its moment is over, so the result doesn't give it away.
 export function useMoment(game) {

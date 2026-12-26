@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Caricature from '../art/Caricature'
-import { AVATARS, NEMESIS_NAME, getAvatar, withGuests } from '../config/avatars'
+import { AVATARS, NEMESIS_NAME, draftOf, getAvatar, withGuests } from '../config/avatars'
 import Join from './Join'
 import PhoneLobby from './PhoneLobby'
 import PhoneIntro from './PhoneIntro'
@@ -14,7 +14,7 @@ import { useMoment } from './useMoment'
 import { usePhone } from './usePhone'
 
 const TABS = ['Game', 'Coach', 'Stats', 'My player']
-const SHOUTS = { 180: ['180!', 'proud'], bust: ['Bust!', 'wince'], win: ['Game shot!', 'celebrate'] }
+const SHOUTS = { 180: ['180!', 'proud'], bust: ['Bust!', 'wince'], leg: ['Game shot!', 'celebrate'], set: ['Game shot, and the set!', 'celebrate'], win: ['Game shot!', 'celebrate'] }
 
 function Shout({ moment, mine, avatars }) {
   const persona = getAvatar(avatars[moment.name])
@@ -23,7 +23,7 @@ function Shout({ moment, mine, avatars }) {
     <div role="status" className="animate-pop fixed inset-0 z-50 flex flex-col items-center justify-center text-center text-ink p-6" style={{ background: persona.bg }}>
       <Caricature look={persona.look} pose={pose} className="h-[48dvh] max-w-full" />
       <p className="mt-4 rounded-lg bg-sisal px-6 py-3">
-        <span className="block font-score font-bold text-7xl leading-none">{text}</span>
+        <span className={`block font-score font-bold leading-none ${text.length > 12 ? 'text-5xl' : 'text-7xl'}`}>{text}</span>
         <span className="block font-score font-bold text-2xl mt-1">{mine ? 'That was you' : moment.name}</span>
       </p>
     </div>
@@ -33,8 +33,7 @@ function Shout({ moment, mine, avatars }) {
 // Someone new gets a character to be going on with, until they make their own.
 const starters = AVATARS.filter((a) => a.name !== NEMESIS_NAME)
 const anyCharacter = () => {
-  const { name, look, bg, theme, catchphrase } = starters[Math.floor(Math.random() * starters.length)]
-  return { name, look, bg, theme, catchphrase }
+  return draftOf(starters[Math.floor(Math.random() * starters.length)])
 }
 
 export default function PhoneApp() {

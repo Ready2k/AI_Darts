@@ -7,6 +7,7 @@ import { commentaryOn, setCommentaryOn } from '../cinematic/commentary'
 import { finishCallsOn, setFinishCallsOn } from '../hooks/useFinishCall'
 import { post } from '../config/api'
 import { load, store } from '../config/storage'
+import { WALK_LENGTHS, setWalkLength, walkLength } from '../config/walkons'
 
 const ON_OFF = [[true, 'On'], [false, 'Off']]
 
@@ -102,6 +103,7 @@ function StopServer() {
 
 export default function SettingsScreen({ config, onSaveConfig, hasLiveGame, broadcast, onBroadcast, onDemo }) {
   const [commentary, setCommentary] = useState(commentaryOn)
+  const [walkOns, setWalkOns] = useState(walkLength)
   const [finish, setFinish] = useState(finishCallsOn)
   const [recording, setRecording] = useState(() => load('debugRecording', false))
 
@@ -114,6 +116,10 @@ export default function SettingsScreen({ config, onSaveConfig, hasLiveGame, broa
         <Row label="Match screen" hint="You can switch during a match too">
           <Segmented label="Match screen" value={broadcast} onChange={onBroadcast}
             options={[[false, 'Scoreboard'], [true, 'Broadcast show']]} />
+        </Row>
+        <Row label="Walk-ons" hint="In the broadcast show. Three or more players always get short ones">
+          <Segmented label="Walk-ons" value={walkOns} options={WALK_LENGTHS}
+            onChange={(length) => { setWalkOns(length); setWalkLength(length) }} />
         </Row>
         <Row label="Drawing style" hint="How every character is drawn"><ArtStylePicker /></Row>
         <Row label="Caller voice"><VoicePicker /></Row>

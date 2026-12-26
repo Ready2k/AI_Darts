@@ -378,7 +378,8 @@ def get_game():
 
 @app.post("/api/game/new")
 async def new_game(request: Request):
-    """Start a new game. Body: players[], start_score, double_in, double_out, legs_to_win, sets_to_win."""
+    """Start a new game. Body: players[], start_score, double_in, double_out, legs_to_win, sets_to_win,
+    venue (see venues.py)."""
     cfg = await request.json()
     players_raw = cfg.get("players")
     players = []
@@ -405,6 +406,7 @@ async def new_game(request: Request):
         legs_to_win=cfg.get("legs_to_win"),
         sets_to_win=cfg.get("sets_to_win"),
         debug=bool(cfg.get("debug", False)),
+        venue=cfg.get("venue"),
     )
     return detect.game_state()
 
@@ -424,11 +426,14 @@ async def killer_spin(request: Request):
 @app.post("/api/game/intro")
 async def game_intro(request: Request):
     """The main screen says what it is showing before the first dart, so phones
-    can move it on. Body: {"stage": "cards" | "spin" | null}."""
-    stage = (await _json_object(request)).get("stage")
-    if stage not in (None, "cards", "spin"):
+    can move it on, and whose walk-on it is. "show" is a celebration during the
+    match. The computer doesn't throw until it is null again.
+    Body: {"stage": "cards" | "spin" | "show" | null, "player": name}."""
+    data = await _json_object(request)
+    stage = data.get("stage")
+    if stage not in (None, "cards", "spin", "show"):
         raise HTTPException(400, "unknown stage")
-    party.set_intro(stage)
+    party.set_intro(stage, data.get("player"))
     return {"ok": True}
 
 

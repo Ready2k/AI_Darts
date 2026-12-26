@@ -132,24 +132,39 @@ The same game, shown like darts on television: walk-ons, a crowd, a caller and s
 replays. It works with every game. Turn it on with **Broadcast view** in a match, or make
 it the usual view in [Settings](#settings).
 
-Every player gets a walk-on. With two players, you then see who has won more of your past
-meetings, and the rules of the game follow. Press **Let's play** when you're ready, or
-**Skip to rules** if you're in a hurry.
+Every player gets a walk-on, with their own entrance and music: you choose yours in
+[your character](#your-character). With two players, you then see who has won more of your
+past meetings, and the rules of the game follow. Press **Let's play** when you're ready. In
+a hurry? **Skip this walk-on** goes to the next player, **Skip to rules** skips them all, and
+so does throwing a dart. Walk-ons are shorter with three or more players and for a rematch.
 
 | Walk-on | Past meetings | Rules |
 |---|---|---|
-| ![Sam's walk-on card](manual/walk-on.webp) | ![The head-to-head card: 12 previous meetings](manual/head-to-head.webp) | ![The rules card for 301](manual/rules-card.webp) |
+| ![Sam stopping to sign autographs](manual/walk-on.webp) | ![Both players, and 8 wins against 4](manual/head-to-head.webp) | ![The rules card for 301](manual/rules-card.webp) |
 
 ![The broadcast view of a match, with both characters beside the board](manual/broadcast.webp)
 
 - The **caller** reads out scores, and tells you how to finish: "Sam. You require
   ninety-six. Triple twenty, double eighteen."
 - A second voice backs the players, and has something kind to say after a bad turn.
+- **The crowd follows the game.** Fans in your colours cheer for you, everybody goes quiet
+  when you're on a finish, and a missed double gets an "ooh".
+- **Winning is celebrated**: a call for every leg, a moment on the stage for a set, and
+  the trophy for the match. A button at the top right skips the longer ones, and so does the
+  next dart.
 - **Characters react.** They puff up after a 180, wince when you go bust and sulk over a
   missed double.
 - The buttons at the top right pause, fill the whole screen and turn the sound off.
 
 ![A 180 in the broadcast view](manual/180.webp)
+
+![Winning a set](manual/set-won.webp)
+
+You choose the **arena** when you set up the game, at the top of the panel or at the bottom
+of the phone's page: the front room with your mates, a league night at The Crooked Dart, a
+county open in the leisure centre, or The Big Stage. Each has its own crowd, lights and sound.
+
+![The four arenas](manual/arenas.webp)
 
 To see it without throwing a dart, go to **Settings** and press **Watch the demo**.
 
@@ -332,8 +347,13 @@ Click a player's face on the **Play** screen to choose a character.
 
 **New character** lets you build your own; **Copy** starts from the one you picked. Choose
 the head, hair, hat, clothes, hands and what you're holding, and design your own darts:
-they are the ones you'll see in the board. Under **Walk-on** you set your nickname, your
-music and the line that is shouted when you walk on. **Surprise me** does it all for you.
+they are the ones you'll see in the board. **Surprise me** picks a look for you.
+
+Under **Walk-on** you set your nickname, the line that is shouted, your entrance and your
+music. There are eleven entrances, from *Nervous rookie* to *Techno*. On the main screen,
+**Watch the walk-on** shows you a short version of yours.
+
+![Choosing an entrance](manual/walk-on-picker.webp)
 
 ![The character creator](manual/character-creator.webp)
 
@@ -427,6 +447,7 @@ the target and what The Gaffer says; the computer scores the darts and does the 
 | Setting | What it does |
 |---|---|
 | **Match screen** | Which view a match opens in |
+| **Walk-ons** | *Full*, *Short* or *None*, in the broadcast view |
 | **Drawing style** | How characters are drawn |
 | **Caller voice** | Who calls the scores. **Test voice** lets you listen first. |
 | **Commentary** | The second voice in the broadcast view, on or off |

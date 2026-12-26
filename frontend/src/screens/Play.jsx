@@ -5,6 +5,7 @@ import Segmented from '../components/Segmented'
 import { post } from '../config/api'
 import { load, store } from '../config/storage'
 import { GAMES, LENGTHS, SETS } from '../config/games'
+import { DEFAULT_VENUE, VENUES } from '../config/venues'
 import { NEMESIS_AVATAR_ID, NEMESIS_NAME } from '../config/avatars'
 import { unlockAudio } from '../cinematic/audio'
 
@@ -20,7 +21,7 @@ const ROUNDS = { 'Count Up': [5, 8, 10], Shanghai: [7, 10, 20] }
 const DEFAULTS = {
   game: '501',
   players: [{ name: 'Player 1', avatar: 'pubguy', is_ai: false, ai_level: 'Beginner' }],
-  checkIn: 'straight', doubleOut: true, legs: 3, sets: 1,
+  checkIn: 'straight', doubleOut: true, legs: 3, sets: 1, venue: DEFAULT_VENUE,
   rounds: 8, lives: 3, killerIn: 'marks', gotchaTarget: 301,
 }
 
@@ -88,6 +89,7 @@ export default function Play({ config, onStarted, onPhones }) {
       lives: game === 'Killer' ? setup.lives : null,
       killer_in: game === 'Killer' ? setup.killerIn : null,
       legs_to_win: Math.ceil(setup.legs / 2), sets_to_win: setup.legs > 1 ? Math.ceil(setup.sets / 2) : 1,
+      venue: setup.venue,
       debug: load('debugRecording', false),
     })
     setBusy(false)
@@ -127,7 +129,15 @@ export default function Play({ config, onStarted, onPhones }) {
 
       <section aria-label="Players and rules"
         className="flex-[1_1_25rem] lg:flex-[0_0_32rem] min-w-0 self-end lg:self-start rounded-lg bg-panel p-5 sm:p-6 short:p-4 flex flex-col gap-5 short:gap-3.5">
-        <h2 className="font-score font-bold text-[2.125rem] leading-none">{game}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h2 className="font-score font-bold text-[2.125rem] leading-none">{game}</h2>
+          <label className="flex items-center gap-2 text-mute">
+            Arena
+            <select value={setup.venue} onChange={(e) => set({ venue: e.target.value })} className="field text-sisal">
+              {VENUES.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+            </select>
+          </label>
+        </div>
 
         <div className="flex flex-col gap-2">
           {players.map((p, i) => (

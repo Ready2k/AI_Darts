@@ -224,6 +224,23 @@ check("a second press does nothing", party.go == go + 1)
 check("no wheel in 501", ask("spin", token=sam).status_code == 409)
 ask("end", token=sam)
 
+ask("setup", {"venue": "club"}, sam)
+check("a phone picks the arena", party.setup["venue"] == "club" and ask("setup", {"venue": "moon"}, sam).status_code == 400
+      and ask("setup", {"venue": ["club"]}, sam).status_code == 400)
+ask("start", token=sam)
+check("and the match is played there", detect.game_state()["venue"] == "club")
+party.set_intro("cards", "Sam")
+check("phones hear who walks on", party.phone_state()["party"]["walking"] == "Sam")
+check("the computer waits for the walk-ons", detect.STATUS["ai_waits_until"] > time.monotonic())
+party.set_intro("cards")
+check("then for the rules", party.phone_state()["party"]["walking"] is None and party.intro_stage() == "cards")
+party.set_intro(None)
+party.set_intro("show")
+check("a celebration is only for the computer", party.intro_stage() is None and detect.STATUS["ai_waits_until"] > time.monotonic())
+party.set_intro(None)
+check("which carries on after it", not detect.STATUS["ai_waits_until"])
+ask("end", token=sam)
+
 ask("setup", {"mode": "Killer"}, sam)
 ask("start", token=sam)
 party.set_intro("cards")
@@ -243,6 +260,10 @@ party.set_intro("spin")
 detect.GAME.record_hit(notation_to_hit("S3"))
 check("a dart ends it", party.intro_stage() is None and ask("spin", token=sam).status_code == 409)
 ask("end", token=sam)
+
+# ── how somebody walks on is part of their character ──
+check("the entrance is kept", party_module.clean_persona({"look": {}, "walkOn": "legend", "theme": "riff"})["walkOn"] == "legend")
+check("unless it isn't one", all(party_module.clean_persona({"look": {}, "walkOn": w})["walkOn"] == "" for w in ("<b>", 3, None, "x" * 40)))
 
 # ── stats ──
 with open("match_history.json", "w") as f:
